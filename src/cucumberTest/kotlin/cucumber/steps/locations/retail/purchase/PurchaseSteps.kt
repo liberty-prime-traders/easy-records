@@ -17,19 +17,19 @@ class PurchaseSteps(
 ) {
 
   @Given("a draft purchase from {string} with lines:")
-  fun createDraft(supplierName: String, linesTable: DataTable) =
-    createPurchase("/secured/purchases/draft", supplierName, linesTable)
+  fun createDraft(supplierId: String, linesTable: DataTable) =
+    createPurchase("/secured/purchases/draft", supplierId, linesTable)
 
   @Given("an order from {string} with lines:")
-  fun createOrder(supplierName: String, linesTable: DataTable) =
-    createPurchase("/secured/purchases/order", supplierName, linesTable)
+  fun createOrder(supplierId: String, linesTable: DataTable) =
+    createPurchase("/secured/purchases/order", supplierId, linesTable)
 
   @Given("the following quantities are canceled on the purchase:")
   fun cancelLines(cancelTable: DataTable) {
     val purchaseId = injectContext.get(TransientKey.PURCHASE)
     val cancelRequests = cancelTable.asMaps().map { row ->
       mapOf(
-        "purchaseLineId" to injectContext.getNamed(TransientKey.PURCHASE_LINE, row.getValue("product")).toString(),
+        "purchaseLineId" to injectContext.inject(row.getValue("product")),
         "quantityCanceled" to BigDecimal(row.getValue("quantity"))
       )
     }
@@ -37,17 +37,17 @@ class PurchaseSteps(
     check(response.statusCode == 200) { "Failed to cancel purchase lines: ${response.asString()}" }
   }
 
-  private fun createPurchase(path: String, supplierName: String, linesTable: DataTable) {
+  private fun createPurchase(path: String, supplierId: String, linesTable: DataTable) {
     val orderLines = linesTable.asMaps().map { row ->
       purchaseRequests.orderLine(
-        locationProductId = injectContext.getNamed(TransientKey.LOCATION_PRODUCT, row.getValue("product")),
+        locationProductId = injectContext.injectId(row.getValue("product")),
         quantity = BigDecimal(row.getValue("quantity")),
         unitId = purchaseRequests.unitIdOf(row),
         unitCost = BigDecimal(row.getValue("unit cost"))
       )
     }
     val purchaseRequest = purchaseRequests.orderRequest(
-      injectContext.getNamed(TransientKey.SUPPLIER, supplierName), orderLines
+      injectContext.injectId(supplierId), orderLines
     )
     val response = apiClient.post(path, purchaseRequest)
     check(response.statusCode == 200) { "Failed to create purchase at $path: ${response.asString()}" }

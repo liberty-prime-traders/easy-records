@@ -3,7 +3,9 @@ package app.myliberty.easy_records.locations.business.retail.reports.product_sal
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.github.benmanes.caffeine.cache.Ticker
+import app.myliberty.easy_records.configuration.cache.TenantCachesClearedEvent
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
+import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Component
 import java.time.Duration
 import java.time.LocalDate
@@ -21,6 +23,12 @@ class ProductSalesReportSnapshotCache(ticker: Ticker = Ticker.systemTicker()) {
 
   fun getOrBuild(window: ProductSalesReportWindow, snapshotBuilder: () -> ProductSalesReportSnapshot): ProductSalesReportSnapshot =
     snapshotsByKey.get(SnapshotKey(SessionContextProvider.getLocationSchema(), window.from, window.before)) { snapshotBuilder() }
+
+  // Outside the cache manager, so the cache-clear action would otherwise leave these figures standing.
+  @EventListener
+  fun onTenantCachesCleared(@Suppress("UNUSED_PARAMETER") event: TenantCachesClearedEvent) {
+    snapshotsByKey.invalidateAll()
+  }
 
   private companion object {
     val TIME_TO_LIVE: Duration = Duration.ofMinutes(1)

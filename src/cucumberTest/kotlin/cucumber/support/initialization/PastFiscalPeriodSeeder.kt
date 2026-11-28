@@ -18,10 +18,12 @@ class PastFiscalPeriodSeeder(
 
   fun seed() {
     schemaScopedRunner.run(FiscalPeriodEntity::class.java) {
-      val currentPeriod = checkNotNull(fiscalPeriodRepository.findTopByOrderByEndDateDesc()) {
+      val generatedPeriods = fiscalPeriodRepository.findAll()
+      // Near a month end generation also opens next month's period, so the latest period is not today's.
+      val currentPeriod = checkNotNull(generatedPeriods.minByOrNull { it.startDate }) {
         "Generate the current fiscal period before seeding a past one"
       }
-      if (fiscalPeriodRepository.findAll().any { it.endDate < currentPeriod.startDate }) return@run
+      if (generatedPeriods.any { it.endDate < currentPeriod.startDate }) return@run
       val fiscalYearEndMonth = checkNotNull(orgAccountingConfigService.getConfig()) {
         "Accounting configuration has not been initialized"
       }.fiscalYearEndMonth

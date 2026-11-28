@@ -4,6 +4,8 @@ import io.cucumber.java.en.Given
 import io.cucumber.java.en.When
 import app.myliberty.easy_records.cucumber.fixtures.organizations.core.PaymentMethodFixtureBuilder
 import app.myliberty.easy_records.cucumber.support.ApiClient
+import app.myliberty.easy_records.cucumber.support.context.InjectContext
+import app.myliberty.easy_records.cucumber.support.context.TransientKey
 import org.springframework.http.HttpMethod
 import java.util.UUID
 
@@ -11,7 +13,8 @@ import java.util.UUID
 // substituted into "{{paymentMethod}}" by the steps below. The scenario's Given always runs before these steps.
 class PaymentMethodSteps(
   private val paymentMethodFixtureBuilder: PaymentMethodFixtureBuilder,
-  private val apiClient: ApiClient
+  private val apiClient: ApiClient,
+  private val injectContext: InjectContext
 ) {
 
   private var paymentMethodId: UUID? = null
@@ -19,6 +22,7 @@ class PaymentMethodSteps(
   @Given("a payment method named {string} exists")
   fun createNamedPaymentMethod(name: String) {
     paymentMethodId = paymentMethodFixtureBuilder.createNamed(name)
+    injectContext.storeNamed(TransientKey.PAYMENT_METHOD, name, checkNotNull(paymentMethodId))
   }
 
   @When("I PUT the payment method with payload:")

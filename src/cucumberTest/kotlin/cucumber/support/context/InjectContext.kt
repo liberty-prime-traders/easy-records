@@ -50,11 +50,15 @@ class InjectContext {
     return store[key.key]?.let { if (index == null) it.lastOrNull() else it.getOrNull(index) }
   }
 
+  fun injectId(text: String): UUID = UUID.fromString(inject(text))
+
   fun inject(text: String): String =
     PLACEHOLDER_PATTERN.replace(text) { match -> resolvePlaceholder(match.groupValues[1]) ?: match.value }
 
   private fun resolvePlaceholder(token: String): String? {
     if (token == TODAY) return TestDates.today().toString()
+    if (token == YESTERDAY) return TestDates.today().minusDays(1).toString()
+    if (token == TOMORROW) return TestDates.today().plusDays(1).toString()
     if (token == NOW) return TestDates.now().toString()
     if (token == DAY_AGO) return TestDates.now().minusDays(1).toString()
     if (token == HALF_DAY_AGO) return TestDates.now().minusHours(12).toString()
@@ -81,6 +85,8 @@ class InjectContext {
 
   companion object {
     private const val TODAY = "today"
+    private const val YESTERDAY = "yesterday"
+    private const val TOMORROW = "tomorrow"
     private const val NOW = "now"
     private const val DAY_AGO = "dayAgo"
     private const val HALF_DAY_AGO = "halfDayAgo"

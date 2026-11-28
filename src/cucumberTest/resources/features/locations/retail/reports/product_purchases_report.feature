@@ -9,30 +9,30 @@ Feature: Product purchases report
     And a product group named "Dairy" exists
     And the system unit "pc" is selected
     And the system unit "dz" is selected
-    And a product named "Milk" with base unit "pc" exists
-    And a product named "Bread" with base unit "pc" exists
-    And a product named "Soda" with base unit "dz" exists
+    And a product named "Milk" with base unit "{{unitValue:pc}}" exists
+    And a product named "Bread" with base unit "{{unitValue:pc}}" exists
+    And a product named "Soda" with base unit "{{unitValue:dz}}" exists
     And a supplier named "Acme Dairy" exists
     And a supplier named "Bulk Bakers" exists
     And the location product named "Milk" is available
     And the location product named "Bread" is available
     And the location product named "Soda" is available
-    And an order from "Acme Dairy" with lines:
-      | product | quantity | unit cost | unit |
-      | Milk    | 10       | 5.00      | pc   |
-      | Bread   | 8        | 2.00      | pc   |
+    And an order from "{{supplierId:Acme Dairy}}" with lines:
+      | product                     | quantity | unit cost | unit             |
+      | {{locationProductId:Milk}}  | 10       | 5.00      | {{unitValue:pc}} |
+      | {{locationProductId:Bread}} | 8        | 2.00      | {{unitValue:pc}} |
     And a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost | unit |
-      | Milk    | 4        | 5.00      | pc   |
-      | Bread   | 5        | 2.00      | pc   |
+      | product                  | quantity | unit cost | unit             | line |
+      | {{purchaseLineId:Milk}}  | 4        | 5.00      | {{unitValue:pc}} | Milk |
+      | {{purchaseLineId:Bread}} | 5        | 2.00      | {{unitValue:pc}} |      |
     And the location product named "Milk" should have "4" on hand
     And the location product named "Bread" should have "5" on hand
-    And an order from "Bulk Bakers" with lines:
-      | product | quantity | unit cost | unit |
-      | Milk    | 10       | 6.00      | pc   |
+    And an order from "{{supplierId:Bulk Bakers}}" with lines:
+      | product                    | quantity | unit cost | unit             |
+      | {{locationProductId:Milk}} | 10       | 6.00      | {{unitValue:pc}} |
     And a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost | unit |
-      | Milk    | 6        | 6.00      | pc   |
+      | product                 | quantity | unit cost | unit             |
+      | {{purchaseLineId:Milk}} | 6        | 6.00      | {{unitValue:pc}} |
     And the location product named "Milk" should have "10" on hand
 
   Scenario: Each product shows its delivery lines, quantity, total cost and average cost per base unit
@@ -107,8 +107,8 @@ Feature: Product purchases report
 
   Scenario: Each date range counts only the deliveries made inside it
     Given a delivery dated "{{dayAgo}}" is recorded on the purchase with lines:
-      | product | quantity | unit cost | unit |
-      | Milk    | 2        | 6.00      | pc   |
+      | product                 | quantity | unit cost | unit             |
+      | {{purchaseLineId:Milk}} | 2        | 6.00      | {{unitValue:pc}} |
     And the location product named "Milk" should have "12" on hand
     When I POST to /secured/product-purchases-report/summary with payload:
       """json
@@ -159,14 +159,14 @@ Feature: Product purchases report
   Scenario: Filtering by category counts only the products of that category
     Given a category named "Beverages" exists
     And a product group named "Fizz" exists
-    And a product named "Cola" with base unit "pc" exists
+    And a product named "Cola" with base unit "{{unitValue:pc}}" exists
     And the location product named "Cola" is available
-    And an order from "Acme Dairy" with lines:
-      | product | quantity | unit cost | unit |
-      | Cola    | 6        | 3.00      | pc   |
+    And an order from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost | unit             |
+      | {{locationProductId:Cola}} | 6        | 3.00      | {{unitValue:pc}} |
     And a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost | unit |
-      | Cola    | 6        | 3.00      | pc   |
+      | product                 | quantity | unit cost | unit             |
+      | {{purchaseLineId:Cola}} | 6        | 3.00      | {{unitValue:pc}} |
     And the location product named "Cola" should have "6" on hand
     When I POST to /secured/product-purchases-report/summary with payload:
       """json
@@ -190,12 +190,12 @@ Feature: Product purchases report
       """
 
   Scenario: A dozen based product is averaged per dozen whatever unit it was received in
-    Given an order from "Acme Dairy" with lines:
-      | product | quantity | unit cost | unit |
-      | Soda    | 2        | 60.00     | dz   |
+    Given an order from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost | unit             |
+      | {{locationProductId:Soda}} | 2        | 60.00     | {{unitValue:dz}} |
     And a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost | unit |
-      | Soda    | 12       | 6.00      | pc   |
+      | product                 | quantity | unit cost | unit             |
+      | {{purchaseLineId:Soda}} | 12       | 6.00      | {{unitValue:pc}} |
     And the location product named "Soda" should have "1" on hand
     When I POST to /secured/product-purchases-report/summary with payload:
       """json
@@ -313,6 +313,106 @@ Feature: Product purchases report
     And response contains details:
       """json
       {"hasMore": false, "contents": [{"supplierName": "Acme Dairy", "lineTotal": 20.00}]}
+      """
+
+  Scenario: A revised line is left out of the totals and only its replacement is counted
+    When I POST to /secured/deliveries/line-revisions with payload:
+      """json
+      {
+        "revisedDeliveryLineId": "{{deliveryLineId:Milk}}",
+        "userProvidedQuantityDelivered": 2,
+        "unitId": "{{unitValue:pc}}",
+        "unitCost": 7.00,
+        "reason": "Supplier short-shipped"
+      }
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {
+        "deliveries": [
+          {
+            "lines": [
+              {"locationProduct": {"productName": "Milk"}, "quantityDelivered": 4, "unitCost": 5, "status": "REVISED"},
+              {"locationProduct": {"productName": "Milk"}, "quantityDelivered": 2, "unitCost": 7, "status": "ACTIVE"}
+            ]
+          }
+        ]
+      }
+      """
+    And the location product named "Milk" should have "8" on hand
+    And PurchaseDeliveryLine table should have exactly 4 records in database
+    And StockEntry table should contain exactly these records:
+      """json
+      [
+        {"storageBatchSize": 4, "storageQuantityRemaining": 0, "status": "REPLACED"},
+        {"storageBatchSize": 2, "storageQuantityRemaining": 2, "status": "ACTIVE"},
+        {"storageBatchSize": 5, "storageQuantityRemaining": 5, "status": "ACTIVE"},
+        {"storageBatchSize": 6, "storageQuantityRemaining": 6, "status": "ACTIVE"}
+      ]
+      """
+    When I POST to /secured/product-purchases-report/summary with payload:
+      """json
+      {
+        "deliveredFrom": "{{dayAgo}}",
+        "deliveredBefore": "{{dayAhead}}",
+        "locationProductIds": ["{{locationProductId:Milk}}"]
+      }
+      """
+    Then the response status should be 200
+    And response contains details with exact lists in order:
+      """json
+      [
+        {
+          "productName": "Milk",
+          "deliveryLineCount": 2,
+          "receivedQuantityBreakdown": "8 Pieces",
+          "totalCost": 50.00,
+          "averageCostPerBaseUnit": "KES 6.25"
+        }
+      ]
+      """
+
+  Scenario: Expanding a product still lists its revised line next to the replacement
+    Given I POST to /secured/deliveries/line-revisions with payload:
+      """json
+      {
+        "revisedDeliveryLineId": "{{deliveryLineId:Milk}}",
+        "userProvidedQuantityDelivered": 2,
+        "unitId": "{{unitValue:pc}}",
+        "unitCost": 7.00,
+        "reason": "Supplier short-shipped"
+      }
+      """
+    And the location product named "Milk" should have "8" on hand
+    When I POST to /secured/product-purchases-report/{{locationProductId:Milk}}/delivery-lines with payload:
+      """json
+      {
+        "previousCursor": "",
+        "requestedSize": 10,
+        "parameters": {"deliveredFrom": "{{dayAgo}}", "deliveredBefore": "{{dayAhead}}"}
+      }
+      """
+    Then the response status should be 200
+    And response contains details with exact lists:
+      """json
+      {
+        "hasMore": false,
+        "contents": [
+          {
+            "supplierName": "Bulk Bakers", "quantityDeliveredText": "6 Pieces",
+            "unitCost": 6.00, "lineTotal": 36.00, "status": "ACTIVE"
+          },
+          {
+            "supplierName": "Acme Dairy", "quantityDeliveredText": "4 Pieces",
+            "unitCost": 5.00, "lineTotal": 20.00, "status": "REVISED"
+          },
+          {
+            "supplierName": "Acme Dairy", "quantityDeliveredText": "2 Pieces",
+            "unitCost": 7.00, "lineTotal": 14.00, "status": "ACTIVE"
+          }
+        ]
+      }
       """
 
   Scenario: A summary without both dates is rejected

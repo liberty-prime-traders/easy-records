@@ -22,9 +22,9 @@ class DeliveredStockSteps(
   private val objectMapper = jacksonObjectMapper()
 
   @Given("stock of {string} is delivered by {string} in layers:")
-  fun deliverStockInLayers(productName: String, supplierName: String, layersTable: DataTable) {
-    val locationProductId = injectContext.getNamed(TransientKey.LOCATION_PRODUCT, productName)
-    val supplierId = injectContext.getNamed(TransientKey.SUPPLIER, supplierName)
+  fun deliverStockInLayers(locationProductToken: String, supplierToken: String, layersTable: DataTable) {
+    val locationProductId = injectContext.injectId(locationProductToken)
+    val supplierId = injectContext.injectId(supplierToken)
     layersTable.asMaps().forEach { layerRow ->
       val unitId = purchaseRequests.unitIdOf(layerRow)
       val quantity = BigDecimal(layerRow.getValue("quantity"))

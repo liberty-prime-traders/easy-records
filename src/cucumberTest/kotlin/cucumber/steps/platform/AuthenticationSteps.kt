@@ -16,8 +16,4 @@ class AuthenticationSteps(private val authContext: AuthContext) {
     authContext.authenticateAsPlatformAdmin()
   }
 
-  @Given("I am not authenticated")
-  fun notAuthenticated() {
-    authContext.authToken = null
-  }
 }

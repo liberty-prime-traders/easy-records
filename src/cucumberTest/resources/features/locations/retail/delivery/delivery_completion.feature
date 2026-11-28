@@ -14,10 +14,10 @@ Feature: Completing orders by delivery
     And a supplier named "Bulk Bakers" exists
     And the location product named "Milk" is available
     And the location product named "Bread" is available
-    And an order from "Acme Dairy" with lines:
-      | product | quantity | unit cost |
-      | Milk    | 10       | 5.00      |
-      | Bread   | 12       | 2.50      |
+    And an order from "{{supplierId:Acme Dairy}}" with lines:
+      | product                     | quantity | unit cost |
+      | {{locationProductId:Milk}}  | 10       | 5.00      |
+      | {{locationProductId:Bread}} | 12       | 2.50      |
 
   Scenario: Delivering everything in one request completes the order
     When I POST to /secured/deliveries with payload:
@@ -68,12 +68,12 @@ Feature: Completing orders by delivery
 
   Scenario: What was canceled is not owed, so the rest completes the order and the ceiling is what arrived
     Given the following quantities are canceled on the purchase:
-      | product | quantity |
-      | Milk    | 4        |
+      | product                 | quantity |
+      | {{purchaseLineId:Milk}} | 4        |
     When a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost |
-      | Milk    | 6        | 5.00      |
-      | Bread   | 12       | 2.50      |
+      | product                  | quantity | unit cost |
+      | {{purchaseLineId:Milk}}  | 6        | 5.00      |
+      | {{purchaseLineId:Bread}} | 12       | 2.50      |
     And the ledger entries for "{{deliveryReference}}" should be exactly:
       | account     | name           | type   | amount |
       | 001.001.003 | Inventory      | debit  | 60.00  |
@@ -100,8 +100,8 @@ Feature: Completing orders by delivery
     Given the past fiscal period is named "Yesterday Period"
     And the open fiscal period is named "Today Period"
     And a delivery dated "{{dayAgo}}" is recorded on the purchase with lines:
-      | product | quantity | unit cost |
-      | Milk    | 4        | 5.00      |
+      | product                 | quantity | unit cost |
+      | {{purchaseLineId:Milk}} | 4        | 5.00      |
     Then the ledger group for "{{deliveryReference}}" should have source type "PURCHASE_DELIVERY"
     And the ledger group for "{{deliveryReference}}" should be posted in the fiscal period named "Yesterday Period"
     And the ledger entries for "{{deliveryReference}}" should be exactly:
@@ -110,15 +110,15 @@ Feature: Completing orders by delivery
       | 002.001.001 | Trade Payables | credit | 20.00  |
     And the location product named "Milk" should have "4" on hand
     When a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost |
-      | Milk    | 6        | 5.00      |
+      | product                 | quantity | unit cost |
+      | {{purchaseLineId:Milk}} | 6        | 5.00      |
     Then the ledger group for "{{deliveryReference}}" should be posted in the fiscal period named "Today Period"
     And PurchaseDelivery table should have exactly 2 records in database
 
   Scenario: The supplier's payable balance grows with each delivery
     Given a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost |
-      | Milk    | 4        | 5.00      |
+      | product                 | quantity | unit cost |
+      | {{purchaseLineId:Milk}} | 4        | 5.00      |
     And the subledger entries for "{{deliveryReference}}" should be exactly:
       | contact                          | payable | receivable | running payable | running receivable |
       | {{supplierReference:Acme Dairy}} | 20.00   | 0.00       | 20.00           | 0.00               |
@@ -128,9 +128,9 @@ Feature: Completing orders by delivery
       {"referenceNumber": "{{supplierReference:Acme Dairy}}", "payableBalance": 20, "receivableBalance": 0}
       """
     When a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost |
-      | Milk    | 6        | 5.00      |
-      | Bread   | 12       | 2.50      |
+      | product                  | quantity | unit cost |
+      | {{purchaseLineId:Milk}}  | 6        | 5.00      |
+      | {{purchaseLineId:Bread}} | 12       | 2.50      |
     And the subledger entries for "{{deliveryReference}}" should be exactly:
       | contact                          | payable | receivable | running payable | running receivable |
       | {{supplierReference:Acme Dairy}} | 60.00   | 0.00       | 80.00           | 0.00               |
@@ -142,14 +142,14 @@ Feature: Completing orders by delivery
 
   Scenario: Two suppliers each carry their own payable and the books carry the sum
     Given a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost |
-      | Milk    | 4        | 5.00      |
-    And an order from "Bulk Bakers" with lines:
-      | product | quantity | unit cost |
-      | Bread   | 12       | 2.50      |
+      | product                 | quantity | unit cost |
+      | {{purchaseLineId:Milk}} | 4        | 5.00      |
+    And an order from "{{supplierId:Bulk Bakers}}" with lines:
+      | product                     | quantity | unit cost |
+      | {{locationProductId:Bread}} | 12       | 2.50      |
     When a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost |
-      | Bread   | 12       | 2.50      |
+      | product                  | quantity | unit cost |
+      | {{purchaseLineId:Bread}} | 12       | 2.50      |
     Then the subledger entries for "{{deliveryReference}}" should be exactly:
       | contact                           | payable | receivable | running payable | running receivable |
       | {{supplierReference:Bulk Bakers}} | 30.00   | 0.00       | 30.00           | 0.00               |

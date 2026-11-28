@@ -7,7 +7,6 @@ import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.reports.product_sales.DateSoldRange
 import app.myliberty.easy_records.locations.business.retail.reports.product_sales.ProductSalesReportQueryBuilder
 import app.myliberty.easy_records.locations.business.retail.reports.product_sales.ProductSalesReportWindow
-import app.myliberty.easy_records.util.queries.KeysetSearchCursor
 import app.myliberty.easy_records.util.queries.QueryParameterNames
 import app.myliberty.easy_records.util.queries.SqlQuery
 import org.junit.jupiter.api.AfterAll
@@ -25,8 +24,8 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.UUID
 
-// Executes the SQL the builder emits against Postgres (the adjustment and cost aggregates are LEFT JOIN LATERAL, which H2
-// cannot run). A line with two adjustments must contribute its gross, cogs and quantity exactly once.
+// Executes the SQL the builder emits against Postgres. What is left cannot be reached from cucumber, which sells only
+// at the real time: exact-second window edges and the calendar day in a given zone (todos/test-clock-seam.md).
 class ProductSalesReportQueryBuilderPostgresTest {
 
     private lateinit var connection: Connection
@@ -92,76 +91,6 @@ class ProductSalesReportQueryBuilderPostgresTest {
     }
 
     @Test
-    fun `summary counts each line once however many adjustments it has`() {
-        val predicate = ProductSalesReportQueryBuilder.buildPredicate(listOf(productId), dateRange)
-
-        val rows = execute(ProductSalesReportQueryBuilder.buildSummaryQuery(predicate))
-
-        assertEquals(1, rows.size)
-        val row = rows.single()
-        assertEquals(productId, row.getValue("location_product_id"))
-        assertEquals(2L, (row.getValue("line_count") as Number).toLong())
-        assertEquals(0, BigDecimal("30").compareTo(row.getValue("storage_quantity") as BigDecimal))
-        assertEquals(0, BigDecimal("130").compareTo(row.getValue("gross_sales") as BigDecimal))
-        assertEquals(0, BigDecimal("60").compareTo(row.getValue("cogs_total") as BigDecimal))
-        assertEquals(0, BigDecimal("10").compareTo(row.getValue("discount_magnitude") as BigDecimal))
-        assertEquals(0, BigDecimal("5").compareTo(row.getValue("surcharge_magnitude") as BigDecimal))
-    }
-
-    @Test
-    fun `summary sums only active cost rows and never multiplies the line by them`() {
-        insertCogs(twoAdjustmentLineId, "500.00", "RVS")
-        insertCogs(plainLineId, "5.00", "ACT")
-        val predicate = ProductSalesReportQueryBuilder.buildPredicate(listOf(productId), dateRange)
-
-        val row = execute(ProductSalesReportQueryBuilder.buildSummaryQuery(predicate)).single()
-
-        assertEquals(2L, (row.getValue("line_count") as Number).toLong())
-        assertEquals(0, BigDecimal("130").compareTo(row.getValue("gross_sales") as BigDecimal))
-        assertEquals(0, BigDecimal("30").compareTo(row.getValue("storage_quantity") as BigDecimal))
-        assertEquals(0, BigDecimal("65").compareTo(row.getValue("cogs_total") as BigDecimal))
-    }
-
-    @Test
-    fun `summary omits a product that sold nothing in range`() {
-        val predicate = ProductSalesReportQueryBuilder.buildPredicate(listOf(UUID.randomUUID()), dateRange)
-
-        assertEquals(emptyList<Map<String, Any?>>(), execute(ProductSalesReportQueryBuilder.buildSummaryQuery(predicate)))
-    }
-
-    @Test
-    fun `lines are confirmed in-range sales of the product, newest first, and page by keyset`() {
-        val predicate = ProductSalesReportQueryBuilder.buildPredicate(listOf(productId), dateRange)
-
-        val firstPage = execute(ProductSalesReportQueryBuilder.buildLinesQuery(predicate, null), pageSize = 1)
-        assertEquals(listOf(twoAdjustmentLineId), firstPage.map { it.getValue("sale_line_id") })
-
-        val cursor = KeysetSearchCursor(OffsetDateTime.parse("2030-03-20T10:00:00Z"), twoAdjustmentLineId)
-        val secondPage = execute(ProductSalesReportQueryBuilder.buildLinesQuery(predicate, cursor), pageSize = 5)
-        assertEquals(listOf(plainLineId), secondPage.map { it.getValue("sale_line_id") })
-    }
-
-    @Test
-    fun `line adjustments exclude order-level rows`() {
-        val rows = execute(ProductSalesReportQueryBuilder.buildLineAdjustmentsQuery(listOf(twoAdjustmentLineId, plainLineId)))
-
-        assertEquals(listOf("DISC", "SRCH"), rows.map { it.getValue("direction") })
-    }
-
-    @Test
-    fun `all-products summary returns each product with a confirmed sale in range and no other`() {
-        val voidedOnlyProductId = UUID.randomUUID()
-        insertLine(UUID.randomUUID(), insertSale("SAL8", "VD", "2030-03-14T10:00:00Z"), voidedOnlyProductId, pieceUnitId, "1", 1, "10.00", "1.00")
-        val predicate = ProductSalesReportQueryBuilder.buildAllProductsPredicate(dateRange)
-
-        val rows = execute(ProductSalesReportQueryBuilder.buildSummaryQuery(predicate))
-
-        assertEquals(setOf(productId, otherProductId), rows.map { it.getValue("location_product_id") }.toSet())
-        val productRow = rows.single { it.getValue("location_product_id") == productId }
-        assertEquals(0, BigDecimal("130").compareTo(productRow.getValue("gross_sales") as BigDecimal))
-    }
-
-    @Test
     fun `a window includes its first day and last day and excludes the day after`() {
         SessionContextProvider.setSession(
             SessionContext(
@@ -204,22 +133,6 @@ class ProductSalesReportQueryBuilderPostgresTest {
 
         assertEquals(mapOf<Any?, Int>("2030-03-10" to 30, "2030-03-20" to 100, "2030-03-21" to 7), grossSalesByDay("UTC"))
         assertEquals(mapOf<Any?, Int>("2030-03-10" to 30, "2030-03-20" to 107), grossSalesByDay("America/Chicago"))
-    }
-
-    @Test
-    fun `daily rows add up to the range summary`() {
-        val predicate = ProductSalesReportQueryBuilder.buildAllProductsPredicate(dateRange)
-
-        val dailyRows = execute(ProductSalesReportQueryBuilder.buildDailySummaryQuery(predicate, "UTC"))
-            .filter { it.getValue("location_product_id") == productId }
-        val rangeRow = execute(ProductSalesReportQueryBuilder.buildSummaryQuery(predicate))
-            .single { it.getValue("location_product_id") == productId }
-
-        listOf("gross_sales", "cogs_total", "discount_magnitude", "surcharge_magnitude", "storage_quantity").forEach { column ->
-            val dailyTotal = dailyRows.sumOf { it.getValue(column) as BigDecimal }
-            assertEquals(0, (rangeRow.getValue(column) as BigDecimal).compareTo(dailyTotal), column)
-        }
-        assertEquals(rangeRow.getValue("line_count"), dailyRows.sumOf { (it.getValue("line_count") as Number).toLong() })
     }
 
     private fun insertSale(referenceNumber: String, status: String, dateSold: String): UUID {

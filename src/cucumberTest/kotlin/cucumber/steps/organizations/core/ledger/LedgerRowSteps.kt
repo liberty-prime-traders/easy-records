@@ -7,6 +7,7 @@ import app.myliberty.easy_records.cucumber.support.LedgerEntryRow
 import app.myliberty.easy_records.cucumber.support.LedgerRowReader
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
 import app.myliberty.easy_records.organizations.business.core.account.api.EntryType
+import app.myliberty.easy_records.organizations.business.core.ledger.api.LedgerSourceType
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.cucumber.datatable.DataTable
 import io.cucumber.java.en.Then
@@ -34,7 +35,30 @@ class LedgerRowSteps(
   }
 
   @Then("the ledger entries for {string} should be exactly:")
-  fun verifyLedgerEntries(sourceReference: String, expectedTable: DataTable) {
+  fun verifyLedgerEntries(sourceReference: String, expectedTable: DataTable) =
+    verifyLedgerEntries(sourceReference, null, expectedTable)
+
+  @Then("the ledger entries of source type {string} for {string} should be exactly:")
+  fun verifyLedgerEntriesOfSourceType(sourceType: String, sourceReference: String, expectedTable: DataTable) =
+    verifyLedgerEntries(sourceReference, LedgerSourceType.valueOf(sourceType), expectedTable)
+
+  // A revision posts under its own stock revision reference, which no response shows, so the group is found by type.
+  @Then("the ledger entries of the only {string} group should be exactly:")
+  fun verifyEntriesOfOnlyGroupOfType(sourceType: String, expectedTable: DataTable) {
+    val ledgerSourceType = LedgerSourceType.valueOf(sourceType)
+    AsyncPosting.untilAsserted("exactly one $sourceType ledger group") {
+      assertEquals(1, ledgerRowReader.countGroupsOfType(ledgerSourceType), "$sourceType ledger groups")
+    }
+    verifyLedgerEntries(ledgerRowReader.onlySourceReferenceOfType(ledgerSourceType), ledgerSourceType, expectedTable)
+  }
+
+  @Then("no {string} ledger group should exist")
+  fun verifyNoGroupOfType(sourceType: String) {
+    val ledgerSourceType = LedgerSourceType.valueOf(sourceType)
+    AsyncPosting.staysTrue("no $sourceType ledger group") { ledgerRowReader.countGroupsOfType(ledgerSourceType) == 0 }
+  }
+
+  private fun verifyLedgerEntries(sourceReference: String, sourceType: LedgerSourceType?, expectedTable: DataTable) {
     val resolvedReference = injectContext.inject(sourceReference)
     val expectedLines = expectedTable.asMaps().map { row ->
       entryLine(
@@ -51,7 +75,7 @@ class LedgerRowSteps(
       expectedNameByCode.forEach { (accountCode, expectedName) ->
         assertEquals(expectedName, accountNameByCode.getValue(accountCode), "name of account $accountCode")
       }
-      val actualLines = ledgerRowReader.entriesFor(resolvedReference).map(::entryLine).sorted()
+      val actualLines = ledgerRowReader.entriesFor(resolvedReference, sourceType).map(::entryLine).sorted()
       assertEquals(expectedLines, actualLines, "ledger entries for $resolvedReference (account|type|amount)")
     }
   }
@@ -79,14 +103,6 @@ class LedgerRowSteps(
       val postedPeriodName = periods.firstOrNull { period -> period.path("id").asText() == postedPeriodId }
         ?.path("name")?.asText()
       assertEquals(expectedPeriod.path("id").asText(), postedPeriodId, "posted in period $postedPeriodName")
-    }
-  }
-
-  @Then("no ledger group should exist for {string}")
-  fun verifyNoLedgerGroup(sourceReference: String) {
-    val resolvedReference = injectContext.inject(sourceReference)
-    AsyncPosting.staysTrue("no ledger group for $resolvedReference") {
-      ledgerRowReader.groupsFor(resolvedReference).isEmpty()
     }
   }
 

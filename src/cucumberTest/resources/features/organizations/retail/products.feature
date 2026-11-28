@@ -66,7 +66,10 @@ Feature: Organization products
       """
     Then the response status should be 400
     And the response error message should be "A product with the name <name> already exists."
-    And Organization_Product table should have exactly 1 records in database
+    And Organization_Product table should contain exactly these records:
+      """json
+      [{"productName": "Whole Milk"}]
+      """
 
     Examples:
       | name         |
@@ -101,7 +104,10 @@ Feature: Organization products
       """
     Then the response status should be 400
     And the response error message should be "A product with the name Whole Milk already exists."
-    And Organization_Product table should have exactly 1 records in database
+    And Organization_Product table should contain exactly these records:
+      """json
+      [{"productName": "Whole Milk"}]
+      """
 
   Scenario: Renaming a product frees its old name
     Given a product named "Whole Milk" exists

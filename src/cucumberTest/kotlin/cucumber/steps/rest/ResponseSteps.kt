@@ -3,7 +3,6 @@ package app.myliberty.easy_records.cucumber.steps.rest
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.node.ArrayNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
-import io.cucumber.datatable.DataTable
 import io.cucumber.java.en.Then
 import io.restassured.response.Response
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
@@ -49,19 +48,6 @@ class ResponseSteps(
     JsonSubsetMatcher.assertJsonSubset(expected, actual)
   }
 
-  @Then("the response should contain:")
-  fun verifyFields(table: DataTable) {
-    table.asMaps().forEach { row ->
-      val field = row["field"]!!
-      val expected = injectContext.inject(row["value"]!!)
-      assertEquals(
-        expected,
-        responseContext.lastResponse?.jsonPath()?.getString(field),
-        "Response field '$field' mismatch"
-      )
-    }
-  }
-
   @Then("the response should contain {int} items")
   fun verifyListSize(size: Int) {
     responseContext.lastResponse?.then()?.body("$", hasSize<Any>(size))
@@ -95,12 +81,6 @@ class ResponseSteps(
     )
   }
 
-  @Then("the response error field {string} should be {string}")
-  fun verifyErrorField(fieldName: String, expectedValue: String) {
-    assertNotNull(responseContext.lastError, "Expected an error response but status was ${responseContext.lastResponse?.statusCode}")
-    assertEquals(expectedValue, responseContext.lastResponse?.jsonPath()?.getString(fieldName))
-  }
-
   @Then("response returns with status {int}")
   fun checkResponseStatus(expected: Int) {
     assertStatus(expected, null)
@@ -109,11 +89,6 @@ class ResponseSteps(
   @Then("response returns with status {int} with message: {}")
   fun checkResponseStatusWithMessage(expected: Int, message: String) {
     assertStatus(expected, injectContext.inject(message))
-  }
-
-  @Then("response returns with status {int} without message: {}")
-  fun checkResponseStatusWithoutMessage(expected: Int) {
-    assertStatus(expected, null)
   }
 
   @Then("response list size is {int}")

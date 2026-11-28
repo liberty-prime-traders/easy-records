@@ -45,7 +45,7 @@ For each uncovered range in the table, read the lines and classify:
 
 ## 4. Close the gaps
 
-Write the tests, then score every touched feature with `score-feature.sh` and the 10-point rubric; fix anything under
+Write the tests, then score every touched feature with the 10-point rubric (`/esrc-integration-tests`); fix anything under
 8/10 before moving on. Then re-run the sweep, reusing the unaffected side: `--unit-only` when only unit tests changed,
 `--cucumber-only` when only scenarios changed.
 

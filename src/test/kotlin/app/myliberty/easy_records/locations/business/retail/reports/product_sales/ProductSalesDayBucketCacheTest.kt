@@ -1,5 +1,6 @@
 package app.myliberty.easy_records.locations.business.retail.reports.product_sales
 
+import app.myliberty.easy_records.configuration.cache.TenantCachesClearedEvent
 import app.myliberty.easy_records.configuration.session.LocationSession
 import app.myliberty.easy_records.configuration.session.OrgSession
 import app.myliberty.easy_records.configuration.session.SessionContext
@@ -93,5 +94,16 @@ class ProductSalesDayBucketCacheTest {
     getOrLoad(days(0, 1))
 
     assertEquals(2, loadedDays.size)
+  }
+
+  @Test
+  fun `clearing the tenant caches drops every cached day`() {
+    inLocation("loc-1")
+    getOrLoad(days(0, 2))
+
+    cache.onTenantCachesCleared(TenantCachesClearedEvent(UUID.randomUUID()))
+    getOrLoad(days(0, 2))
+
+    assertEquals(listOf(days(0, 2), days(0, 2)), loadedDays)
   }
 }

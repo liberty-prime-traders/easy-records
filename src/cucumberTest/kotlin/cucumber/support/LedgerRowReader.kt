@@ -41,22 +41,27 @@ class LedgerRowReader(
       ledgerEntryGroupRepository.findAll().count { it.sourceType == sourceType }
     }
 
+  fun onlySourceReferenceOfType(sourceType: LedgerSourceType): String =
+    schemaScopedRunner.run(LedgerEntryGroupEntity::class.java) {
+      ledgerEntryGroupRepository.findAll().filter { it.sourceType == sourceType }.single().sourceReferenceNumber
+    }
+
   fun fiscalPeriodIdFor(sourceReferenceNumber: String): UUID =
     schemaScopedRunner.run(LedgerEntryGroupEntity::class.java) {
       groupEntitiesFor(sourceReferenceNumber).single().fiscalPeriodId
     }
 
-  fun entriesFor(sourceReferenceNumber: String): List<LedgerEntryRow> =
+  fun entriesFor(sourceReferenceNumber: String, sourceType: LedgerSourceType? = null): List<LedgerEntryRow> =
     schemaScopedRunner.run(LedgerEntryGroupEntity::class.java) {
-      val groupReferences = groupReferencesFor(sourceReferenceNumber)
+      val groupReferences = groupReferencesFor(sourceReferenceNumber, sourceType)
       ledgerEntryRepository.findByGroupReferenceNumberIn(groupReferences).map { entry ->
         LedgerEntryRow(entry.accountCode, entry.entryType, entry.amount)
       }
     }
 
-  fun subledgerEntriesFor(sourceReferenceNumber: String): List<SubledgerEntryRow> =
+  fun subledgerEntriesFor(sourceReferenceNumber: String, sourceType: LedgerSourceType? = null): List<SubledgerEntryRow> =
     schemaScopedRunner.run(LedgerEntryGroupEntity::class.java) {
-      val groupReferences = groupReferencesFor(sourceReferenceNumber).toSet()
+      val groupReferences = groupReferencesFor(sourceReferenceNumber, sourceType).toSet()
       subledgerEntryRepository.findAll()
         .filter { it.groupReferenceNumber in groupReferences }
         .map { entry ->
@@ -70,8 +75,11 @@ class LedgerRowReader(
         }
     }
 
-  private fun groupReferencesFor(sourceReferenceNumber: String): List<String> =
-    groupEntitiesFor(sourceReferenceNumber).map { it.requiredReference() }
+  // A voided payment's reversal shares the payment's reference, so a source type picks one of the two groups.
+  private fun groupReferencesFor(sourceReferenceNumber: String, sourceType: LedgerSourceType?): List<String> =
+    groupEntitiesFor(sourceReferenceNumber)
+      .filter { sourceType == null || it.sourceType == sourceType }
+      .map { it.requiredReference() }
 
   private fun groupEntitiesFor(sourceReferenceNumber: String): List<LedgerEntryGroupEntity> =
     ledgerEntryGroupRepository.findAll().filter { it.sourceReferenceNumber == sourceReferenceNumber }

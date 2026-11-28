@@ -1,0 +1,173 @@
+@consumes-from-kafka
+Feature: Voiding a sale
+  As a manager
+  I want to void a sale made by mistake
+  So that the stock goes back on the shelf and the books and the customer's balance return to where they were
+
+  Background:
+    Given a category named "Grocery" exists
+    And a product group named "Dairy" exists
+    And the system unit "pc" is selected
+    And a product named "Milk" exists
+    And a supplier named "Acme Dairy" exists
+    And a sale customer named "Mara Traders" exists
+    And a payment method named "Till" exists
+    And the location product named "Milk" is available
+    And the location product "{{locationProductId:Milk}}" is priced at "10.00"
+    And stock of "{{locationProductId:Milk}}" is delivered by "{{supplierId:Acme Dairy}}" in layers:
+      | quantity | unit cost |
+      | 12       | 4.00      |
+    And the location product named "Milk" should have "12" on hand
+    And I POST to /secured/sale-sessions with payload:
+      """json
+      {"contactId": "{{customerId:Mara Traders}}"}
+      """
+    And I remember the response field "id" as "saleSessionId"
+    And I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
+      """json
+      {"additions": [{"locationProductId": "{{locationProductId:Milk}}", "quantity": 3}]}
+      """
+    And I POST to /secured/sale-sessions/{{saleSessionId}}/confirm
+    And I remember the response field "saleId" as "saleId"
+    And I remember the response field "referenceNumber" as "saleReference"
+    And the ledger group for "{{saleReference}}" should have source type "SALE"
+    And the location product named "Milk" should have "9" on hand
+
+  Scenario: Voiding a sale on credit puts the stock back and reverses the revenue, the cost and what the customer owed
+    Given I POST to /secured/sale-sessions with payload:
+      """json
+      {"saleId": "{{saleId}}"}
+      """
+    And I remember the response field "id" as "saleSessionId"
+    When I POST to /secured/sale-sessions/{{saleSessionId}}/void with payload:
+      """json
+      {"reason": "Customer cancelled"}
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {"saleStatus": "VOIDED", "referenceNumber": "{{saleReference}}"}
+      """
+    And Sale should exist in database with id {{saleId}} and options:
+      """json
+      {"status": "VOIDED"}
+      """
+    And the location product named "Milk" should have "12" on hand
+    And the ledger entries of source type "SALE_VOID" for "{{saleReference}}" should be exactly:
+      | account         | name               | type   | amount |
+      | 001.001.002.001 | Trade Receivables  | credit | 30.00  |
+      | 004.001.001     | Gross Sales        | debit  | 30.00  |
+      | 001.001.003     | Inventory          | debit  | 12.00  |
+      | 005.001.001     | Cost of Goods Sold | credit | 12.00  |
+    And the subledger entries of source type "SALE_VOID" for "{{saleReference}}" should be exactly:
+      | contact                            | payable | receivable | running payable | running receivable |
+      | {{customerReference:Mara Traders}} | 30.00   | 0.00       | 30.00           | 30.00              |
+    And the account balances should be:
+      | account         | name               | balance |
+      | 001.001.003     | Inventory          | 48.00   |
+      | 001.001         | Current Assets     | 48.00   |
+      | 001             | Assets             | 48.00   |
+      | 002.001.001     | Trade Payables     | 48.00   |
+      | 002.001         | Accounts Payable   | 48.00   |
+      | 002             | Liabilities        | 48.00   |
+    And no other account should have a balance
+    And every parent account should equal the sum of its children
+    And LedgerEntryGroup table should have exactly 3 records in database
+    When I GET to /secured/contacts
+    Then response contains item with details:
+      """json
+      {
+        "referenceNumber": "{{customerReference:Mara Traders}}",
+        "receivableBalance": 30,
+        "payableBalance": 30,
+        "netBalance": 0
+      }
+      """
+
+  Scenario: A sale that has been paid cannot be voided until its payment is voided
+    Given I POST to /secured/sale-sessions with payload:
+      """json
+      {"saleId": "{{saleId}}"}
+      """
+    And I remember the response field "id" as "saleSessionId"
+    And I POST to /secured/sale-sessions/{{saleSessionId}}/payments with payload:
+      """json
+      {"paymentMethodId": "{{paymentMethodId:Till}}", "amount": 10.00}
+      """
+    And I remember the response field "salePayments[0].identity.id" as "salePaymentId"
+    When I POST to /secured/sale-sessions/{{saleSessionId}}/void with payload:
+      """json
+      {"reason": "Customer cancelled"}
+      """
+    Then the response status should be 400
+    And the response error message should be "Cannot void a sale with active payments"
+    And Sale should exist in database with id {{saleId}} and options:
+      """json
+      {"status": "CONFIRMED"}
+      """
+    And the location product named "Milk" should have "9" on hand
+    And SalePaymentVoid table should have exactly 0 records in database
+    And no "SALE_VOID" ledger group should exist
+    When I DELETE to /secured/sale-sessions/{{saleSessionId}}/payments with payload:
+      """json
+      {"identity": {"id": "{{salePaymentId}}"}, "voidReason": "Wrong tender"}
+      """
+    Then the response status should be 200
+    And SalePaymentVoid table should have exactly 1 records in database
+    When I POST to /secured/sale-sessions/{{saleSessionId}}/void with payload:
+      """json
+      {"reason": "Customer cancelled"}
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {"saleStatus": "VOIDED", "referenceNumber": "{{saleReference}}"}
+      """
+    And Sale should exist in database with id {{saleId}} and options:
+      """json
+      {"status": "VOIDED"}
+      """
+    And the location product named "Milk" should have "12" on hand
+    And the ledger entries of source type "SALE_VOID" for "{{saleReference}}" should be exactly:
+      | account         | name               | type   | amount |
+      | 001.001.002.001 | Trade Receivables  | credit | 30.00  |
+      | 004.001.001     | Gross Sales        | debit  | 30.00  |
+      | 001.001.003     | Inventory          | debit  | 12.00  |
+      | 005.001.001     | Cost of Goods Sold | credit | 12.00  |
+    And the account balances should be:
+      | account         | name               | balance |
+      | 001.001.003     | Inventory          | 48.00   |
+      | 001.001         | Current Assets     | 48.00   |
+      | 001             | Assets             | 48.00   |
+      | 002.001.001     | Trade Payables     | 48.00   |
+      | 002.001         | Accounts Payable   | 48.00   |
+      | 002             | Liabilities        | 48.00   |
+    And no other account should have a balance
+
+  Scenario: A sale cannot be voided twice
+    Given I POST to /secured/sale-sessions with payload:
+      """json
+      {"saleId": "{{saleId}}"}
+      """
+    And I remember the response field "id" as "saleSessionId"
+    And I POST to /secured/sale-sessions/{{saleSessionId}}/void with payload:
+      """json
+      {"reason": "Customer cancelled"}
+      """
+    And I POST to /secured/sale-sessions with payload:
+      """json
+      {"saleId": "{{saleId}}"}
+      """
+    And I remember the response field "id" as "saleSessionId"
+    When I POST to /secured/sale-sessions/{{saleSessionId}}/void with payload:
+      """json
+      {"reason": "Again"}
+      """
+    Then the response status should be 400
+    And the response error message should be "Sale {{saleReference}} is already voided"
+    And Sale should exist in database with id {{saleId}} and options:
+      """json
+      {"status": "VOIDED"}
+      """
+    And LedgerEntryGroup table should have exactly 3 records in database
+    And the location product named "Milk" should have "12" on hand

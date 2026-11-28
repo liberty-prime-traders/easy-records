@@ -159,7 +159,7 @@ Feature: Organization users, admins and liberty access
     And the organization user "platform-admin@test.local" has the add-on permission "MANAGE_ORGANIZATION_ACCESS"
     When I GET to /secured/liberty-permissions
     Then response returns with status 200
-    And response contains details:
+    And response contains details with exact lists:
       """json
       ["MANAGE_ORGANIZATION_ACCESS"]
       """

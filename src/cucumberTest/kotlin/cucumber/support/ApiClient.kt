@@ -33,8 +33,11 @@ class ApiClient(
     return spec.patch(url).also { responseContext.lastResponse = it }
   }
 
-  fun delete(url: String, queryParams: Map<String, Any> = emptyMap()): Response =
-    requestFactory.jsonRequest().applyQuery(queryParams).delete(url).also { responseContext.lastResponse = it }
+  fun delete(url: String, queryParams: Map<String, Any> = emptyMap(), body: Any? = null): Response {
+    val spec = requestFactory.jsonRequest().applyQuery(queryParams)
+    body?.let { spec.body(it) }
+    return spec.delete(url).also { responseContext.lastResponse = it }
+  }
 
   fun exchange(
     method: HttpMethod,
@@ -46,7 +49,7 @@ class ApiClient(
     HttpMethod.POST -> post(url, body, queryParams)
     HttpMethod.PUT -> put(url, body, queryParams)
     HttpMethod.PATCH -> patch(url, body, queryParams)
-    HttpMethod.DELETE -> delete(url, queryParams)
+    HttpMethod.DELETE -> delete(url, queryParams, body)
     else -> error("Unsupported HTTP method for cucumber steps: $method")
   }
 

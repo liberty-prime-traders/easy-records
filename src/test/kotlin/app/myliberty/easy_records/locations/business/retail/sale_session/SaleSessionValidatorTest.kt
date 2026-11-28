@@ -268,6 +268,109 @@ class SaleSessionValidatorTest {
         assertRefusedAtConstruction { pendingSession.copy(salePayments = listOf(payment)) }
     }
 
+    @Test
+    fun `line discounts up to the line total are accepted and past it are refused with the amounts`() {
+        val line = saleSessionLine(BigDecimal("10.00"))
+        saleSessionValidator.validate(
+            saleSession(listOf(line), listOf(percentageAdjustment(AdjustmentDirection.DISCOUNT, BigDecimal("100.00"), line)))
+        )
+
+        val refusal = assertThrows(LibertyGenericException::class.java) {
+            saleSessionValidator.validate(
+                saleSession(
+                    listOf(line),
+                    listOf(
+                        percentageAdjustment(AdjustmentDirection.DISCOUNT, BigDecimal("60.00"), line),
+                        percentageAdjustment(AdjustmentDirection.DISCOUNT, BigDecimal("60.00"), line),
+                    )
+                )
+            )
+        }
+
+        assertEquals("On Rice, total discounts of KES 12.00 exceed line total of KES 10.00.", refusal.message)
+    }
+
+    @Test
+    fun `order discounts up to the subtotal are accepted and past it are refused with the amounts`() {
+        val line = saleSessionLine(BigDecimal("10.00"))
+        saleSessionValidator.validate(
+            saleSession(listOf(line), listOf(percentageAdjustment(AdjustmentDirection.DISCOUNT, BigDecimal("100.00"), null)))
+        )
+
+        val refusal = assertThrows(LibertyGenericException::class.java) {
+            saleSessionValidator.validate(
+                saleSession(
+                    listOf(line),
+                    listOf(
+                        percentageAdjustment(AdjustmentDirection.DISCOUNT, BigDecimal("60.00"), null),
+                        percentageAdjustment(AdjustmentDirection.DISCOUNT, BigDecimal("60.00"), null),
+                    )
+                )
+            )
+        }
+
+        assertEquals(
+            "Order-level discount total of KES 12.00 exceeds remaining subtotal KES 10.00 " +
+                "(subtotal KES 10.00 minus line discounts KES 0.00).",
+            refusal.message
+        )
+    }
+
+    @Test
+    fun `an adjustment pointing at a line that is not on the sale is refused`() {
+        val lineOnSale = saleSessionLine(BigDecimal("10.00"))
+        val lineNotOnSale = saleSessionLine(BigDecimal("10.00"))
+
+        val refusal = assertThrows(LibertyGenericException::class.java) {
+            saleSessionValidator.validate(
+                saleSession(
+                    listOf(lineOnSale),
+                    listOf(percentageAdjustment(AdjustmentDirection.SURCHARGE, BigDecimal("5.00"), lineNotOnSale))
+                )
+            )
+        }
+
+        assertEquals("Adjustment references a line that is not on the sale", refusal.message)
+    }
+
+    @Test
+    fun `payments equal to the sale total are accepted and payments above it are refused with both amounts`() {
+        val totals = SaleSessionTotals.ZERO.copy(receivableTotal = BigDecimal("30.00"), paymentTotal = BigDecimal("30.00"))
+        saleSessionValidator.guardPaymentsWithinTotal(saleSession(emptyList()).copy(totals = totals))
+
+        val refusal = assertThrows(LibertyGenericException::class.java) {
+            saleSessionValidator.guardPaymentsWithinTotal(
+                saleSession(emptyList()).copy(totals = totals.copy(paymentTotal = BigDecimal("31.00")))
+            )
+        }
+
+        assertEquals("Payments of KES 31.00 exceed sale total of KES 30.00", refusal.message)
+    }
+
+    @Test
+    fun `a line with a price override refuses another adjustment on the same line but not on another line`() {
+        val overriddenLine = saleSessionLine(BigDecimal("10.00"))
+        val otherLine = saleSessionLine(BigDecimal("10.00"))
+        val override = priceOverrideAdjustment(overriddenLine, BigDecimal("8.00"))
+
+        saleSessionValidator.validate(
+            saleSession(
+                listOf(overriddenLine, otherLine),
+                listOf(override, percentageAdjustment(AdjustmentDirection.DISCOUNT, BigDecimal("10.00"), otherLine))
+            )
+        )
+        val refusal = assertThrows(LibertyGenericException::class.java) {
+            saleSessionValidator.validate(
+                saleSession(
+                    listOf(overriddenLine),
+                    listOf(override, percentageAdjustment(AdjustmentDirection.DISCOUNT, BigDecimal("10.00"), overriddenLine))
+                )
+            )
+        }
+
+        assertTrue(refusal.message.startsWith("Rice has both a price override and another adjustment"))
+    }
+
     private fun assertRefusedAtConstruction(buildSaleSession: () -> SaleSession) {
         assertThrows(LibertyGenericException::class.java) { buildSaleSession() }
     }

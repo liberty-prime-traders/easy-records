@@ -114,13 +114,15 @@ class ExpensePaymentStateConsistencyTest {
     }
 
     private fun aggregate(expenseDto: ExpenseDto, paymentScenarios: List<PaymentScenario>): ExpenseAggregate {
-        val payments = paymentScenarios.map {
-            ExpensePaymentDto(
-                UUID.randomUUID(), expenseDto.id, "EXPY01", paymentMethodId, "001.001", BigDecimal(it.amount),
+        val paymentsWithScenarios = paymentScenarios.map { scenario ->
+            val payment = ExpensePaymentDto(
+                UUID.randomUUID(), expenseDto.id, "EXPY01", paymentMethodId, "001.001", BigDecimal(scenario.amount),
                 null, OffsetDateTime.now(), OffsetDateTime.now()
             )
+            payment to scenario
         }
-        val paymentVoids = payments.zip(paymentScenarios).filter { (_, scenario) -> scenario.voided }.map { (payment, _) ->
+        val payments = paymentsWithScenarios.map { (payment, _) -> payment }
+        val paymentVoids = paymentsWithScenarios.filter { (_, scenario) -> scenario.voided }.map { (payment, _) ->
             ExpensePaymentVoidDto(UUID.randomUUID(), payment.id, "wrong", OffsetDateTime.now())
         }
         return ExpenseAggregate(listOf(batchDto), listOf(expenseDto), payments, paymentVoids, emptyList())

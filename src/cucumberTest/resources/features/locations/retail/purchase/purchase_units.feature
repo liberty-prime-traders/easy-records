@@ -10,8 +10,8 @@ Feature: Ordering in different units
     And the system unit "pc" is selected
     And the system unit "hdz" is selected
     And the system unit "dz" is selected
-    And a product named "Eggs" with base unit "pc" exists
-    And a product named "Soda" with base unit "dz" exists
+    And a product named "Eggs" with base unit "{{unitValue:pc}}" exists
+    And a product named "Soda" with base unit "{{unitValue:dz}}" exists
     And a supplier named "Acme Dairy" exists
     And the location product named "Eggs" is available
     And the location product named "Soda" is available
@@ -153,10 +153,10 @@ Feature: Ordering in different units
 
   Scenario: Eleven crates of a user-defined chain are stored as 264 bottles
     Given a unit group named "Beverages" with base unit "Bottle" coded "btl" exists
-    And a unit named "Six-pack" coded "sixpk" equal to 6 of unit "btl" exists
-    And a unit named "Crate" coded "crate" equal to 4 of unit "sixpk" exists
-    And a unit named "Pallet" coded "pallet" equal to 10 of unit "crate" exists
-    And a product named "Cola" with base unit "pallet" exists
+    And a unit named "Six-pack" coded "sixpk" equal to 6 of unit "{{unitValue:btl}}" exists
+    And a unit named "Crate" coded "crate" equal to 4 of unit "{{unitValue:sixpk}}" exists
+    And a unit named "Pallet" coded "pallet" equal to 10 of unit "{{unitValue:crate}}" exists
+    And a product named "Cola" with base unit "{{unitValue:pallet}}" exists
     And the location product named "Cola" is available
     When I POST to /secured/purchases/order with payload:
       """json
@@ -201,9 +201,9 @@ Feature: Ordering in different units
       """
 
   Scenario: Changing a draft line from half dozens to dozens changes the stored conversion with it
-    Given a draft purchase from "Acme Dairy" with lines:
-      | product | quantity | unit cost | unit |
-      | Soda    | 3        | 30.00     | hdz  |
+    Given a draft purchase from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost | unit              |
+      | {{locationProductId:Soda}} | 3        | 30.00     | {{unitValue:hdz}} |
     When I PUT to /secured/purchases/draft with payload:
       """json
       {
@@ -247,9 +247,9 @@ Feature: Ordering in different units
       """
 
   Scenario: Canceling pieces on a line ordered in dozens is stored in pieces and shown in dozens
-    Given an order from "Acme Dairy" with lines:
-      | product | quantity | unit cost | unit |
-      | Eggs    | 2        | 60.00     | dz   |
+    Given an order from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost | unit             |
+      | {{locationProductId:Eggs}} | 2        | 60.00     | {{unitValue:dz}} |
     When I PUT to /secured/purchases/{{purchaseId}}/line-cancel-quantities with payload:
       """json
       [{"purchaseLineId": "{{purchaseLineId:Eggs}}", "quantityCanceled": 6, "unitId": "{{unitValue:pc}}"}]
@@ -279,9 +279,9 @@ Feature: Ordering in different units
       """
 
   Scenario: A cancellation in dozens larger than the order is rejected in the product's own units
-    Given an order from "Acme Dairy" with lines:
-      | product | quantity | unit cost | unit |
-      | Soda    | 3        | 30.00     | hdz  |
+    Given an order from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost | unit              |
+      | {{locationProductId:Soda}} | 3        | 30.00     | {{unitValue:hdz}} |
     When I PUT to /secured/purchases/{{purchaseId}}/line-cancel-quantities with payload:
       """json
       [{"purchaseLineId": "{{purchaseLineId:Soda}}", "quantityCanceled": 2, "unitId": "{{unitValue:dz}}"}]
@@ -297,12 +297,12 @@ Feature: Ordering in different units
 
   Scenario: A unit edited between two orders gives each order line the size it was ordered with
     Given a unit group named "Beverages" with base unit "Bottle" coded "btl" exists
-    And a unit named "Crate" coded "crate" equal to 12 of unit "btl" exists
-    And a product named "Cola" with base unit "crate" exists
+    And a unit named "Crate" coded "crate" equal to 12 of unit "{{unitValue:btl}}" exists
+    And a product named "Cola" with base unit "{{unitValue:crate}}" exists
     And the location product named "Cola" is available
-    And an order from "Acme Dairy" with lines:
-      | product | quantity | unit cost | unit  |
-      | Cola    | 2        | 120.00    | crate |
+    And an order from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost | unit                |
+      | {{locationProductId:Cola}} | 2        | 120.00    | {{unitValue:crate}} |
     And I PUT to /secured/unitvalues with payload:
       """json
       {

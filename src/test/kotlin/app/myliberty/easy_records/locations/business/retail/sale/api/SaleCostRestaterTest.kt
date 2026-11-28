@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import java.math.BigDecimal
 import java.util.UUID
@@ -56,5 +57,55 @@ class SaleCostRestaterTest {
         assertThrows(LibertyGenericException::class.java) {
             saleCostRestater.restate(listOf(SaleLineCostChange("SALN1", BigDecimal("20.00"), BigDecimal("5.00"))))
         }
+    }
+
+    private fun lineWithCost(reference: String, cogsTotal: String?) {
+        val saleLine = mock(SaleLineEntity::class.java)
+        `when`(saleLine.id).thenReturn(saleLineId)
+        `when`(saleLine.requiredReference()).thenReturn(reference)
+        `when`(saleLineRepository.findByReferenceNumberIn(listOf(reference))).thenReturn(listOf(saleLine))
+        val activeCosts = cogsTotal?.let { listOf(SaleLineCogsEntity(saleLineId = saleLineId, cogsTotal = BigDecimal(it))) }
+        `when`(saleLineCogsRepository.findBySaleLineIdInAndStatus(listOf(saleLineId), SaleLineCogsStatus.ACTIVE))
+            .thenReturn(activeCosts.orEmpty())
+    }
+
+    @Test
+    fun `no changes read and write nothing`() {
+        saleCostRestater.restate(emptyList())
+
+        verifyNoInteractions(saleLineRepository, saleLineCogsRepository)
+    }
+
+    @Test
+    fun `a change for a sale line that does not exist is refused naming it`() {
+        `when`(saleLineRepository.findByReferenceNumberIn(listOf("SALN9"))).thenReturn(emptyList())
+
+        val exception = assertThrows(LibertyGenericException::class.java) {
+            saleCostRestater.restate(listOf(SaleLineCostChange("SALN9", BigDecimal.ONE, BigDecimal.ZERO)))
+        }
+
+        assertEquals("Sale line SALN9 not found", exception.message)
+    }
+
+    @Test
+    fun `a change for a sale line with no active cost record is refused naming it`() {
+        lineWithCost("SALN1", cogsTotal = null)
+
+        val exception = assertThrows(LibertyGenericException::class.java) {
+            saleCostRestater.restate(listOf(SaleLineCostChange("SALN1", BigDecimal.ONE, BigDecimal.ZERO)))
+        }
+
+        assertEquals("Sale line SALN1 has no cost record", exception.message)
+    }
+
+    @Test
+    fun `a change that brings the cost down to exactly zero is accepted`() {
+        lineWithCost("SALN1", cogsTotal = "10.0000")
+
+        saleCostRestater.restate(listOf(SaleLineCostChange("SALN1", BigDecimal("10.0000"), BigDecimal.ZERO)))
+
+        val insertedCaptor = ArgumentCaptor.forClass(SaleLineCogsEntity::class.java)
+        verify(saleLineCogsRepository).save(insertedCaptor.capture())
+        assertEquals(0, BigDecimal.ZERO.compareTo(insertedCaptor.value.cogsTotal))
     }
 }

@@ -70,10 +70,10 @@ Feature: Ordering from a supplier
     And no other account should have a balance
 
   Scenario: A draft line set to quantity 0 is removed and the other line stays
-    Given a draft purchase from "Acme Dairy" with lines:
-      | product | quantity | unit cost |
-      | Milk    | 10       | 5.00      |
-      | Bread   | 12       | 2.50      |
+    Given a draft purchase from "{{supplierId:Acme Dairy}}" with lines:
+      | product                     | quantity | unit cost |
+      | {{locationProductId:Milk}}  | 10       | 5.00      |
+      | {{locationProductId:Bread}} | 12       | 2.50      |
     When I PUT to /secured/purchases/draft with payload:
       """json
       {
@@ -105,9 +105,9 @@ Feature: Ordering from a supplier
       """
 
   Scenario: A line added to a saved draft joins the existing line
-    Given a draft purchase from "Acme Dairy" with lines:
-      | product | quantity | unit cost |
-      | Milk    | 10       | 5.00      |
+    Given a draft purchase from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost |
+      | {{locationProductId:Milk}} | 10       | 5.00      |
     When I PUT to /secured/purchases/draft with payload:
       """json
       {
@@ -136,10 +136,10 @@ Feature: Ordering from a supplier
       """
 
   Scenario: A draft becomes an order without posting to stock or the books
-    Given a draft purchase from "Acme Dairy" with lines:
-      | product | quantity | unit cost |
-      | Milk    | 10       | 5.00      |
-      | Bread   | 12       | 2.50      |
+    Given a draft purchase from "{{supplierId:Acme Dairy}}" with lines:
+      | product                     | quantity | unit cost |
+      | {{locationProductId:Milk}}  | 10       | 5.00      |
+      | {{locationProductId:Bread}} | 12       | 2.50      |
     When I PUT to /secured/purchases/order with payload:
       """json
       {"id": "{{purchaseId}}", "notes": "Confirmed by phone"}
@@ -204,7 +204,7 @@ Feature: Ordering from a supplier
     And PurchaseLine table should have no records in database
 
   Scenario: An order for a deactivated product is rejected and nothing is saved
-    Given the location product named "Milk" is deactivated
+    Given the location product "{{locationProductId:Milk}}" is deactivated
     When I POST to /secured/purchases/order with payload:
       """json
       {
@@ -231,9 +231,9 @@ Feature: Ordering from a supplier
     And PurchaseLine table should have no records in database
 
   Scenario: Notes on an order can be changed and cleared
-    Given an order from "Acme Dairy" with lines:
-      | product    | quantity | unit cost |
-      | Milk | 10       | 5.00      |
+    Given an order from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost |
+      | {{locationProductId:Milk}} | 10       | 5.00      |
     When I PUT to /secured/purchases/{{purchaseId}}/notes with payload:
       """json
       {"notes": "Call before delivery"}

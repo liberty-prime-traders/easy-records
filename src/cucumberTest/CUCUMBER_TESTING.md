@@ -241,7 +241,7 @@ Before every scenario:
 4. Transient `InjectContext`, `ResponseContext`, and `KafkaContext` reset
 5. `AuthContext` initialized to the organization user
 
-Steps 1–3 are the expensive part. A feature tagged `@shared-state` runs them only before its first scenario, so its scenarios must not depend on each other or collide on fixed-name data. Steps 4–5 always run.
+Steps 1–3 run before every scenario, so no scenario can rely on data left by another.
 
 For `@publishes-to-kafka` — before: subscribes a consumer to `CATALOG_EVENTS` from latest offset. After: closes that consumer.
 

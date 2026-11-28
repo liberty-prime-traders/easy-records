@@ -203,6 +203,10 @@ Feature: Accounts
       """
     Then the response status should be 400
     And the response error message should be "Cannot add children to inactive account 'Equipment Loans' (100)"
+    And Account should not match example:
+      """json
+      {"parentAccountCode": "100"}
+      """
     When I activate the account with code "100"
     Then the response status should be 200
     And response contains details:
@@ -269,6 +273,7 @@ Feature: Accounts
     And a root account named "Vehicle Loans" of type "LIABILITY" exists
     When I rename the account with code "101" to "Equipment Loans"
     Then the response status should be 400
+    And the response error message should be "Sibling is already registered with the same name"
     When I GET to /secured/accounts
     Then response contains item with details:
       """json

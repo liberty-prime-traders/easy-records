@@ -15,7 +15,7 @@ Feature: Stock delivered in known layers
     And the location product named "Bread" is available
 
   Scenario: Each row becomes its own untouched layer at its own cost
-    Given stock of "Milk" is delivered by "Acme Dairy" in layers:
+    Given stock of "{{locationProductId:Milk}}" is delivered by "{{supplierId:Acme Dairy}}" in layers:
       | quantity | unit cost |
       | 10       | 5.00      |
       | 20       | 6.00      |
@@ -53,10 +53,10 @@ Feature: Stock delivered in known layers
     And every parent account should equal the sum of its children
 
   Scenario: Two products can be stocked one after the other
-    Given stock of "Milk" is delivered by "Acme Dairy" in layers:
+    Given stock of "{{locationProductId:Milk}}" is delivered by "{{supplierId:Acme Dairy}}" in layers:
       | quantity | unit cost |
       | 10       | 5.00      |
-    And stock of "Bread" is delivered by "Acme Dairy" in layers:
+    And stock of "{{locationProductId:Bread}}" is delivered by "{{supplierId:Acme Dairy}}" in layers:
       | quantity | unit cost |
       | 12       | 2.50      |
     Then the location product named "Milk" should have "10" on hand

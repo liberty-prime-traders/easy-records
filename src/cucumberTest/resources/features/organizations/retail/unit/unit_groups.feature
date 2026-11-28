@@ -185,6 +185,35 @@ Feature: Unit groups
       """json
       {"code": "test-unit-group-base", "unitGroupId": "{{unitGroup}}"}
       """
+    When I POST to /secured/unitgroups with payload:
+      """json
+      {"name": "Test Unit Group", "baseUnitCode": "fresh-root"}
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {"name": "Test Unit Group"}
+      """
+    When I GET to /secured/unitgroups
+    Then response contains details:
+      """json
+      [
+        {"name": "Miscellaneous"},
+        {"name": "Weight"},
+        {"name": "Volume"},
+        {"name": "Count"},
+        {"id": "{{unitGroup}}", "name": "Renamed Group"},
+        {"name": "Test Unit Group"}
+      ]
+      """
+    And Unit_Group should match example:
+      """json
+      {"name": "Test Unit Group"}
+      """
+    And Unit_Value should match example:
+      """json
+      {"code": "fresh-root"}
+      """
 
   Scenario: An update that only carries a description keeps the name
     Given a unit group exists
