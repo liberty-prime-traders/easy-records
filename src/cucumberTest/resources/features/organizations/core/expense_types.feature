@@ -198,9 +198,9 @@ Feature: Expense types
       """
     Then the response status should be 400
     And the response error message should be "System-defined expense types can only be renamed; use the rename endpoint"
-    And ExpenseType should not match example:
+    And ExpenseType should match example:
       """json
-      {"name": "Rent", "eligibleSourceTypes": ["ADHOC", "SALE"]}
+      {"code": "RNT", "name": "Rent", "expenseAccountCode": "005.003", "eligibleSourceTypes": ["ADHOC"]}
       """
 
   Scenario: An update that renames a type to an existing name is rejected
@@ -278,7 +278,7 @@ Feature: Expense types
       """
     And ExpenseType should match example:
       """json
-      {"name": "Premises Rent", "code": "RNT"}
+      {"name": "Premises Rent", "code": "RNT", "expenseAccountCode": "005.003"}
       """
 
   Scenario: A rename to a name held by another type, ignoring case, is rejected

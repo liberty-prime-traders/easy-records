@@ -4,6 +4,7 @@ import io.cucumber.java.After
 import io.cucumber.java.Before
 import io.cucumber.java.Scenario
 import app.myliberty.easy_records.cucumber.support.ApiClient
+import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionStore
 import app.myliberty.easy_records.cucumber.support.TestDates
 import app.myliberty.easy_records.cucumber.support.initialization.BoilerPlateDataInitializer
 import app.myliberty.easy_records.cucumber.support.initialization.PastFiscalPeriodSeeder
@@ -18,7 +19,6 @@ import app.myliberty.easy_records.cucumber.support.context.PersistentKey
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.platform.business.feature.api.Feature
 import app.myliberty.easy_records.platform.business.organization.OrganizationCache
-import java.net.URI
 
 class TestHooks(
   private val responseContext: ResponseContext,
@@ -32,15 +32,14 @@ class TestHooks(
   private val boilerPlateDataInitializer: BoilerPlateDataInitializer,
   private val organizationCache: OrganizationCache,
   private val pastFiscalPeriodSeeder: PastFiscalPeriodSeeder,
+  private val saleSessionStore: SaleSessionStore,
 ) {
 
   @Before
   fun beforeScenario(scenario: Scenario) {
-    val continuesSharedState = SHARED_STATE_TAG in scenario.sourceTagNames && scenario.uri == featureWithFreshState
-    if (!continuesSharedState) {
-      resetDatabaseState(regularFiscalPeriod = REGULAR_FISCAL_PERIOD_TAG in scenario.sourceTagNames)
-      featureWithFreshState = scenario.uri
-    }
+    resetDatabaseState(regularFiscalPeriod = REGULAR_FISCAL_PERIOD_TAG in scenario.sourceTagNames)
+    // Open sale sessions live outside the database, so a leftover one points at contacts the reset just removed.
+    saleSessionStore.listOpenSessions().forEach { saleSessionStore.delete(it.sessionId) }
     injectContext.clear()
     kafkaContext.reset()
     authContext.initialize()
@@ -122,12 +121,8 @@ class TestHooks(
   }
 
   companion object {
-    private const val SHARED_STATE_TAG = "@shared-state"
     private const val AFTER_FRESH_STATE = 20000
     private const val REGULAR_FISCAL_PERIOD_TAG = "@regular-fiscal-period"
     private const val MONTHS_IN_YEAR = 12
-
-    // Hooks are built per scenario, so the feature that last got clean data is kept here.
-    private var featureWithFreshState: URI? = null
   }
 }

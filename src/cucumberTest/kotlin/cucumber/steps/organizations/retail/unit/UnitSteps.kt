@@ -39,12 +39,12 @@ class UnitSteps(
   }
 
   @Given("a unit named {string} coded {string} equal to {int} of unit {string} exists")
-  fun createUnitInChain(name: String, code: String, unitsOfBasePerUnit: Int, baseUnitCode: String) {
+  fun createUnitInChain(name: String, code: String, unitsOfBasePerUnit: Int, baseUnitToken: String) {
     val unitValueInsertDto = UnitValueInsertDto(
       name = name,
       code = code,
       unitGroupId = injectContext.get(TransientKey.UNIT_GROUP),
-      baseUnit = injectContext.getNamed(TransientKey.UNIT_VALUE, baseUnitCode),
+      baseUnit = injectContext.injectId(baseUnitToken),
       unitsOfBasePerUnit = unitsOfBasePerUnit.toLong()
     )
     rememberUnit(unitValueFixtureBuilder.create(unitValueInsertDto), code)

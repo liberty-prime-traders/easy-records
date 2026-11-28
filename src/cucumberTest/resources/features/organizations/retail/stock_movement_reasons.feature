@@ -96,6 +96,14 @@ Feature: Stock movement reasons
       """
     Then the response status should be 400
     And the response error message should be "A movement reason with the name 'count discrepancy' already exists"
+    And Stock_Movement_Reason should match example:
+      """json
+      {"name": "Count Discrepancy", "systemDefined": true}
+      """
+    And Stock_Movement_Reason should not match example:
+      """json
+      {"name": "count discrepancy"}
+      """
     And Stock_Movement_Reason table should have exactly 5 records in database
 
   Scenario: Renaming a reason frees its old name
@@ -217,8 +225,14 @@ Feature: Stock movement reasons
     And the response error message should be "System-defined reasons cannot be modified"
     And Stock_Movement_Reason should match example:
       """json
-      {"name": "Damaged", "description": "Stock lost or written off due to physical damage", "systemDefined": true}
+      {
+        "name": "Damaged",
+        "description": "Stock lost or written off due to physical damage",
+        "systemDefined": true,
+        "movementTypes": ["STOCK_ADJUSTMENT_DECREASE", "CUSTOMER_RETURN", "SUPPLIER_RETURN"]
+      }
       """
+    And Stock_Movement_Reason table should have exactly 5 records in database
 
     Examples:
       | payload                                            |

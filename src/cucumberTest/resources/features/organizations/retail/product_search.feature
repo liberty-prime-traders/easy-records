@@ -169,7 +169,8 @@ Feature: Product search
       """json
       {"previousCursor": "", "requestedSize": 50, "parameters": {"searchText": "beverages"}}
       """
-    Then response contains details:
+    Then the response field "contents.productName" should be "[Floor Cleaner]"
+    And response contains details:
       """json
       {"hasMore": false, "contents": [{"productName": "Floor Cleaner", "productGroupName": "Beverages"}]}
       """
@@ -177,7 +178,8 @@ Feature: Product search
       """json
       {"previousCursor": "", "requestedSize": 50, "parameters": {"searchText": "cleaning"}}
       """
-    Then response contains details:
+    Then the response field "contents.productName" should be "[Dish Soap]"
+    And response contains details:
       """json
       {"hasMore": false, "contents": [{"productName": "Dish Soap"}]}
       """

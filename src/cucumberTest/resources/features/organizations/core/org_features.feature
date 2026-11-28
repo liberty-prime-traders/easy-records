@@ -55,6 +55,24 @@ Feature: Organization features and accounting configuration
       """json
       [{"feature": "CHART_OF_ACCOUNTS", "status": "INACTIVE"}]
       """
+    When I POST to /secured/org-features/activate with payload:
+      """json
+      ["CHART_OF_ACCOUNTS"]
+      """
+    Then response returns with status 200
+    When I POST to /secured/org-features/activate with payload:
+      """json
+      ["TAX_CONFIGURATION"]
+      """
+    Then response returns with status 200
+    And response contains details:
+      """json
+      [{"feature": "CHART_OF_ACCOUNTS", "status": "ACTIVE"}, {"feature": "TAX_CONFIGURATION", "status": "ACTIVE"}]
+      """
+    And Organization_Feature table should contain exactly these records:
+      """json
+      [{"feature": "CHART_OF_ACCOUNTS", "status": "ACTIVE"}, {"feature": "TAX_CONFIGURATION", "status": "ACTIVE"}]
+      """
 
   Scenario: Deactivating Chart of Accounts makes the accounting configuration endpoint answer 400
     When I POST to /secured/org-features/deactivate with payload:
@@ -195,6 +213,24 @@ Feature: Organization features and accounting configuration
     And Org_Accounting_Config should match example:
       """json
       {"periodPrepDays": 2}
+      """
+    When I POST to /secured/org-features/activate with payload:
+      """json
+      ["CHART_OF_ACCOUNTS"]
+      """
+    Then response returns with status 200
+    When I PUT to /secured/accounting-config with payload:
+      """json
+      {"periodPrepDays": 7}
+      """
+    Then response returns with status 200
+    And response contains details:
+      """json
+      {"periodPrepDays": 7}
+      """
+    And Org_Accounting_Config should match example:
+      """json
+      {"periodPrepDays": 7}
       """
 
   Scenario: An unknown feature code is rejected and no feature row is written

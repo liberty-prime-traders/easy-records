@@ -9,17 +9,17 @@ Feature: Receiving in a different unit
     And a product group named "Dairy" exists
     And the system unit "pc" is selected
     And the system unit "dz" is selected
-    And a product named "Eggs" with base unit "pc" exists
+    And a product named "Eggs" with base unit "{{unitValue:pc}}" exists
     And a supplier named "Acme Dairy" exists
     And the location product named "Eggs" is available
-    And an order from "Acme Dairy" with lines:
-      | product | quantity | unit cost | unit |
-      | Eggs    | 2        | 60.00     | dz   |
+    And an order from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost | unit             |
+      | {{locationProductId:Eggs}} | 2        | 60.00     | {{unitValue:dz}} |
 
   Scenario: One dozen of a two dozen order is twelve pieces on one layer at the dozen price
     Given a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost | unit |
-      | Eggs    | 1        | 60.00     | dz   |
+      | product                 | quantity | unit cost | unit             |
+      | {{purchaseLineId:Eggs}} | 1        | 60.00     | {{unitValue:dz}} |
     Then the location product named "Eggs" should have "12" on hand
     And PurchaseLine should exist in database with id {{purchaseLineId:Eggs}} and options:
       """json
@@ -56,8 +56,8 @@ Feature: Receiving in a different unit
 
   Scenario: Receiving in pieces what was ordered in dozens stores the same twelve pieces
     Given a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost | unit |
-      | Eggs    | 12       | 5.00      | pc   |
+      | product                 | quantity | unit cost | unit             |
+      | {{purchaseLineId:Eggs}} | 12       | 5.00      | {{unitValue:pc}} |
     Then the location product named "Eggs" should have "12" on hand
     And PurchaseLine should exist in database with id {{purchaseLineId:Eggs}} and options:
       """json
@@ -90,8 +90,8 @@ Feature: Receiving in a different unit
 
   Scenario: A dozen that does not divide into a whole price per piece keeps its exact batch cost
     Given a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost | unit |
-      | Eggs    | 1        | 10.00     | dz   |
+      | product                 | quantity | unit cost | unit             |
+      | {{purchaseLineId:Eggs}} | 1        | 10.00     | {{unitValue:dz}} |
     Then the location product named "Eggs" should have "12" on hand
     And StockEntry table should contain exactly these records:
       """json

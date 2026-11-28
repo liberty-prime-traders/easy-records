@@ -8,8 +8,6 @@ import org.mapstruct.Mapping
 @Mapper(config = LibertyMapperConfig::class)
 interface SupplierPaymentVoidMapper {
 
-    fun toDomainDto(supplierPaymentVoidEntity: SupplierPaymentVoidEntity): SupplierPaymentVoidDto
-
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "referenceNumber", ignore = true)
     @Mapping(target = "createdById", ignore = true)

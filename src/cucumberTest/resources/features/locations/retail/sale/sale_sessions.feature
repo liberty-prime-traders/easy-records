@@ -1,0 +1,138 @@
+@consumes-from-kafka
+Feature: Building a sale in a session
+  As a cashier
+  I want to open a sale session, add and change lines and see what is in stock
+  So that I know the total and whether the goods are there before I confirm anything
+
+  Background:
+    Given a category named "Grocery" exists
+    And a product group named "Dairy" exists
+    And the system unit "pc" is selected
+    And a product named "Milk" exists
+    And a supplier named "Acme Dairy" exists
+    And a sale customer named "Mara Traders" exists
+    And the location product named "Milk" is available
+    And the location product "{{locationProductId:Milk}}" is priced at "10.00"
+    And stock of "{{locationProductId:Milk}}" is delivered by "{{supplierId:Acme Dairy}}" in layers:
+      | quantity | unit cost |
+      | 12       | 4.00      |
+    And the location product named "Milk" should have "12" on hand
+
+  Scenario: Starting a session for a customer opens an empty draft with no total
+    When I POST to /secured/sale-sessions with payload:
+      """json
+      {"contactId": "{{customerId:Mara Traders}}"}
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {
+        "contactId": "{{customerId:Mara Traders}}",
+        "contactLabel": "Mara Traders",
+        "walkInCustomer": false,
+        "saleStatus": "DRAFT",
+        "totals": {"subtotal": 0, "receivableTotal": 0, "balance": 0}
+      }
+      """
+    When I remember the response field "id" as "saleSessionId"
+    And I GET to /secured/sale-sessions/{{saleSessionId}}
+    Then response contains details:
+      """json
+      {"id": "{{saleSessionId}}", "contactLabel": "Mara Traders", "saleStatus": "DRAFT"}
+      """
+
+  Scenario: Adding a line prices it from the product and shows what is in stock
+    Given I POST to /secured/sale-sessions with payload:
+      """json
+      {"contactId": "{{customerId:Mara Traders}}"}
+      """
+    And I remember the response field "id" as "saleSessionId"
+    When I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
+      """json
+      {"additions": [{"locationProductId": "{{locationProductId:Milk}}", "quantity": 3}]}
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {
+        "saleLines": [
+          {
+            "productLabel": "{{locationProductReference:Milk}} - Dairy - Milk",
+            "quantity": 3,
+            "unitPrice": 10.00,
+            "lineTotal": 30.00,
+            "quantityOnHand": 12,
+            "quantityReserved": 0,
+            "quantityAvailable": 12
+          }
+        ],
+        "totals": {"subtotal": 30.00, "receivableTotal": 30.00, "balance": 30.00}
+      }
+      """
+    When I GET to /secured/sale-sessions/{{saleSessionId}}
+    Then response contains details:
+      """json
+      {"saleLines": [{"quantity": 3, "lineTotal": 30.00}], "totals": {"subtotal": 30.00}}
+      """
+
+  Scenario: Changing a line quantity reprices it and removing the line empties the sale
+    Given I POST to /secured/sale-sessions with payload:
+      """json
+      {"contactId": "{{customerId:Mara Traders}}"}
+      """
+    And I remember the response field "id" as "saleSessionId"
+    And I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
+      """json
+      {"additions": [{"locationProductId": "{{locationProductId:Milk}}", "quantity": 3}]}
+      """
+    And I remember the response field "saleLines[0].identity.transientId" as "saleLineIdentity"
+    When I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
+      """json
+      {
+        "updates": [
+          {"identity": {"transientId": "{{saleLineIdentity}}"}, "quantity": 5, "unitId": "{{unitValue}}"}
+        ]
+      }
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {
+        "saleLines": [{"quantity": 5, "unitPrice": 10.00, "lineTotal": 50.00}],
+        "totals": {"subtotal": 50.00, "receivableTotal": 50.00, "balance": 50.00}
+      }
+      """
+    When I DELETE to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
+      """json
+      {"identity": {"transientId": "{{saleLineIdentity}}"}}
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {"totals": {"subtotal": 0, "receivableTotal": 0, "balance": 0}}
+      """
+    When I GET to /secured/sale-sessions/{{saleSessionId}}
+    Then response contains details:
+      """json
+      {"saleLines": [], "totals": {"subtotal": 0}}
+      """
+
+  Scenario: An abandoned session disappears from the open sessions
+    Given I POST to /secured/sale-sessions with payload:
+      """json
+      {"contactId": "{{customerId:Mara Traders}}"}
+      """
+    And I remember the response field "id" as "saleSessionId"
+    When I GET to /secured/sale-sessions/unsaved
+    Then response contains item with details:
+      """json
+      {"id": "{{saleSessionId}}", "contactLabel": "Mara Traders"}
+      """
+    When I DELETE to /secured/sale-sessions/unsaved/{{saleSessionId}}
+    Then the response status should be 200
+    When I GET to /secured/sale-sessions/unsaved
+    Then response contains no item with details:
+      """json
+      {"id": "{{saleSessionId}}"}
+      """
+    And Sale table should have exactly 0 records in database

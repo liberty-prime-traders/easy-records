@@ -14,7 +14,7 @@ class PurchaseRequests(
 
   fun unitIdOf(tableRow: Map<String, String>): UUID {
     val unitCode = tableRow["unit"] ?: return injectContext.get(TransientKey.UNIT_VALUE)
-    return injectContext.getNamed(TransientKey.UNIT_VALUE, unitCode)
+    return injectContext.injectId(unitCode)
   }
 
   fun orderRequest(supplierId: UUID, orderLines: List<Map<String, Any>>): Map<String, Any> =

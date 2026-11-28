@@ -14,22 +14,22 @@ Feature: Finding purchases
     And a supplier named "Bulk Bakers" exists
     And the location product named "Milk" is available
     And the location product named "Bread" is available
-    And an order from "Acme Dairy" with lines:
-      | product | quantity | unit cost |
-      | Milk    | 10       | 5.00      |
-      | Bread   | 12       | 2.50      |
-    And a draft purchase from "Acme Dairy" with lines:
-      | product | quantity | unit cost |
-      | Milk    | 2        | 5.00      |
-    And an order from "Bulk Bakers" with lines:
-      | product | quantity | unit cost |
-      | Bread   | 40       | 3.00      |
-    And an order from "Acme Dairy" with lines:
-      | product | quantity | unit cost |
-      | Milk    | 4        | 5.00      |
+    And an order from "{{supplierId:Acme Dairy}}" with lines:
+      | product                     | quantity | unit cost |
+      | {{locationProductId:Milk}}  | 10       | 5.00      |
+      | {{locationProductId:Bread}} | 12       | 2.50      |
+    And a draft purchase from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost |
+      | {{locationProductId:Milk}} | 2        | 5.00      |
+    And an order from "{{supplierId:Bulk Bakers}}" with lines:
+      | product                     | quantity | unit cost |
+      | {{locationProductId:Bread}} | 40       | 3.00      |
+    And an order from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost |
+      | {{locationProductId:Milk}} | 4        | 5.00      |
     And the following quantities are canceled on the purchase:
-      | product | quantity |
-      | Milk    | 4        |
+      | product                 | quantity |
+      | {{purchaseLineId:Milk}} | 4        |
 
   Scenario Outline: Purchases are found by status, supplier, reference, amount and payment status
     When I POST to /secured/purchases/search with payload:
@@ -215,12 +215,12 @@ Feature: Finding purchases
       """
 
   Scenario: The amount filter prices a partly canceled line at what is still ordered
-    Given an order from "Acme Dairy" with lines:
-      | product | quantity | unit cost |
-      | Milk    | 10       | 5.00      |
+    Given an order from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost |
+      | {{locationProductId:Milk}} | 10       | 5.00      |
     And the following quantities are canceled on the purchase:
-      | product | quantity |
-      | Milk    | 3        |
+      | product                 | quantity |
+      | {{purchaseLineId:Milk}} | 3        |
     When I POST to /secured/purchases/search with payload:
       """json
       {
@@ -260,12 +260,12 @@ Feature: Finding purchases
 
   Scenario: The amount range is inclusive at a total built from a fractional cost, a unit factor and a cancel
     Given a unit group named "Beverages" with base unit "Bottle" coded "btl" exists
-    And a unit named "Trio" coded "trio" equal to 3 of unit "btl" exists
-    And a product named "Cola" with base unit "btl" exists
+    And a unit named "Trio" coded "trio" equal to 3 of unit "{{unitValue:btl}}" exists
+    And a product named "Cola" with base unit "{{unitValue:btl}}" exists
     And the location product named "Cola" is available
-    And an order from "Acme Dairy" with lines:
-      | product | quantity | unit cost | unit |
-      | Cola    | 7        | 3.35      | trio |
+    And an order from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost | unit               |
+      | {{locationProductId:Cola}} | 7        | 3.35      | {{unitValue:trio}} |
     And I PUT to /secured/purchases/{{purchaseId}}/line-cancel-quantities with payload:
       """json
       [{"purchaseLineId": "{{purchaseLineId:Cola}}", "quantityCanceled": 5, "unitId": "{{unitValue:btl}}"}]

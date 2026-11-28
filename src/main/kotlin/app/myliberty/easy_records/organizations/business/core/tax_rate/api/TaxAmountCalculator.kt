@@ -89,13 +89,13 @@ object TaxAmountCalculator {
             return includedPercentageTaxTypes.associate { it.orgJurisdictionTaxTypeId to Decimals.MoneyScale.round(BigDecimal.ZERO) }
         }
         val leadingTaxTypes = includedPercentageTaxTypes.dropLast(1)
-        val leadingAmounts = leadingTaxTypes.map { taxType ->
-            Decimals.MoneyScale.divide(includedPercentageTotal * requirePercentage(taxType), ratePercentageSum)
+        val leadingAmountByTaxTypeId = leadingTaxTypes.associate { taxType ->
+            taxType.orgJurisdictionTaxTypeId to
+                Decimals.MoneyScale.divide(includedPercentageTotal * requirePercentage(taxType), ratePercentageSum)
         }
-        val remainderAmount = includedPercentageTotal - leadingAmounts.fold(BigDecimal.ZERO, BigDecimal::add)
-        return (leadingTaxTypes + includedPercentageTaxTypes.last()).map { it.orgJurisdictionTaxTypeId }
-            .zip(leadingAmounts + remainderAmount)
-            .toMap()
+        val leadingAmountsTotal = leadingAmountByTaxTypeId.values.fold(BigDecimal.ZERO, BigDecimal::add)
+        val remainderAmount = includedPercentageTotal - leadingAmountsTotal
+        return leadingAmountByTaxTypeId + (includedPercentageTaxTypes.last().orgJurisdictionTaxTypeId to remainderAmount)
     }
 
     private fun taxAmountFor(

@@ -1,6 +1,6 @@
 package app.myliberty.easy_records.locations.business.retail.reports.product_sales
 
-import com.github.benmanes.caffeine.cache.Ticker
+import app.myliberty.easy_records.configuration.cache.TenantCachesClearedEvent
 import app.myliberty.easy_records.configuration.session.LocationSession
 import app.myliberty.easy_records.configuration.session.OrgSession
 import app.myliberty.easy_records.configuration.session.SessionContext
@@ -19,8 +19,8 @@ import java.util.concurrent.atomic.AtomicLong
 class ProductSalesReportSnapshotCacheTest {
 
   private val nanos = AtomicLong()
-  private val cache = ProductSalesReportSnapshotCache(Ticker { nanos.get() })
-  private val window = ProductSalesReportWindow(LocalDate.of(2030, 6, 1), LocalDate.of(2030, 6, 10))
+  private val cache = ProductSalesReportSnapshotCache { nanos.get() }
+    private val window = ProductSalesReportWindow(LocalDate.of(2030, 6, 1), LocalDate.of(2030, 6, 10))
   private var buildCount = 0
 
   @AfterEach
@@ -108,5 +108,16 @@ class ProductSalesReportSnapshotCacheTest {
     assertNotSame(first, sameEndDifferentStart)
     assertNotSame(laterWindow, sameEndDifferentStart)
     assertSame(first, getOrBuild())
+  }
+
+  @Test
+  fun `clearing the tenant caches drops the snapshot`() {
+    inLocation("loc-1")
+    getOrBuild()
+
+    cache.onTenantCachesCleared(TenantCachesClearedEvent(UUID.randomUUID()))
+    getOrBuild()
+
+    assertEquals(2, buildCount)
   }
 }

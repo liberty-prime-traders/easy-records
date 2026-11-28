@@ -8,13 +8,13 @@ Feature: Receiving after a unit's size was edited
     Given a category named "Grocery" exists
     And a product group named "Dairy" exists
     And a unit group named "Beverages" with base unit "Bottle" coded "btl" exists
-    And a unit named "Crate" coded "crate" equal to 12 of unit "btl" exists
-    And a product named "Cola" with base unit "crate" exists
+    And a unit named "Crate" coded "crate" equal to 12 of unit "{{unitValue:btl}}" exists
+    And a product named "Cola" with base unit "{{unitValue:crate}}" exists
     And a supplier named "Acme Dairy" exists
     And the location product named "Cola" is available
-    And an order from "Acme Dairy" with lines:
-      | product | quantity | unit cost | unit  |
-      | Cola    | 2        | 120.00    | crate |
+    And an order from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost | unit                |
+      | {{locationProductId:Cola}} | 2        | 120.00    | {{unitValue:crate}} |
 
   Scenario: A delivery after the edit takes the new size and the order line keeps the size it was ordered with
     Given I PUT to /secured/unitvalues with payload:
@@ -28,8 +28,8 @@ Feature: Receiving after a unit's size was edited
       }
       """
     And a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost | unit  |
-      | Cola    | 1        | 120.00    | crate |
+      | product                 | quantity | unit cost | unit                |
+      | {{purchaseLineId:Cola}} | 1        | 120.00    | {{unitValue:crate}} |
     Then the location product named "Cola" should have "1" on hand
     And PurchaseLine should exist in database with id {{purchaseLineId:Cola}} and options:
       """json
@@ -50,8 +50,8 @@ Feature: Receiving after a unit's size was edited
 
   Scenario: An edit between two deliveries leaves layers of different sizes and the books equal to the money paid
     Given a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost | unit  |
-      | Cola    | 1        | 120.00    | crate |
+      | product                 | quantity | unit cost | unit                |
+      | {{purchaseLineId:Cola}} | 1        | 120.00    | {{unitValue:crate}} |
     And the location product named "Cola" should have "1" on hand
     And I PUT to /secured/unitvalues with payload:
       """json
@@ -64,8 +64,8 @@ Feature: Receiving after a unit's size was edited
       }
       """
     When a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost | unit  |
-      | Cola    | 1        | 120.00    | crate |
+      | product                 | quantity | unit cost | unit                |
+      | {{purchaseLineId:Cola}} | 1        | 120.00    | {{unitValue:crate}} |
     Then the location product named "Cola" should have "2.2" on hand
     And StockEntry table should contain exactly these records:
       """json
@@ -81,8 +81,8 @@ Feature: Receiving after a unit's size was edited
 
   Scenario: Stock history keeps each movement's own text and says where a unit's size has since changed
     Given a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost | unit  |
-      | Cola    | 1        | 120.00    | crate |
+      | product                 | quantity | unit cost | unit                |
+      | {{purchaseLineId:Cola}} | 1        | 120.00    | {{unitValue:crate}} |
     And the location product named "Cola" should have "1" on hand
     And I PUT to /secured/unitvalues with payload:
       """json
@@ -95,8 +95,8 @@ Feature: Receiving after a unit's size was edited
       }
       """
     And a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost | unit  |
-      | Cola    | 1        | 120.00    | crate |
+      | product                 | quantity | unit cost | unit                |
+      | {{purchaseLineId:Cola}} | 1        | 120.00    | {{unitValue:crate}} |
     And the location product named "Cola" should have "2.2" on hand
     When I GET to /secured/location-products/history with query parameters:
       | locationProductId | {{locationProductId:Cola}} |

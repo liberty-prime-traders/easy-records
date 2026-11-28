@@ -114,9 +114,9 @@ Feature: Unit conversions
 
   Scenario: Units chained over several levels convert across the chain in lowest terms
     Given a unit group named "Beverages" with base unit "Bottle" coded "btl" exists
-    And a unit named "Six-pack" coded "sixpk" equal to 6 of unit "btl" exists
-    And a unit named "Crate" coded "crate" equal to 4 of unit "sixpk" exists
-    And a unit named "Pallet" coded "pallet" equal to 10 of unit "crate" exists
+    And a unit named "Six-pack" coded "sixpk" equal to 6 of unit "{{unitValue:btl}}" exists
+    And a unit named "Crate" coded "crate" equal to 4 of unit "{{unitValue:sixpk}}" exists
+    And a unit named "Pallet" coded "pallet" equal to 10 of unit "{{unitValue:crate}}" exists
     When I GET to /secured/unit-conversions/graph
     Then the response status should be 200
     And the response should match json:

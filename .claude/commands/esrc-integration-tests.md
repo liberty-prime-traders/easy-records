@@ -102,6 +102,27 @@ organization user by default.
   registry (`JurisdictionFixtureRegistry`, `TaxTypeFixtureRegistry`). A single registry that mixes domains couples their
   state (the jurisdiction builder's "latest type" slot lived in the tax registry) and makes token resolution unclear.
   Request steps resolve every registry they depend on.
+- A step never turns a bare name into an id behind the reader's back. Every argument or table cell that is a foreign key
+  is written in the feature as its placeholder (`{{paymentMethodId:Till}}`, `{{locationProductId:Milk}}`,
+  `{{supplierId:Acme}}`, `{{unitValue:dz}}`) and the step resolves it with `InjectContext.injectId`/`inject`. Creating a
+  fixture by name (`a product named "Milk" exists`) is not a lookup and stays as it is.
+- To refer to a line created by a table step, name the row in an optional `line` column (`{{deliveryLineId:D1}}`,
+  `{{deliveryLineReference:D1}}`); do not add a second step that fetches it back.
+- Pair two lists by key (`associateBy`, `getValue`), never `zip`; `.claude/instructions.md` forbids it.
+- A feature's name and comments describe its fixture and what it proves. They never cite a session, a manual script or
+  a test number.
+
+## Sweep, don't patch
+
+When the user (or a review) finds a defect, fix its whole class in the same change, not the one place it was seen:
+
+1. Name the class in one sentence (for example "a step resolves a name to an id implicitly").
+2. Grep every feature, step, fixture and unit test in the repo for it, including files you did not touch.
+3. Fix every instance, or list the ones you cannot fix together with the reason. A list is not a substitute for
+   fixing the rest.
+4. Add the rule to this skill so it is not found a third time.
+
+Report the sweep: the grep used, how many places, how many fixed.
 
 ## Gotchas
 
@@ -120,9 +141,10 @@ organization user by default.
   throws a NullPointerException.
 - Read the endpoint before asserting its status: the success code is whatever `@ResponseStatus` or the return type
   says (a `Unit` handler is 200 unless annotated), never an assumption from another endpoint.
-- The reset removes organization membership, so the default organization user is denied on member-gated endpoints
-  (`isOrganizationMember`). A step that needs a lookup the user cannot make goes through a platform-admin endpoint, then
-  restores the default user.
+- Organization membership: the reset used to truncate `organization_user`, so the default organization user got 403 on
+  member-gated endpoints (`isOrganizationMember`). The table is now protected and the initializer adds the membership
+  (`OrganizationMembershipSeeder`). Platform admins are not members either. A step that needs a lookup the user cannot
+  make goes through a platform-admin endpoint, then restores the default user.
 - A scenario that waits on Kafka asserts on state the consumer wrote, polled with Awaitility. A timeout has three
   suspects, in this order: the event left before the commit (publish only `AFTER_COMMIT`), a cache that lives outside
   the cache manager (the harness clears all through `CacheClearService`), the consumer threw (read its log first).
@@ -139,6 +161,13 @@ organization user by default.
 - Take dates from `DateTimes`, never `LocalDate.now()` or `ZoneOffset.UTC`, in steps, fixtures and unit tests alike. A
   rule about "today" must use the organization's today.
 - A step that fails to parse a response hides the cause. Check the status first and put the body in the failure message.
+- A closing quote missing from an expected message (`'extra-long-group-nam-base'`) cost a run. Copy exact strings from
+  source; never retype them.
+- `KAFKA_ENABLED=false` in the developer environment swaps in a no-op producer. The initializer pins `esr.kafka.enabled`,
+  topic auto-creation and listener auto-startup.
+- A lane that fails 200 scenarios within seconds means the Docker daemon is down.
+- A fix to one feature for a wrong status is not done until the suite is grepped for the same endpoint and status (the
+  bulk-import 204 lived in two features).
 - A failing scenario is a finding first: decide whether the product or the scenario is wrong before editing either. Do
   not weaken an assertion to make it pass.
 
@@ -159,11 +188,67 @@ can tell what happened from its response and database checks alone:
 
 ## Score before running
 
-Read `.claude/instructions.md` before any Kotlin, then `.claude-local/integration-tests/gotchas.md`: it holds the gotchas learned so far and a 10-point score. Run
-`.claude-local/integration-tests/score-feature.sh <feature>`, score each touched feature by hand for the rest, and fix anything under
-8/10 before it runs. An expected status or message that does not match the code fails the run, so those two items gate
-the score. When a scenario fails for a reason that applies beyond it, add a line to that file and grep the suite for the
-same mistake before declaring it fixed.
+Score every touched `.feature` file by hand out of 10, one point per item. **8 or more passes. Items 1 and 2 are gates:
+a wrong expected status or message fails the run, so a file that misses either is rejected whatever its score.** Fix
+anything under 8/10 before it runs, and write the score in the final message
+(`score 9/10 (missed 6: two outline rows hit the same branch)`).
+
+| # | Item | How to check |
+|---|------|--------------|
+| 1 | **Gate.** Every expected status matches the endpoint | Open the endpoint: `@ResponseStatus`, else the return type (a `Unit` handler is 200). Write the endpoint's code beside each status you assert. When one is wrong, grep the whole suite for the same endpoint and status. |
+| 2 | **Gate.** Every expected message and body matches the code | Copy the string from the validator or service, never retype it. Quotes, punctuation and position numbers count. |
+| 3 | Data-changing scenarios end with a database check; rejected ones prove the row is unchanged | Look for scenarios with POST/PUT/DELETE and no database or ledger step. |
+| 4 | Every claim in a title is asserted | Read each verb in the title and point at the line that proves it. |
+| 5 | Business data in the feature, named fixtures, no ids, no SQL setup | `grep -n 'INSERT\|UPDATE' <feature>` finds SQL setup. |
+| 6 | Tables hold only varying values; outline rows differ in kind, none repeat a branch | Read each Examples table. |
+| 7 | Nothing a unit test already covers; no unauthenticated-403 scenario | `find src/test -ipath '*<domain>*'`; `grep -n 403 <feature>` finds the unauthenticated case. |
+| 8 | Formatting: `"""json` doc strings, no line over 125 columns | The two commands below. |
+| 9 | Harness assumptions hold (see Gotchas) | Read the list and tick each that applies. |
+| 10 | Asynchronous scenarios poll state the consumer wrote and name what could race | Awaitility on the written state, with the three timeout suspects in Gotchas in mind. |
+
+Two items are quick to check with a command: lines over 125 columns (`awk 'length($0)>125' <feature>`) and doc strings
+opened without `json` (`grep -n '^ *"""$' <feature>`). Item 9 is the Gotchas list above; item 10 is its Kafka entries.
+When a scenario fails for a reason that applies beyond it, add a line to Gotchas and grep the suite for the same mistake
+before declaring it fixed.
+
+## Never guess an expected value
+
+Every expected status, message, number and format comes from reading the code path that produces it. A guess dressed as
+a substring match (`should contain "Amount must be greater than zero"`) is still a guess. For each expectation, before
+writing it:
+
+1. Find the line that throws or returns it and copy the text, including punctuation and interpolated parts.
+2. Trace every value in it to its formatter. Money in a message goes through `DisplayFormatters.formatCurrency`
+   (`KES 30.01`), displayed amounts in responses through `MoneyDisplay`, counts through `DisplayFormatters.pluralize`,
+   quantities through `formatQuantity`. A raw `BigDecimal` prints at whatever scale it carries (`30.0000` from a view,
+   `30.01` from `PositiveMoney`). If the product prints a raw value in a user-visible message, that is a product bug:
+   fix it with the project formatter and a unit test, then assert the formatted text.
+3. Trace the order of checks. Validation stops at the first failing rule: `Money.of` rejects a negative before
+   `PositiveMoney` requires a positive, so `-5.00` answers "Amount must not be negative" and `0.00` answers "Amount must
+   be greater than zero".
+4. Values you cannot know in advance (references, ids, dates) are placeholders (`{{loanReference}}`, `{{repaymentReference}}`,
+   `{{today}}`), and the step is `the response error message should be`, which injects them. Do not weaken to `contain`
+   because a reference is unknown; store it and inject it.
+5. If a rule cannot be traced in the time available, do not write the scenario. List it as skipped in the report.
+6. Never copy an expected value from an older feature or a summary. They go stale (`30.0100` was never printed).
+
+A scenario asserting something a unit test already proves (a ledger group's null location is covered by
+`LedgerPostingServiceOrgLevelTest`) is not written. The harness sends the default location header on every request, so an
+organization-level effect cannot be observed through it.
+
+## Kotlin in steps, fixtures and tests
+
+Open `.claude/instructions.md` before writing any Kotlin; it is not optional. The checks that were missed:
+
+- Lines at most 120 columns (feature files keep 125).
+- Imports, never inline FQNs (`java.util.UUID.fromString`). Ask before using one.
+- No unchecked casts (`as MutableMap<String, Any>`); read typed (`jacksonObjectMapper().readValue<MutableMap<String, Any>>`).
+- Verbose names for variables, lambda parameters and methods: `statusCode`, not `it`; `loanCreateRequest`, not `body`.
+- Name each condition in a `val` instead of chaining `&&`/`||` or stacking calls in one expression; no `zip`.
+- `getValue(key)` over `map[key] ?: default` when the key must exist.
+- Comments state a gotcha, never what the code says or what changed.
+
+Before handing over Kotlin: `awk 'length($0)>120' <file>` and a grep for `java\.|kotlin\.` outside imports.
 
 ## Coverage: keep unit and integration complementary
 

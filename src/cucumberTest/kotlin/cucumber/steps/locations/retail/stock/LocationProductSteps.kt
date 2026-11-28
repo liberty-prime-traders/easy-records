@@ -35,11 +35,11 @@ class LocationProductSteps(
     }
   }
 
-  @Given("the location product named {string} is deactivated")
-  fun deactivate(productName: String) {
-    val locationProductId = injectContext.getNamed(TransientKey.LOCATION_PRODUCT, productName)
+  @Given("the location product {string} is deactivated")
+  fun deactivate(locationProductToken: String) {
+    val locationProductId = injectContext.injectId(locationProductToken)
     val response = apiClient.put("/secured/location-products/$locationProductId/deactivate")
-    check(response.statusCode == 200) { "Failed to deactivate '$productName': ${response.asString()}" }
+    check(response.statusCode == 200) { "Failed to deactivate '$locationProductId': ${response.asString()}" }
   }
 
   @Then("the location product named {string} should have {string} on hand")

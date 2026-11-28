@@ -37,7 +37,7 @@ Feature: Fiscal periods
       """
 
   @regular-fiscal-period
-  Scenario: Closing the period that covers today is refused until it has ended
+  Scenario: Closing the period that covers today is refused
     Given the open fiscal period is named "Trial Period"
     And the open fiscal period is not a year-end period
     When I close the open fiscal period

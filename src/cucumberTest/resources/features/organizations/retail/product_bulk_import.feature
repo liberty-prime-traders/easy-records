@@ -221,7 +221,10 @@ Feature: Bulk import of categories, product groups and products
       """json
       {"body": ["Product at position 1: a product with the name '<spelling>' already exists"]}
       """
-    And Organization_Product table should have exactly 1 records in database
+    And Organization_Product table should contain exactly these records:
+      """json
+      [{"productName": "Whole Milk"}]
+      """
 
     Examples:
       | spelling   |

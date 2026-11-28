@@ -62,7 +62,13 @@ Feature: Searching loans
     Then the response status should be 200
     And response contains details:
       """json
-      {"amount": 50, "outstanding": 0, "status": "SETTLED", "lender": {"displayName": "First Bank"}}
+      {
+        "amount": 50,
+        "outstanding": 0,
+        "status": "SETTLED",
+        "lender": {"displayName": "First Bank"},
+        "repayments": [{"amount": 50}]
+      }
       """
 
   Scenario: Fetching a loan by an unknown reference is rejected

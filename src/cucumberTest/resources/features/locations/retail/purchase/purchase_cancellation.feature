@@ -13,10 +13,10 @@ Feature: Canceling ordered quantities
     And a supplier named "Acme Dairy" exists
     And the location product named "Milk" is available
     And the location product named "Bread" is available
-    And an order from "Acme Dairy" with lines:
-      | product | quantity | unit cost |
-      | Milk    | 10       | 5.00      |
-      | Bread   | 12       | 2.50      |
+    And an order from "{{supplierId:Acme Dairy}}" with lines:
+      | product                     | quantity | unit cost |
+      | {{locationProductId:Milk}}  | 10       | 5.00      |
+      | {{locationProductId:Bread}} | 12       | 2.50      |
 
   Scenario: Canceling part of a line leaves the rest of the order open
     When I PUT to /secured/purchases/{{purchaseId}}/line-cancel-quantities with payload:
@@ -58,8 +58,8 @@ Feature: Canceling ordered quantities
 
   Scenario: A second cancellation replaces the first instead of adding to it
     Given the following quantities are canceled on the purchase:
-      | product | quantity |
-      | Milk    | 4        |
+      | product                 | quantity |
+      | {{purchaseLineId:Milk}} | 4        |
     When I PUT to /secured/purchases/{{purchaseId}}/line-cancel-quantities with payload:
       """json
       [{"purchaseLineId": "{{purchaseLineId:Milk}}", "quantityCanceled": 2}]
@@ -101,6 +101,14 @@ Feature: Canceling ordered quantities
       """json
       {"purchaseStatus": "CANCELED"}
       """
+    And PurchaseLine should exist in database with id {{purchaseLineId:Milk}} and options:
+      """json
+      {"storageQuantityCanceled": 10}
+      """
+    And PurchaseLine should exist in database with id {{purchaseLineId:Bread}} and options:
+      """json
+      {"storageQuantityCanceled": 12}
+      """
     And LedgerEntryGroup table should have no records in database
     And StockEntry table should have no records in database
 
@@ -129,9 +137,9 @@ Feature: Canceling ordered quantities
       """
 
   Scenario: A draft cannot have quantities canceled
-    Given a draft purchase from "Acme Dairy" with lines:
-      | product | quantity | unit cost |
-      | Milk    | 10       | 5.00      |
+    Given a draft purchase from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost |
+      | {{locationProductId:Milk}} | 10       | 5.00      |
     When I PUT to /secured/purchases/{{purchaseId}}/line-cancel-quantities with payload:
       """json
       [{"purchaseLineId": "{{purchaseLineId:Milk}}", "quantityCanceled": 1}]
@@ -145,9 +153,9 @@ Feature: Canceling ordered quantities
 
   Scenario: An order that is already canceled cannot have quantities canceled again
     Given the following quantities are canceled on the purchase:
-      | product | quantity |
-      | Milk    | 10       |
-      | Bread   | 12       |
+      | product                  | quantity |
+      | {{purchaseLineId:Milk}}  | 10       |
+      | {{purchaseLineId:Bread}} | 12       |
     When I PUT to /secured/purchases/{{purchaseId}}/line-cancel-quantities with payload:
       """json
       [{"purchaseLineId": "{{purchaseLineId:Milk}}", "quantityCanceled": 1}]

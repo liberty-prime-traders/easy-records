@@ -13,10 +13,10 @@ Feature: Receiving a delivery against an order
     And a supplier named "Acme Dairy" exists
     And the location product named "Milk" is available
     And the location product named "Bread" is available
-    And an order from "Acme Dairy" with lines:
-      | product | quantity | unit cost |
-      | Milk    | 10       | 5.00      |
-      | Bread   | 12       | 2.50      |
+    And an order from "{{supplierId:Acme Dairy}}" with lines:
+      | product                     | quantity | unit cost |
+      | {{locationProductId:Milk}}  | 10       | 5.00      |
+      | {{locationProductId:Bread}} | 12       | 2.50      |
 
   Scenario: A partial delivery leaves the order open and the ceiling at the order total
     When I POST to /secured/deliveries with payload:
@@ -58,8 +58,8 @@ Feature: Receiving a delivery against an order
 
   Scenario: Delivering the rest completes the order and the ceiling becomes what was delivered
     Given a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost |
-      | Milk    | 4        | 5.00      |
+      | product                 | quantity | unit cost |
+      | {{purchaseLineId:Milk}} | 4        | 5.00      |
     When I POST to /secured/deliveries with payload:
       """json
       {
@@ -170,6 +170,8 @@ Feature: Receiving a delivery against an order
     Then the response status should be 400
     And the response error should contain "Delivery must have at least one line."
     And PurchaseDelivery table should have no records in database
+    And StockEntry table should have no records in database
+    And LedgerEntryGroup table should have no records in database
 
   Scenario: The same line twice in one delivery is rejected
     When I POST to /secured/deliveries with payload:
@@ -192,6 +194,12 @@ Feature: Receiving a delivery against an order
     Then the response status should be 400
     And the response error should contain "Duplicate purchase line IDs in delivery request."
     And PurchaseDelivery table should have no records in database
+    And StockEntry table should have no records in database
+    And LedgerEntryGroup table should have no records in database
+    And PurchaseLine should exist in database with id {{purchaseLineId:Milk}} and options:
+      """json
+      {"storageQuantityDelivered": 0}
+      """
 
   Scenario: A delivery dated in the future is rejected
     When I POST to /secured/deliveries with payload:
@@ -210,13 +218,14 @@ Feature: Receiving a delivery against an order
     Then the response status should be 400
     And the response error should contain "Delivery date cannot be in the future"
     And PurchaseDelivery table should have no records in database
+    And StockEntry table should have no records in database
     And LedgerEntryGroup table should have no records in database
 
   Scenario: A delivery against a canceled order is rejected
     Given the following quantities are canceled on the purchase:
-      | product | quantity |
-      | Milk    | 10       |
-      | Bread   | 12       |
+      | product                  | quantity |
+      | {{purchaseLineId:Milk}}  | 10       |
+      | {{purchaseLineId:Bread}} | 12       |
     When I POST to /secured/deliveries with payload:
       """json
       {
@@ -231,13 +240,19 @@ Feature: Receiving a delivery against an order
       }
       """
     Then the response status should be 400
+    And the response error should contain "Cannot record a delivery on a canceled purchase."
     And PurchaseDelivery table should have no records in database
     And StockEntry table should have no records in database
+    And LedgerEntryGroup table should have no records in database
+    And Purchase should exist in database with id {{purchaseId}} and options:
+      """json
+      {"purchaseStatus": "CANCELED"}
+      """
 
   Scenario: A delivery against a draft is rejected until the order is confirmed
-    Given a draft purchase from "Acme Dairy" with lines:
-      | product | quantity | unit cost |
-      | Milk    | 5        | 5.00      |
+    Given a draft purchase from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost |
+      | {{locationProductId:Milk}} | 5        | 5.00      |
     When I POST to /secured/deliveries with payload:
       """json
       {
@@ -254,12 +269,60 @@ Feature: Receiving a delivery against an order
     Then the response status should be 400
     And the response error should contain "Cannot record a delivery on a draft purchase. Confirm the order first."
     And PurchaseDelivery table should have no records in database
+    And StockEntry table should have no records in database
+    And LedgerEntryGroup table should have no records in database
+    And Purchase should exist in database with id {{purchaseId}} and options:
+      """json
+      {"purchaseStatus": "DRAFT"}
+      """
+    When I PUT to /secured/purchases/order with payload:
+      """json
+      {"id": "{{purchaseId}}"}
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {"purchaseStatus": "ORDERED"}
+      """
+    When I POST to /secured/deliveries with payload:
+      """json
+      {
+        "purchaseId": "{{purchaseId}}",
+        "deliveredAt": "{{now}}",
+        "lines": [
+          {
+            "purchaseLineId": "{{purchaseLineId:Milk}}", "quantityDelivered": 1,
+            "unitId": "{{unitValue}}", "unitCost": 5.00
+          }
+        ]
+      }
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {
+        "purchaseStatus": "PARTIALLY_DELIVERED",
+        "lines": [
+          {"locationProduct": {"productName": "Milk"}, "quantityDelivered": 1, "quantityPendingDelivery": 4}
+        ]
+      }
+      """
+    And the location product named "Milk" should have "1" on hand
+    And PurchaseDelivery table should have exactly 1 records in database
+    And PurchaseLine should exist in database with id {{purchaseLineId:Milk}} and options:
+      """json
+      {"storageQuantityDelivered": 1}
+      """
+    And Purchase should exist in database with id {{purchaseId}} and options:
+      """json
+      {"purchaseStatus": "PARTIALLY_DELIVERED"}
+      """
 
   Scenario: A delivery against an order that is already fully delivered is rejected
     Given a delivery is recorded on the purchase with lines:
-      | product | quantity | unit cost |
-      | Milk    | 10       | 5.00      |
-      | Bread   | 12       | 2.50      |
+      | product                  | quantity | unit cost |
+      | {{purchaseLineId:Milk}}  | 10       | 5.00      |
+      | {{purchaseLineId:Bread}} | 12       | 2.50      |
     When I POST to /secured/deliveries with payload:
       """json
       {
@@ -278,6 +341,11 @@ Feature: Receiving a delivery against an order
     Then the response status should be 400
     And the response error should contain "Cannot record a delivery on a fully delivered purchase."
     And PurchaseDelivery table should have exactly 1 records in database
+    And the location product named "Milk" should have "10" on hand
+    And PurchaseLine should exist in database with id {{purchaseLineId:Milk}} and options:
+      """json
+      {"storageQuantityDelivered": 10}
+      """
 
   Scenario: A delivery dated before any open fiscal period is rejected and writes nothing
     When I POST to /secured/deliveries with payload:

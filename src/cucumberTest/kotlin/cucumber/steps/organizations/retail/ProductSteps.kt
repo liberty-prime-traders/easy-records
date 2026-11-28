@@ -19,8 +19,8 @@ class ProductSteps(
   }
 
   @Given("a product named {string} with base unit {string} exists")
-  fun createNamedProductWithBaseUnit(name: String, unitCode: String) {
-    val baseUnitId = injectContext.getNamed(TransientKey.UNIT_VALUE, unitCode)
+  fun createNamedProductWithBaseUnit(name: String, baseUnitToken: String) {
+    val baseUnitId = injectContext.injectId(baseUnitToken)
     injectContext.store(TransientKey.PRODUCT, productFixtureBuilder.createNamedWithBaseUnit(name, baseUnitId))
   }
 
