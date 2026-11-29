@@ -4,7 +4,7 @@ Feature: Organization features and accounting configuration
   So that accounting endpoints answer only while Chart of Accounts is active
 
   Scenario: Chart of Accounts is active and Tax Configuration is not when an organization starts
-    When I GET to /secured/org-features
+    When I GET from /secured/org-features
     Then response returns with status 200
     And response contains details:
       """json
@@ -88,7 +88,7 @@ Feature: Organization features and accounting configuration
       """json
       {"feature": "CHART_OF_ACCOUNTS", "status": "INACTIVE"}
       """
-    When I GET to /secured/accounting-config
+    When I GET from /secured/accounting-config
     Then response returns with status 400
     And the response error message should be "Feature CHART_OF_ACCOUNTS is not enabled for this organization"
 
@@ -127,7 +127,7 @@ Feature: Organization features and accounting configuration
       """json
       [{"feature": "CHART_OF_ACCOUNTS", "status": "ACTIVE"}]
       """
-    When I GET to /secured/accounting-config
+    When I GET from /secured/accounting-config
     Then response returns with status 200
     And response contains details:
       """json
@@ -151,7 +151,7 @@ Feature: Organization features and accounting configuration
     And Org_Accounting_Config table should have exactly 1 records in database
 
   Scenario: A new organization starts with monthly periods, Monday week starts and two prep days
-    When I GET to /secured/accounting-config
+    When I GET from /secured/accounting-config
     Then response returns with status 200
     And response contains details:
       """json
@@ -176,7 +176,7 @@ Feature: Organization features and accounting configuration
       """json
       {"fiscalPeriodCycle": "QUARTERLY", "periodWeekStartDay": "MONDAY", "periodPrepDays": 2}
       """
-    When I GET to /secured/accounting-config
+    When I GET from /secured/accounting-config
     Then response returns with status 200
     And response contains details:
       """json

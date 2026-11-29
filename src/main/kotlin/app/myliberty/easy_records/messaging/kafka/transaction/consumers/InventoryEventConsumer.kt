@@ -14,8 +14,8 @@ class InventoryEventConsumer(
 ) {
 
   @KafkaListener(
-    topics = [KafkaConstants.Topics.TRANSACTION_EVENTS],
-    groupId = KafkaConstants.ConsumerGroups.Transaction.INVENTORY
+    topics = [KafkaConstants.NAMESPACE_PLACEHOLDER + KafkaConstants.Topics.TRANSACTION_EVENTS],
+    groupId = KafkaConstants.NAMESPACE_PLACEHOLDER + KafkaConstants.ConsumerGroups.Transaction.INVENTORY
   )
   fun onTransactionEvent(event: TransactionEvent) {
     transactionEventConsumerSupport.consume(

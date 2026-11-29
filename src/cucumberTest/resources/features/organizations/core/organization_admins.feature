@@ -7,7 +7,7 @@ Feature: Organization users, admins and liberty access
     Given I am authenticated as a platform admin
     And the organization user "platform-admin@test.local" has the organization role "MANAGE_ORGANIZATION_USERS"
     And a user "ada@test.local" named "Ada Lovelace" who is an active organization member
-    When I GET to /secured/organization-users
+    When I GET from /secured/organization-users
     Then response returns with status 200
     And response contains details:
       """json
@@ -19,7 +19,7 @@ Feature: Organization users, admins and liberty access
       """
 
   Scenario: The default organization user cannot list organization users
-    When I GET to /secured/organization-users
+    When I GET from /secured/organization-users
     Then response returns with status 403
 
   Scenario: Access detail lists the roles and add-on permissions granted to a member
@@ -117,13 +117,13 @@ Feature: Organization users, admins and liberty access
       """
 
   Scenario: Only organization admins can list the admin history
-    When I GET to /secured/organization-admins
+    When I GET from /secured/organization-admins
     Then response returns with status 403
 
   Scenario: An organization admin can list the admin history
     Given I am authenticated as a platform admin
     And the organization user "platform-admin@test.local" is an organization admin
-    When I GET to /secured/organization-admins
+    When I GET from /secured/organization-admins
     Then response returns with status 200
     And response contains details:
       """json
@@ -131,7 +131,7 @@ Feature: Organization users, admins and liberty access
       """
 
   Scenario: The default organization user is not reported as an admin
-    When I GET to /secured/organization-admins/is-admin
+    When I GET from /secured/organization-admins/is-admin
     Then response returns with status 200
     And response contains details:
       """json
@@ -141,7 +141,7 @@ Feature: Organization users, admins and liberty access
   Scenario: A platform admin recorded as an organization admin is reported as an admin
     Given I am authenticated as a platform admin
     And the organization user "platform-admin@test.local" is an organization admin
-    When I GET to /secured/organization-admins/is-admin
+    When I GET from /secured/organization-admins/is-admin
     Then response returns with status 200
     And response contains details:
       """json
@@ -149,7 +149,7 @@ Feature: Organization users, admins and liberty access
       """
 
   Scenario: The default organization user has no liberty permissions
-    When I GET to /secured/liberty-permissions
+    When I GET from /secured/liberty-permissions
     Then response returns with status 200
     And the response should be an empty list
 
@@ -157,7 +157,7 @@ Feature: Organization users, admins and liberty access
     Given I am authenticated as a platform admin
     And the organization user "platform-admin@test.local" has the organization role "MANAGE_ORGANIZATION_USERS"
     And the organization user "platform-admin@test.local" has the add-on permission "MANAGE_ORGANIZATION_ACCESS"
-    When I GET to /secured/liberty-permissions
+    When I GET from /secured/liberty-permissions
     Then response returns with status 200
     And response contains details with exact lists:
       """json

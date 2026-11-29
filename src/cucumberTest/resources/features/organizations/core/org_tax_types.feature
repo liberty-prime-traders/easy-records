@@ -9,7 +9,7 @@ Feature: Organization tax types
     And tax configuration is active
 
   Scenario: An organization starts with no tax types registered
-    When I GET to /secured/org-tax-types
+    When I GET from /secured/org-tax-types
     Then the response status should be 200
     And response list size is 0
 
@@ -18,7 +18,7 @@ Feature: Organization tax types
     And a jurisdiction named "Kenya" exists
     And a tax type named "VAT" exists
     And the tax type "VAT" applies in the jurisdiction "Kenya"
-    When I GET to /secured/org-tax-types/available
+    When I GET from /secured/org-tax-types/available
     Then the response status should be 200
     And response contains details:
       """json
@@ -33,7 +33,7 @@ Feature: Organization tax types
     And a payable tax account named "VAT Payable" exists
     And a recoverable tax account named "VAT Recoverable" exists
     And the organization has registered "Kenya - VAT" with payable "VAT Payable" and recoverable "VAT Recoverable"
-    When I GET to /secured/org-tax-types/available
+    When I GET from /secured/org-tax-types/available
     Then the response status should be 200
     And response list size is 0
     And Org_Jurisdiction_Tax_Type table should contain exactly these records:
@@ -48,7 +48,7 @@ Feature: Organization tax types
     And the tax type "VAT" applies in the jurisdiction "Kenya"
     And a payable tax account named "VAT Payable" exists
     And a recoverable tax account named "VAT Recoverable" exists
-    When I POST the organization tax path /secured/org-tax-types with payload:
+    When I POST to /secured/org-tax-types with payload:
       """json
       [
         {
@@ -69,7 +69,7 @@ Feature: Organization tax types
         }
       ]
       """
-    When I GET to /secured/org-tax-types
+    When I GET from /secured/org-tax-types
     Then response list size is 1
     And response contains details:
       """json
@@ -92,7 +92,7 @@ Feature: Organization tax types
     And a non-recoverable tax type named "Levy" exists
     And the tax type "Levy" applies in the jurisdiction "UK"
     And a payable tax account named "VAT Payable" exists
-    When I POST the organization tax path /secured/org-tax-types with payload:
+    When I POST to /secured/org-tax-types with payload:
       """json
       [
         {
@@ -128,7 +128,7 @@ Feature: Organization tax types
     And the tax type "Levy" applies in the jurisdiction "UK"
     And a payable tax account named "VAT Payable" exists
     And a recoverable tax account named "VAT Recoverable" exists
-    When I POST the organization tax path /secured/org-tax-types with payload:
+    When I POST to /secured/org-tax-types with payload:
       """json
       [
         {
@@ -169,7 +169,7 @@ Feature: Organization tax types
     And a tax type named "VAT" exists
     And the tax type "VAT" applies in the jurisdiction "Kenya"
     And a recoverable tax account named "VAT Recoverable" exists
-    When I POST the organization tax path /secured/org-tax-types with payload:
+    When I POST to /secured/org-tax-types with payload:
       """json
       [
         {
@@ -189,7 +189,7 @@ Feature: Organization tax types
     And a tax type named "VAT" exists
     And the tax type "VAT" applies in the jurisdiction "Kenya"
     And a recoverable tax account named "VAT Recoverable" exists
-    When I POST the organization tax path /secured/org-tax-types with payload:
+    When I POST to /secured/org-tax-types with payload:
       """json
       [
         {
@@ -209,7 +209,7 @@ Feature: Organization tax types
     And a tax type named "VAT" exists
     And the tax type "VAT" applies in the jurisdiction "Kenya"
     And a recoverable tax account named "VAT Recoverable" exists
-    When I POST the organization tax path /secured/org-tax-types with payload:
+    When I POST to /secured/org-tax-types with payload:
       """json
       [
         {
@@ -229,7 +229,7 @@ Feature: Organization tax types
     And a tax type named "VAT" exists
     And the tax type "VAT" applies in the jurisdiction "Kenya"
     And a payable tax account named "VAT Payable" exists
-    When I POST the organization tax path /secured/org-tax-types with payload:
+    When I POST to /secured/org-tax-types with payload:
       """json
       [
         {
@@ -249,7 +249,7 @@ Feature: Organization tax types
     And a tax type named "VAT" exists
     And the tax type "VAT" applies in the jurisdiction "Kenya"
     And a payable tax account named "VAT Payable" exists
-    When I POST the organization tax path /secured/org-tax-types with payload:
+    When I POST to /secured/org-tax-types with payload:
       """json
       [
         {
@@ -269,7 +269,7 @@ Feature: Organization tax types
     And a tax type named "VAT" exists
     And the tax type "VAT" applies in the jurisdiction "Kenya"
     And a recoverable tax account named "VAT Recoverable" exists
-    When I POST the organization tax path /secured/org-tax-types with payload:
+    When I POST to /secured/org-tax-types with payload:
       """json
       [
         {
@@ -293,7 +293,7 @@ Feature: Organization tax types
     And the tax type "Levy" applies in the jurisdiction "UK"
     And a payable tax account named "VAT Payable" exists
     And a recoverable tax account named "VAT Recoverable" exists
-    When I POST the organization tax path /secured/org-tax-types with payload:
+    When I POST to /secured/org-tax-types with payload:
       """json
       [
         {
@@ -319,7 +319,7 @@ Feature: Organization tax types
     And the tax type "VAT" applies in the jurisdiction "Kenya"
     And a payable tax account named "VAT Payable" exists
     And a recoverable tax account named "VAT Recoverable" exists
-    When I POST the organization tax path /secured/org-tax-types with payload:
+    When I POST to /secured/org-tax-types with payload:
       """json
       [
         {
@@ -346,7 +346,7 @@ Feature: Organization tax types
     And a payable tax account named "VAT Payable" exists
     And a recoverable tax account named "VAT Recoverable" exists
     And the organization has registered "Kenya - VAT" with payable "VAT Payable" and recoverable "VAT Recoverable"
-    When I POST the organization tax path /secured/org-tax-types with payload:
+    When I POST to /secured/org-tax-types with payload:
       """json
       [
         {
@@ -365,7 +365,7 @@ Feature: Organization tax types
 
   Scenario: A jurisdiction tax type that does not exist is rejected
     Given a payable tax account named "VAT Payable" exists
-    When I POST the organization tax path /secured/org-tax-types with payload:
+    When I POST to /secured/org-tax-types with payload:
       """json
       [
         {
@@ -386,7 +386,7 @@ Feature: Organization tax types
     And the tax type "VAT" is stopped in the jurisdiction "Kenya"
     And a payable tax account named "VAT Payable" exists
     And a recoverable tax account named "VAT Recoverable" exists
-    When I POST the organization tax path /secured/org-tax-types with payload:
+    When I POST to /secured/org-tax-types with payload:
       """json
       [
         {
@@ -408,7 +408,7 @@ Feature: Organization tax types
     And a payable tax account named "VAT Payable" exists
     And a recoverable tax account named "VAT Recoverable" exists
     And the organization has registered "Kenya - VAT" with payable "VAT Payable" and recoverable "VAT Recoverable"
-    When I PUT the organization tax path /secured/org-tax-types with payload:
+    When I PUT to /secured/org-tax-types with payload:
       """json
       {"id": "{{orgTaxType:Kenya - VAT}}", "status": "INACTIVE"}
       """
@@ -431,7 +431,7 @@ Feature: Organization tax types
     And a recoverable tax account named "VAT Recoverable" exists
     And the organization has registered "Kenya - VAT" with payable "VAT Payable" and recoverable "VAT Recoverable"
     And a payable tax account named "VAT Interest Payable" exists
-    When I PUT the organization tax path /secured/org-tax-types with payload:
+    When I PUT to /secured/org-tax-types with payload:
       """json
       {"id": "{{orgTaxType:Kenya - VAT}}", "payableAccountCode": "{{taxAccount:VAT Interest Payable}}"}
       """
@@ -453,7 +453,7 @@ Feature: Organization tax types
     And a payable tax account named "VAT Payable" exists
     And a recoverable tax account named "VAT Recoverable" exists
     And the organization has registered "Kenya - VAT" with payable "VAT Payable" and recoverable "VAT Recoverable"
-    When I PUT the organization tax path /secured/org-tax-types with payload:
+    When I PUT to /secured/org-tax-types with payload:
       """json
       {"id": "{{orgTaxType:Kenya - VAT}}", "recoverableAccountCode": ""}
       """
@@ -472,7 +472,7 @@ Feature: Organization tax types
     And a payable tax account named "VAT Payable" exists
     And a recoverable tax account named "VAT Recoverable" exists
     And the organization has registered "UK - Levy" with payable "VAT Payable"
-    When I PUT the organization tax path /secured/org-tax-types with payload:
+    When I PUT to /secured/org-tax-types with payload:
       """json
       {"id": "{{orgTaxType:UK - Levy}}", "recoverableAccountCode": "{{taxAccount:VAT Recoverable}}"}
       """
@@ -494,7 +494,7 @@ Feature: Organization tax types
     And a payable tax account named "VAT Payable" exists
     And a recoverable tax account named "VAT Recoverable" exists
     And the organization has registered "Kenya - VAT" with payable "VAT Payable" and recoverable "VAT Recoverable"
-    When I PUT the organization tax path /secured/org-tax-types with payload:
+    When I PUT to /secured/org-tax-types with payload:
       """json
       {"id": "00000000-0000-0000-0000-000000000001", "status": "INACTIVE"}
       """

@@ -13,7 +13,7 @@ Feature: Product categories
       """json
       {"categoryName": "Dairy", "description": "Milk and cheese"}
       """
-    When I GET to /secured/product-category
+    When I GET from /secured/product-category
     Then response contains details:
       """json
       [{"categoryName": "Dairy", "description": "Milk and cheese"}]
@@ -30,7 +30,7 @@ Feature: Product categories
       """
     Then the response status should be 400
     And the response error message should be "A category must have a name"
-    When I GET to /secured/product-category
+    When I GET from /secured/product-category
     Then response contains details:
       """json
       []
@@ -51,7 +51,7 @@ Feature: Product categories
       """
     Then the response status should be 400
     And the response error message should be "A category with the name <name> already exists."
-    When I GET to /secured/product-category
+    When I GET from /secured/product-category
     Then response contains details:
       """json
       [{"categoryName": "Fresh Dairy"}]
@@ -76,7 +76,7 @@ Feature: Product categories
       """
     Then the response status should be 400
     And the response error message should be "A category name must contain at least one letter or digit"
-    When I GET to /secured/product-category
+    When I GET from /secured/product-category
     Then response contains details:
       """json
       []
@@ -190,7 +190,7 @@ Feature: Product categories
     Given a category exists
     When I DELETE to /secured/product-category/{{category}}
     Then the response status should be 204
-    When I GET to /secured/product-category
+    When I GET from /secured/product-category
     Then response contains details:
       """json
       []

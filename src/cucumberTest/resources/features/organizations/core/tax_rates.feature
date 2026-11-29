@@ -16,12 +16,12 @@ Feature: Tax rates
     And the organization has registered "Kenya - VAT" with payable "VAT Payable" and recoverable "VAT Recoverable"
 
   Scenario: An organization starts with no tax rates
-    When I GET to /secured/tax-rates
+    When I GET from /secured/tax-rates
     Then the response status should be 200
     And response list size is 0
 
   Scenario: A percentage rate is created under a registered tax type
-    When I POST the tax rate path /secured/tax-rates with payload:
+    When I POST to /secured/tax-rates with payload:
       """json
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
@@ -54,7 +54,7 @@ Feature: Tax rates
         "startDate": "2030-01-01"
       }
       """
-    When I GET to /secured/tax-rates
+    When I GET from /secured/tax-rates
     Then the response status should be 200
     And response list size is 1
     And response contains details:
@@ -78,11 +78,11 @@ Feature: Tax rates
         "startDate": "2030-01-01"
       }
       """
-    When I PUT the organization tax path /secured/org-tax-types with payload:
+    When I PUT to /secured/org-tax-types with payload:
       """json
       {"id": "{{orgTaxType:Kenya - VAT}}", "status": "INACTIVE"}
       """
-    And I GET to /secured/tax-rates
+    And I GET from /secured/tax-rates
     Then the response status should be 200
     And response contains details:
       """json
@@ -94,11 +94,11 @@ Feature: Tax rates
       """
 
   Scenario: A rate cannot be created under a registration that is inactive
-    When I PUT the organization tax path /secured/org-tax-types with payload:
+    When I PUT to /secured/org-tax-types with payload:
       """json
       {"id": "{{orgTaxType:Kenya - VAT}}", "status": "INACTIVE"}
       """
-    And I POST the tax rate path /secured/tax-rates with payload:
+    And I POST to /secured/tax-rates with payload:
       """json
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
@@ -114,7 +114,7 @@ Feature: Tax rates
     And Tax_Rate table should have no records in database
 
   Scenario: A rate must belong to an existing registration
-    When I POST the tax rate path /secured/tax-rates with payload:
+    When I POST to /secured/tax-rates with payload:
       """json
       {
         "orgJurisdictionTaxTypeId": "00000000-0000-0000-0000-000000000001",
@@ -130,7 +130,7 @@ Feature: Tax rates
     And Tax_Rate table should have no records in database
 
   Scenario Outline: A percentage rate outside 0 to 100 is rejected
-    When I POST the tax rate path /secured/tax-rates with payload:
+    When I POST to /secured/tax-rates with payload:
       """json
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
@@ -151,7 +151,7 @@ Feature: Tax rates
       | -5             | ratePercentage must be not be negative |
 
   Scenario: A percentage tax type requires a percentage rate
-    When I POST the tax rate path /secured/tax-rates with payload:
+    When I POST to /secured/tax-rates with payload:
       """json
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
@@ -166,7 +166,7 @@ Feature: Tax rates
     And Tax_Rate table should have no records in database
 
   Scenario: A percentage tax type rejects a flat amount
-    When I POST the tax rate path /secured/tax-rates with payload:
+    When I POST to /secured/tax-rates with payload:
       """json
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
@@ -186,7 +186,7 @@ Feature: Tax rates
     Given a fixed value tax type named "Stamp Duty" exists
     And the tax type "Stamp Duty" applies in the jurisdiction "Kenya"
     And the organization has registered "Kenya - Stamp Duty" with payable "VAT Payable"
-    When I POST the tax rate path /secured/tax-rates with payload:
+    When I POST to /secured/tax-rates with payload:
       """json
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - Stamp Duty}}",
@@ -204,7 +204,7 @@ Feature: Tax rates
     Given a fixed value tax type named "Stamp Duty" exists
     And the tax type "Stamp Duty" applies in the jurisdiction "Kenya"
     And the organization has registered "Kenya - Stamp Duty" with payable "VAT Payable"
-    When I POST the tax rate path /secured/tax-rates with payload:
+    When I POST to /secured/tax-rates with payload:
       """json
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - Stamp Duty}}",
@@ -229,7 +229,7 @@ Feature: Tax rates
     Given a fixed value tax type named "Stamp Duty" exists
     And the tax type "Stamp Duty" applies in the jurisdiction "Kenya"
     And the organization has registered "Kenya - Stamp Duty" with payable "VAT Payable"
-    When I POST the tax rate path /secured/tax-rates with payload:
+    When I POST to /secured/tax-rates with payload:
       """json
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - Stamp Duty}}",
@@ -246,7 +246,7 @@ Feature: Tax rates
     And Tax_Rate table should have no records in database
 
   Scenario: A tax cannot be both billed separately and included in the taxable amount
-    When I POST the tax rate path /secured/tax-rates with payload:
+    When I POST to /secured/tax-rates with payload:
       """json
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
@@ -262,7 +262,7 @@ Feature: Tax rates
     And Tax_Rate table should have no records in database
 
   Scenario: A rate needs a name
-    When I POST the tax rate path /secured/tax-rates with payload:
+    When I POST to /secured/tax-rates with payload:
       """json
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
@@ -278,7 +278,7 @@ Feature: Tax rates
     And Tax_Rate table should have no records in database
 
   Scenario: A rate cannot be created with an end date in the past
-    When I POST the tax rate path /secured/tax-rates with payload:
+    When I POST to /secured/tax-rates with payload:
       """json
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
@@ -295,7 +295,7 @@ Feature: Tax rates
     And Tax_Rate table should have no records in database
 
   Scenario: A rate must start before it ends
-    When I POST the tax rate path /secured/tax-rates with payload:
+    When I POST to /secured/tax-rates with payload:
       """json
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
@@ -323,7 +323,7 @@ Feature: Tax rates
         "startDate": "2030-01-01"
       }
       """
-    When I POST the tax rate path /secured/tax-rates with payload:
+    When I POST to /secured/tax-rates with payload:
       """json
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
@@ -357,7 +357,7 @@ Feature: Tax rates
         "startDate": "2030-01-01"
       }
       """
-    When I POST the tax rate path /secured/tax-rates with payload:
+    When I POST to /secured/tax-rates with payload:
       """json
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
@@ -393,7 +393,7 @@ Feature: Tax rates
         "startDate": "2030-01-01"
       }
       """
-    When I POST the tax rate path /secured/tax-rates with payload:
+    When I POST to /secured/tax-rates with payload:
       """json
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - Service Charge}}",
@@ -429,7 +429,7 @@ Feature: Tax rates
         "endDate": "2030-12-31"
       }
       """
-    When I POST the tax rate path /secured/tax-rates with payload:
+    When I POST to /secured/tax-rates with payload:
       """json
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
@@ -465,7 +465,7 @@ Feature: Tax rates
         "startDate": "2030-01-01"
       }
       """
-    When I PUT the tax rate path /secured/tax-rates with payload:
+    When I PUT to /secured/tax-rates with payload:
       """json
       {"id": "{{taxRate:Standard}}", "name": "Reduced"}
       """
@@ -491,7 +491,7 @@ Feature: Tax rates
         "startDate": "2030-01-01"
       }
       """
-    When I PUT the tax rate path /secured/tax-rates with payload:
+    When I PUT to /secured/tax-rates with payload:
       """json
       {"id": "{{taxRate:Standard}}", "endDate": "2031-12-31"}
       """
@@ -517,7 +517,7 @@ Feature: Tax rates
         "startDate": "2030-01-01"
       }
       """
-    When I PUT the tax rate path /secured/tax-rates with payload:
+    When I PUT to /secured/tax-rates with payload:
       """json
       {"id": "{{taxRate:Standard}}", "endDate": "2029-12-31"}
       """
@@ -540,7 +540,7 @@ Feature: Tax rates
         "startDate": "2030-01-01"
       }
       """
-    When I PUT the tax rate path /secured/tax-rates with payload:
+    When I PUT to /secured/tax-rates with payload:
       """json
       {"id": "{{taxRate:Standard}}", "endDate": "2020-01-01"}
       """
@@ -575,7 +575,7 @@ Feature: Tax rates
         "startDate": "2031-01-01"
       }
       """
-    When I PUT the tax rate path /secured/tax-rates with payload:
+    When I PUT to /secured/tax-rates with payload:
       """json
       {"id": "{{taxRate:Standard 2030}}", "endDate": "2031-06-30"}
       """
@@ -617,7 +617,7 @@ Feature: Tax rates
         "startDate": "2030-06-01"
       }
       """
-    When I PUT the tax rate path /secured/tax-rates with payload:
+    When I PUT to /secured/tax-rates with payload:
       """json
       {"id": "{{taxRate:Standard}}", "name": "Reduced"}
       """
@@ -647,7 +647,7 @@ Feature: Tax rates
         "startDate": "2030-01-01"
       }
       """
-    When I PUT the tax rate path /secured/tax-rates with payload:
+    When I PUT to /secured/tax-rates with payload:
       """json
       {"id": "{{taxRate:Standard}}", "name": ""}
       """
@@ -670,7 +670,7 @@ Feature: Tax rates
         "startDate": "2030-01-01"
       }
       """
-    When I PUT the tax rate path /secured/tax-rates with payload:
+    When I PUT to /secured/tax-rates with payload:
       """json
       {"id": "{{taxRate:Standard}}"}
       """
@@ -693,7 +693,7 @@ Feature: Tax rates
         "startDate": "2030-01-01"
       }
       """
-    When I PUT the tax rate path /secured/tax-rates with payload:
+    When I PUT to /secured/tax-rates with payload:
       """json
       {"id": "00000000-0000-0000-0000-000000000001", "name": "Reduced"}
       """

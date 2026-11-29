@@ -72,9 +72,9 @@ object SchemaCreator {
                     .addArgumentValue(UpdateCommandStep.LABEL_FILTER_ARG, targetVersion)
                 commandScope.execute()
             }
-        } catch (_: Exception) {
+        } catch (exception: Exception) {
             rollbackMigration(schemaName, dataSource, changeLog, previousVersion)
-            throw LibertyGenericException("Failed to run migration for schema $schemaName")
+            throw LibertyGenericException("Failed to run migration for schema $schemaName: ${exception.message}")
         }
     }
 

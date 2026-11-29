@@ -130,7 +130,7 @@ Feature: Combining several sales of one customer into one
       | 005             | Expenses            | 28.00   |
     And no other account should have a balance
     And every parent account should equal the sum of its children
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response contains item with details:
       """json
       {

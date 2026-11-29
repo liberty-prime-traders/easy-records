@@ -31,7 +31,7 @@ Feature: Bulk import of categories, product groups and products
       """json
       {"productName": "Whole Milk", "description": "One litre"}
       """
-    When I GET to /secured/product-groups
+    When I GET from /secured/product-groups
     Then response contains details:
       """json
       [

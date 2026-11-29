@@ -20,7 +20,7 @@ Feature: Stock history after deliveries
       | {{locationProductId:Soda}} | 2        | 60.00     | {{unitValue:dz}} |
 
   Scenario: A product with no delivery has an empty history
-    When I GET to /secured/location-products/history with query parameters:
+    When I GET from /secured/location-products/history with query parameters:
       | locationProductId | {{locationProductId:Eggs}} |
     Then the response status should be 200
     And the response should be an empty list
@@ -34,7 +34,7 @@ Feature: Stock history after deliveries
       | product                 | quantity | unit cost | unit             |
       | {{purchaseLineId:Eggs}} | 6        | 5.00      | {{unitValue:pc}} |
     And the location product named "Eggs" should have "18" on hand
-    When I GET to /secured/location-products/history with query parameters:
+    When I GET from /secured/location-products/history with query parameters:
       | locationProductId | {{locationProductId:Eggs}} |
     Then the response status should be 200
     And the response should contain 2 items
@@ -64,7 +64,7 @@ Feature: Stock history after deliveries
       | product                 | quantity | unit cost | unit             |
       | {{purchaseLineId:Soda}} | 18       | 5.00      | {{unitValue:pc}} |
     And the location product named "Soda" should have "1.5" on hand
-    When I GET to /secured/location-products/history with query parameters:
+    When I GET from /secured/location-products/history with query parameters:
       | locationProductId | {{locationProductId:Soda}} |
     Then the response status should be 200
     And response contains details with exact lists in order:
@@ -99,6 +99,6 @@ Feature: Stock history after deliveries
     And the response error should contain "You can deliver at most"
     And PurchaseDelivery table should have no records in database
     And StockMovement table should have no records in database
-    When I GET to /secured/location-products/history with query parameters:
+    When I GET from /secured/location-products/history with query parameters:
       | locationProductId | {{locationProductId:Eggs}} |
     Then the response should be an empty list

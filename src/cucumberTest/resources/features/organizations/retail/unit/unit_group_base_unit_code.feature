@@ -21,7 +21,7 @@ Feature: Unit group base unit code
       }
       """
     Then the response status should be 200
-    When I GET to /secured/unitvalues
+    When I GET from /secured/unitvalues
     Then response contains details:
       """json
       [
@@ -54,7 +54,7 @@ Feature: Unit group base unit code
       {"unitGroups": [{"name": "Milk Crates", "unitValues": []}]}
       """
     Then the response status should be 200
-    When I GET to /secured/unitvalues
+    When I GET from /secured/unitvalues
     Then response contains details:
       """json
       [
@@ -81,7 +81,7 @@ Feature: Unit group base unit code
       {"name": "Boxes", "baseUnitName": "Sachet", "baseUnitCode": "box-root"}
       """
     Then the response status should be 200
-    When I GET to /secured/unitvalues
+    When I GET from /secured/unitvalues
     Then response contains details:
       """json
       [
@@ -118,7 +118,7 @@ Feature: Unit group base unit code
       """json
       {"body": ["Group 'Eggs': baseUnitCode 'taken-root' already exists in the database"]}
       """
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains no item with details:
       """json
       {"name": "Eggs"}
@@ -140,7 +140,7 @@ Feature: Unit group base unit code
       """
     Then the response status should be 400
     And the response error message should be "A unit value with the code taken-root already exists"
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains no item with details:
       """json
       {"name": "Crates"}
@@ -157,7 +157,7 @@ Feature: Unit group base unit code
       """
     Then the response status should be 400
     And the response error message should be "<message>"
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains no item with details:
       """json
       {"name": "Pallets"}
@@ -178,7 +178,7 @@ Feature: Unit group base unit code
       {"name": "Pallets", "baseUnitCode": "   "}
       """
     Then the response status should be 200
-    When I GET to /secured/unitvalues
+    When I GET from /secured/unitvalues
     Then response contains details:
       """json
       [
@@ -209,7 +209,7 @@ Feature: Unit group base unit code
       """json
       {"body": ["Group 'Pallets': <problem>"]}
       """
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains details:
       """json
       [{"name": "Miscellaneous"}, {"name": "Weight"}, {"name": "Volume"}, {"name": "Count"}]
@@ -234,7 +234,7 @@ Feature: Unit group base unit code
       """json
       {"body": ["Group 'Crates': baseUnitCode 'pal' duplicates another group's base unit code"]}
       """
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains details:
       """json
       [{"name": "Miscellaneous"}, {"name": "Weight"}, {"name": "Volume"}, {"name": "Count"}]
@@ -262,7 +262,7 @@ Feature: Unit group base unit code
       """json
       {"body": ["Group 'Pallets': baseUnitCode 'pal' duplicates a unit value code in the same payload"]}
       """
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains details:
       """json
       [{"name": "Miscellaneous"}, {"name": "Weight"}, {"name": "Volume"}, {"name": "Count"}]
@@ -290,7 +290,7 @@ Feature: Unit group base unit code
       """json
       [{"name": "Miscellaneous"}, {"name": "Weight"}, {"name": "Volume"}, {"name": "Count"}]
       """
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains details:
       """json
       [{"name": "Miscellaneous"}, {"name": "Weight"}, {"name": "Volume"}, {"name": "Count"}]

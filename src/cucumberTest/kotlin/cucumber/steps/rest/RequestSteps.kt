@@ -12,7 +12,7 @@ class RequestSteps(
   private val injectContext: InjectContext
 ) {
 
-  @When("I {httpMethod} to {path}")
+  @When("I {httpMethod} to/from {path}")
   fun openRequest(method: HttpMethod, path: String) {
     apiClient.exchange(method, injectContext.inject(path))
   }
@@ -22,7 +22,7 @@ class RequestSteps(
     apiClient.exchange(method, injectContext.inject(path), body = injectContext.inject(payload))
   }
 
-  @When("I {httpMethod} to {path} with {parameterStyle} parameters:")
+  @When("I {httpMethod} to/from {path} with {parameterStyle} parameters:")
   fun openRequestWithParameters(method: HttpMethod, path: String, style: ParameterStyle, parameters: DataTable) {
     val params = parametersFrom(parameters)
     val resolvedPath = injectContext.inject(path)

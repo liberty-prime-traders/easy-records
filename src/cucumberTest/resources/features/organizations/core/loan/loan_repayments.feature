@@ -29,7 +29,7 @@ Feature: Repaying a loan
       """
     And account "002.004" should have a balance of "40.00"
     And account "001.001.001" should have a balance of "40.00"
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response contains item with details:
       """json
       {"referenceNumber": "{{contactReference}}", "payableBalance": 100, "receivableBalance": 60}

@@ -211,7 +211,7 @@ Feature: Manual journals
   Scenario: The journal list marks the original as reversed and the reversal as a reversal
     Given a manual journal of "100.00" for rent exists
     And I reverse the last manual journal with reason "Entered against the wrong account"
-    When I GET to /secured/manual-journals
+    When I GET from /secured/manual-journals
     Then the response status should be 200
     And response contains details:
       """json

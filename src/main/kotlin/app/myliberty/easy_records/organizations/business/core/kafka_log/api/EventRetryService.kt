@@ -8,6 +8,7 @@ import app.myliberty.easy_records.organizations.business.core.kafka_log.EventPro
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationService
 import app.myliberty.easy_records.messaging.kafka.common.DltReader
 import app.myliberty.easy_records.messaging.kafka.common.KafkaConstants
+import app.myliberty.easy_records.messaging.kafka.common.KafkaNames
 import app.myliberty.easy_records.messaging.kafka.transaction.EventReissueHandler
 import app.myliberty.easy_records.messaging.kafka.transaction.events.TransactionEvent
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
@@ -24,7 +25,8 @@ class EventRetryService(
     private val locationService: LocationService,
     private val kafkaTemplate: KafkaTemplate<String, TransactionEvent>,
     private val dltReader: DltReader<TransactionEvent>,
-    private val reissueHandlers: List<EventReissueHandler>
+    private val reissueHandlers: List<EventReissueHandler>,
+    private val kafkaNames: KafkaNames
 ) {
     private val log = LoggerFactory.getLogger(EventRetryService::class.java)
 
@@ -36,7 +38,7 @@ class EventRetryService(
 
         val dltRecord = if (entry.consumerGroup != null) findOnDlt(entry) else null
         if (dltRecord != null) {
-            kafkaTemplate.send(KafkaConstants.Topics.TRANSACTION_EVENTS, dltRecord.key(), dltRecord.value()).get()
+            kafkaTemplate.send(kafkaNames.topic(KafkaConstants.Topics.TRANSACTION_EVENTS), dltRecord.key(), dltRecord.value()).get()
             logService.markRetrying(logId)
             return
         }
@@ -54,7 +56,7 @@ class EventRetryService(
     private fun findOnDlt(entry: EventProcessingLogEntity): ConsumerRecord<String, TransactionEvent>? {
         val partition = entry.dltPartition ?: return null
         val offset = entry.dltOffset ?: return null
-        val dltTopic = KafkaConstants.Topics.transactionDlt(entry.consumerGroup!!)
+        val dltTopic = kafkaNames.topic(KafkaConstants.Topics.transactionDlt(entry.consumerGroup!!))
         return try {
             dltReader.fetchAt(dltTopic, partition, offset)
         } catch (e: Exception) {

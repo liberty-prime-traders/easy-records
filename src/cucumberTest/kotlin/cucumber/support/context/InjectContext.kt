@@ -1,5 +1,6 @@
 package app.myliberty.easy_records.cucumber.support.context
 
+import app.myliberty.easy_records.cucumber.support.CucumberWorker
 import app.myliberty.easy_records.cucumber.support.TestDates
 import org.springframework.stereotype.Component
 import java.util.UUID
@@ -56,6 +57,9 @@ class InjectContext {
     PLACEHOLDER_PATTERN.replace(text) { match -> resolvePlaceholder(match.groupValues[1]) ?: match.value }
 
   private fun resolvePlaceholder(token: String): String? {
+    if (token == LOCATION_NAME) return testLocationName()
+    if (token == LOCATION_NAME_LOWER_CASE) return testLocationName().lowercase()
+    if (token == LOCATION_NAME_WITHOUT_SPACES) return testLocationName().replace(" ", "")
     if (token == TODAY) return TestDates.today().toString()
     if (token == YESTERDAY) return TestDates.today().minusDays(1).toString()
     if (token == TOMORROW) return TestDates.today().plusDays(1).toString()
@@ -74,6 +78,8 @@ class InjectContext {
     return findString(key, parts.getOrNull(1)?.toIntOrNull())
   }
 
+  private fun testLocationName(): String = CucumberWorker.displayName(TEST_LOCATION_NAME)
+
   fun rememberText(keyName: String, value: String) {
     val key = KEY_LOOKUP[keyName] as? TransientKey ?: error("Unknown fixture key '$keyName'")
     storeText(key, value)
@@ -84,6 +90,10 @@ class InjectContext {
   private fun namedKey(kind: TransientKey, name: String): String = "${kind.key}:$name"
 
   companion object {
+    private const val LOCATION_NAME = "locationName"
+    private const val LOCATION_NAME_LOWER_CASE = "locationNameLowerCase"
+    private const val LOCATION_NAME_WITHOUT_SPACES = "locationNameWithoutSpaces"
+    private const val TEST_LOCATION_NAME = "Test Location"
     private const val TODAY = "today"
     private const val YESTERDAY = "yesterday"
     private const val TOMORROW = "tomorrow"

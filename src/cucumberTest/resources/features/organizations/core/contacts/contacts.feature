@@ -29,7 +29,7 @@ Feature: Contacts
         "notes": "Pays on delivery"
       }
       """
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response contains details:
       """json
       [
@@ -111,7 +111,7 @@ Feature: Contacts
       """
     Then the response status should be 400
     And the response error message should be "<message>"
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response list size is 1
     And Contact table should contain exactly these records:
       """json
@@ -261,7 +261,7 @@ Feature: Contacts
       """
 
   Scenario: The walk-in customer is listed as system defined
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response list size is 1
     And response contains details:
       """json

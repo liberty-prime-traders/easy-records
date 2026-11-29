@@ -9,6 +9,7 @@ import app.myliberty.easy_records.cucumber.support.context.AuthContext
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
 import app.myliberty.easy_records.cucumber.support.context.PersistentKey
 import app.myliberty.easy_records.cucumber.support.context.ResponseContext
+import app.myliberty.easy_records.cucumber.support.CucumberWorker
 import app.myliberty.easy_records.organizations.business.core.location.LocationCache
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationInsertDto
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationType
@@ -48,7 +49,7 @@ class BoilerPlateDataInitializer(
 ) {
 
   companion object {
-    const val SUBDOMAIN = "test"
+    val SUBDOMAIN: String = CucumberWorker.subdomain("test")
     private const val PLATFORM_ADMIN_EMAIL = "platform-admin@test.local"
     private const val ORGANIZATION_USER_EMAIL = "org-user@test.local"
   }
@@ -102,7 +103,6 @@ class BoilerPlateDataInitializer(
   private fun createPlatformUser(): UUID {
     val platformUserId = findOrCreateUser(
       email = PLATFORM_ADMIN_EMAIL,
-      localFirstName = "Fake",
       localLastName = "Platform Admin"
     )
     TestUserRegistry.platformAdminUserId = platformUserId
@@ -112,7 +112,6 @@ class BoilerPlateDataInitializer(
   private fun createOrgUser() {
     TestUserRegistry.organizationUserId = findOrCreateUser(
       email = ORGANIZATION_USER_EMAIL,
-      localFirstName = "Fake",
       localLastName = "Organization User"
     )
   }
@@ -130,10 +129,10 @@ class BoilerPlateDataInitializer(
     TestUserRegistry.organizationUserId = sysUserService.findByEmail(ORGANIZATION_USER_EMAIL)?.id
   }
 
-  private fun findOrCreateUser(email: String, localFirstName: String, localLastName: String): UUID {
+  private fun findOrCreateUser(email: String, localLastName: String): UUID {
     val existingUser = sysUserService.findByEmail(email)
     if (existingUser != null) return existingUser.id
-    return sysUserService.createUser(email = email, localFirstName = localFirstName, localLastName = localLastName)
+    return sysUserService.createUser(email = email, localFirstName = "Fake", localLastName = localLastName)
   }
 
   private fun reserveSubdomain() {
@@ -170,7 +169,7 @@ class BoilerPlateDataInitializer(
   private fun createLocation() {
     val response = apiClient.post(
       "/secured/locations",
-      LocationInsertDto(locationType = LocationType.SHOP, name = "Test Location")
+      LocationInsertDto(locationType = LocationType.SHOP, name = CucumberWorker.displayName("Test Location"))
     )
     check(response.statusCode() == 200) { "Failed to create location: ${response.asString()}" }
     injectContext.persist(PersistentKey.LOCATION, ResponseContext.idFromResponse(response))

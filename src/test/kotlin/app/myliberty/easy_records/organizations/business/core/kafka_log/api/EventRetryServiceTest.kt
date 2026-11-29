@@ -5,6 +5,7 @@ import app.myliberty.easy_records.configuration.session.OrgSession
 import app.myliberty.easy_records.configuration.session.SessionContext
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.messaging.kafka.common.DltReader
+import app.myliberty.easy_records.messaging.kafka.common.KafkaNames
 import app.myliberty.easy_records.messaging.kafka.transaction.EventReissueHandler
 import app.myliberty.easy_records.messaging.kafka.transaction.events.ExpenseRecordedEvent
 import app.myliberty.easy_records.messaging.kafka.transaction.events.TransactionEvent
@@ -40,7 +41,8 @@ class EventRetryServiceTest {
         locationService,
         mock(KafkaTemplate::class.java) as KafkaTemplate<String, TransactionEvent>,
         mock(DltReader::class.java) as DltReader<TransactionEvent>,
-        listOf(recordingReissueHandler)
+        listOf(recordingReissueHandler),
+        KafkaNames("")
     )
 
     private val callerLocationId = UUID.randomUUID()

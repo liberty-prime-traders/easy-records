@@ -4,7 +4,7 @@ Feature: Expense types
   So that every expense posts to the right expense account and is only used where it is allowed
 
   Scenario: The nine seeded system expense types are listed, Rent with its account
-    When I GET to /secured/expense-types
+    When I GET from /secured/expense-types
     Then the response status should be 200
     And response contains details:
       """json
@@ -36,7 +36,7 @@ Feature: Expense types
       """
 
   Scenario: Every seeded system expense type appears in the listing with its code and account
-    When I GET to /secured/expense-types
+    When I GET from /secured/expense-types
     Then the response status should be 200
     And response contains details:
       """json
@@ -54,7 +54,7 @@ Feature: Expense types
       """
 
   Scenario: Listing by entry point keeps only the types that list it
-    When I GET to /secured/expense-types with query parameters:
+    When I GET from /secured/expense-types with query parameters:
       | sourceType | WAGES |
     Then the response status should be 200
     And response contains details:

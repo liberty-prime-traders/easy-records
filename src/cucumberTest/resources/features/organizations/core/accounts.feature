@@ -4,7 +4,7 @@ Feature: Accounts
   So that every account has a unique code, a balance and the right place in the tree
 
   Scenario: The chart lists the seeded accounts with a zero balance
-    When I GET to /secured/accounts
+    When I GET from /secured/accounts
     Then the response status should be 200
     And response contains details:
       """json
@@ -68,7 +68,7 @@ Feature: Accounts
     And account "001.001.001" should have a balance of "0"
 
   Scenario: The chart lists every seeded account
-    When I GET to /secured/accounts
+    When I GET from /secured/accounts
     Then the response status should be 200
     And response list size is 54
     And Account table should have exactly 54 records in database
@@ -116,7 +116,7 @@ Feature: Accounts
       """json
       {"name": "Discounts"}
       """
-    When I GET to /secured/accounts
+    When I GET from /secured/accounts
     Then response contains no item with details:
       """json
       {"name": "Discounts"}
@@ -134,7 +134,7 @@ Feature: Accounts
       """json
       {"code": "101"}
       """
-    When I GET to /secured/accounts
+    When I GET from /secured/accounts
     Then response contains no item with details:
       """json
       {"code": "101"}
@@ -161,7 +161,7 @@ Feature: Accounts
       """json
       {"code": "001.001.001", "name": "Cash"}
       """
-    When I GET to /secured/accounts
+    When I GET from /secured/accounts
     Then response contains item with details:
       """json
       {"code": "001.001.001", "name": "Cash"}
@@ -175,7 +175,7 @@ Feature: Accounts
       """json
       {"code": "001.001.001", "name": "Cash", "accountIsActive": true}
       """
-    When I GET to /secured/accounts
+    When I GET from /secured/accounts
     Then response contains item with details:
       """json
       {"code": "001.001.001", "name": "Cash", "accountIsActive": true}
@@ -274,7 +274,7 @@ Feature: Accounts
     When I rename the account with code "101" to "Equipment Loans"
     Then the response status should be 400
     And the response error message should be "Sibling is already registered with the same name"
-    When I GET to /secured/accounts
+    When I GET from /secured/accounts
     Then response contains item with details:
       """json
       {"code": "101", "name": "Vehicle Loans"}

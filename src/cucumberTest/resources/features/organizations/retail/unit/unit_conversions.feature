@@ -8,7 +8,7 @@ Feature: Unit conversions
 
   Scenario: A unit converts to itself at one to one
     Given a unit exists
-    When I GET to /secured/unit-conversions/graph
+    When I GET from /secured/unit-conversions/graph
     Then the response status should be 200
     And the response should match json:
       """json
@@ -17,7 +17,7 @@ Feature: Unit conversions
 
   Scenario: A unit converts to its group's root unit and back at its size
     Given a unit exists
-    When I GET to /secured/unit-conversions/graph
+    When I GET from /secured/unit-conversions/graph
     Then the response status should be 200
     And the response should match json:
       """json
@@ -30,7 +30,7 @@ Feature: Unit conversions
   Scenario Outline: Seeded units convert at their size ratio in lowest terms
     Given the system unit "<to>" is selected
     And the system unit "<from>" is selected
-    When I GET to /secured/unit-conversions/graph
+    When I GET from /secured/unit-conversions/graph
     Then the response status should be 200
     And the response should match json:
       """json
@@ -46,7 +46,7 @@ Feature: Unit conversions
 
   Scenario: A Miscellaneous unit converts to itself at one to one
     Given the system unit "misc-pc" is selected
-    When I GET to /secured/unit-conversions/graph
+    When I GET from /secured/unit-conversions/graph
     Then the response status should be 200
     And the response should match json:
       """json
@@ -55,14 +55,14 @@ Feature: Unit conversions
 
   Scenario: Renaming a unit changes its name in the graph after the graph was read
     Given a unit exists
-    When I GET to /secured/unit-conversions/graph
+    When I GET from /secured/unit-conversions/graph
     Then the response status should be 200
     When I PUT to /secured/unitvalues with payload:
       """json
       {"id": "{{unitValue}}", "name": "Renamed Unit", "code": "RU"}
       """
     Then the response status should be 200
-    When I GET to /secured/unit-conversions/graph
+    When I GET from /secured/unit-conversions/graph
     Then the response status should be 200
     And the response should match json:
       """json
@@ -75,14 +75,14 @@ Feature: Unit conversions
 
   Scenario: Changing a unit's conversion factor changes both of its ratios after the graph was read
     Given a unit exists
-    When I GET to /secured/unit-conversions/graph
+    When I GET from /secured/unit-conversions/graph
     Then the response status should be 200
     When I PUT to /secured/unitvalues with payload:
       """json
       {"id": "{{unitValue}}", "name": "Test Unit", "code": "TU", "baseUnit": "{{rootUnit}}", "unitsOfBasePerUnit": 24}
       """
     Then the response status should be 200
-    When I GET to /secured/unit-conversions/graph
+    When I GET from /secured/unit-conversions/graph
     Then the response status should be 200
     And the response should match json:
       """json
@@ -98,10 +98,10 @@ Feature: Unit conversions
 
   Scenario: A unit added after the graph was read appears in the graph
     Given a unit exists
-    When I GET to /secured/unit-conversions/graph
+    When I GET from /secured/unit-conversions/graph
     Then the response status should be 200
     And a unit named "Other Unit" coded "OU" exists
-    When I GET to /secured/unit-conversions/graph
+    When I GET from /secured/unit-conversions/graph
     Then the response status should be 200
     And the response should match json:
       """json
@@ -117,7 +117,7 @@ Feature: Unit conversions
     And a unit named "Six-pack" coded "sixpk" equal to 6 of unit "{{unitValue:btl}}" exists
     And a unit named "Crate" coded "crate" equal to 4 of unit "{{unitValue:sixpk}}" exists
     And a unit named "Pallet" coded "pallet" equal to 10 of unit "{{unitValue:crate}}" exists
-    When I GET to /secured/unit-conversions/graph
+    When I GET from /secured/unit-conversions/graph
     Then the response status should be 200
     And the response should match json:
       """json

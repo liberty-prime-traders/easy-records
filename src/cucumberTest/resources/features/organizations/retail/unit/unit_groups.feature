@@ -13,12 +13,12 @@ Feature: Unit groups
       """json
       {"name": "Boxes"}
       """
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains details:
       """json
       [{"name": "Miscellaneous"}, {"name": "Weight"}, {"name": "Volume"}, {"name": "Count"}, {"name": "Boxes"}]
       """
-    When I GET to /secured/unitvalues
+    When I GET from /secured/unitvalues
     Then response contains details:
       """json
       [
@@ -71,7 +71,7 @@ Feature: Unit groups
       """
     Then the response status should be 400
     And the response error message should be "An UnitGroup using the name '<name>' already exists"
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains no item with details:
       """json
       {"name": "<name>"}
@@ -96,7 +96,7 @@ Feature: Unit groups
       """
     Then the response status should be 400
     And the response error message should be "An UnitGroup using the name '<name>' already exists"
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains no item with details:
       """json
       {"name": "<name>"}
@@ -119,7 +119,7 @@ Feature: Unit groups
       {"id": "{{unitGroup}}", "name": "Renamed Group"}
       """
     Then the response status should be 200
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains details:
       """json
       [
@@ -143,7 +143,7 @@ Feature: Unit groups
       {"name": "Test Unit Group", "baseUnitCode": "reused-root"}
       """
     Then the response status should be 200
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains details:
       """json
       [
@@ -176,7 +176,7 @@ Feature: Unit groups
       """
     Then the response status should be 400
     And the response error message should be "A unit value with the code test-unit-group-base already exists"
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains no item with details:
       """json
       {"name": "Test Unit Group"}
@@ -194,7 +194,7 @@ Feature: Unit groups
       """json
       {"name": "Test Unit Group"}
       """
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains details:
       """json
       [
@@ -311,12 +311,12 @@ Feature: Unit groups
     Given a unit group exists
     When I DELETE to /secured/unitgroups/{{unitGroup}}
     Then the response status should be 204
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains no item with details:
       """json
       {"name": "Test Unit Group"}
       """
-    When I GET to /secured/unitvalues
+    When I GET from /secured/unitvalues
     Then response contains no item with details:
       """json
       {"code": "test-unit-group-base"}
@@ -331,7 +331,7 @@ Feature: Unit groups
     Then the response status should be 400
     And the response error message should be "A unit group with user-defined units cannot be deleted; delete those units first"
     And Unit_Group should exist in database with id {{unitGroup}}
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains details:
       """json
       [

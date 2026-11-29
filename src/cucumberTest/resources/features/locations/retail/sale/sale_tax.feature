@@ -56,7 +56,7 @@ Feature: Tax on a sale
       """json
       [{"sourceReferenceNumber": "{{saleReference}}", "sourceType": "SALE", "taxAmount": 4.80}]
       """
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response contains item with details:
       """json
       {

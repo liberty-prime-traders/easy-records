@@ -49,7 +49,7 @@ Feature: Contact opening settlements
     Given the customer has an opening receivable of "100.00"
     And I record a receivable settlement of "10.00" dated "{{today}}"
     And I record a receivable settlement of "20.00" dated "{{today}}"
-    When I GET to /secured/contact-opening-settlements with query parameters:
+    When I GET from /secured/contact-opening-settlements with query parameters:
       | contactReferenceNumber | {{contactReference}} |
     Then the response status should be 200
     And response contains details with exact lists in order:
@@ -63,7 +63,7 @@ Feature: Contact opening settlements
 
   Scenario: A contact with an opening balance and no settlements reports the whole balance outstanding
     Given the customer has an opening receivable of "100.00"
-    When I GET to /secured/contact-opening-settlements with query parameters:
+    When I GET from /secured/contact-opening-settlements with query parameters:
       | contactReferenceNumber | {{contactReference}} |
     Then the response status should be 200
     And response contains details:

@@ -206,6 +206,6 @@ Feature: Organization expenses
       """
 
   Scenario: Reading an expense reference that does not exist is rejected
-    When I GET to /secured/org-expenses/EX999999
+    When I GET from /secured/org-expenses/EX999999
     Then the response status should be 400
     And the response error message should be "Expense EX999999 not found"

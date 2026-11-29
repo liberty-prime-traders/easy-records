@@ -75,3 +75,6 @@ out/
 
 ### env ###
 *.env
+
+### Generated
+cucumber-durations.properties

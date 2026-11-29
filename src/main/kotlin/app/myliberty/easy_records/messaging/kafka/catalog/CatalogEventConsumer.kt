@@ -10,8 +10,8 @@ class CatalogEventConsumer(
 ) {
 
     @KafkaListener(
-        topics = [KafkaConstants.Topics.CATALOG_EVENTS],
-        groupId = KafkaConstants.ConsumerGroups.Catalog.SYNC
+        topics = [KafkaConstants.NAMESPACE_PLACEHOLDER + KafkaConstants.Topics.CATALOG_EVENTS],
+        groupId = KafkaConstants.NAMESPACE_PLACEHOLDER + KafkaConstants.ConsumerGroups.Catalog.SYNC
     )
     fun onCatalogEvent(event: CatalogChangedEvent) {
         catalogEventHandler.consume(event)
