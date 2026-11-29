@@ -30,7 +30,7 @@ Feature: Tax types
         "taxTriggers": ["SALE", "PURCHASE_RETURN"]
       }
       """
-    When I GET to /secured/tax-types
+    When I GET from /secured/tax-types
     Then response contains details:
       """json
       [
@@ -112,7 +112,7 @@ Feature: Tax types
 
   Scenario: Renaming a tax type frees its old name
     Given a tax type named "GST" exists
-    When I PUT the platform path /secured/tax-types with payload:
+    When I PUT to /secured/tax-types with payload:
       """json
       {"id": "{{taxType:GST}}", "name": "VAT"}
       """
@@ -139,7 +139,7 @@ Feature: Tax types
 
   Scenario: A partial edit that only carries a description keeps the other settings
     Given a tax type named "GST" exists
-    When I PUT the platform path /secured/tax-types with payload:
+    When I PUT to /secured/tax-types with payload:
       """json
       {"id": "{{taxType:GST}}", "description": "Goods and services tax"}
       """
@@ -158,7 +158,7 @@ Feature: Tax types
 
   Scenario: An update cannot remove every trigger from a tax type
     Given a tax type named "GST" exists
-    When I PUT the platform path /secured/tax-types with payload:
+    When I PUT to /secured/tax-types with payload:
       """json
       {"id": "{{taxType:GST}}", "taxTriggers": []}
       """
@@ -172,7 +172,7 @@ Feature: Tax types
   Scenario: A tax type cannot be renamed to another tax type's name
     Given a tax type named "GST" exists
     And a tax type named "VAT" exists
-    When I PUT the platform path /secured/tax-types with payload:
+    When I PUT to /secured/tax-types with payload:
       """json
       {"id": "{{taxType:VAT}}", "name": "gst"}
       """
@@ -194,14 +194,14 @@ Feature: Tax types
 
   Scenario: Deleting an unused tax type removes it
     Given a tax type named "GST" exists
-    When I DELETE the platform path /secured/tax-types/{{taxType:GST}}
+    When I DELETE to /secured/tax-types/{{taxType:GST}}
     Then the response status should be 204
     And Tax_Type table should have no records in database
 
   Scenario: A tax type linked to a jurisdiction cannot be deleted
     Given a jurisdiction type named "Country" exists
     And a tax type named "GST" exists
-    And I POST the platform path /secured/jurisdictions with payload:
+    And I POST to /secured/jurisdictions with payload:
       """json
       {
         "name": "Kenya",
@@ -209,7 +209,7 @@ Feature: Tax types
         "taxTypesToAddOrReactivate": ["{{taxType:GST}}"]
       }
       """
-    When I DELETE the platform path /secured/tax-types/{{taxType:GST}}
+    When I DELETE to /secured/tax-types/{{taxType:GST}}
     Then the response status should be 400
     And the response error message should be "Tax type is in use and cannot be deleted"
     And Tax_Type should match example:

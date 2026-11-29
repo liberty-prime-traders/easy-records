@@ -4,7 +4,10 @@ import org.hibernate.engine.jdbc.connections.spi.MultiTenantConnectionProvider
 import java.sql.Connection
 import javax.sql.DataSource
 
-class TenantConnectionProvider(private val dataSource: DataSource): MultiTenantConnectionProvider<String> {
+class TenantConnectionProvider(
+    private val dataSource: DataSource,
+    private val platformSchemaName: String,
+): MultiTenantConnectionProvider<String> {
 
     override fun getAnyConnection(): Connection = dataSource.connection
 
@@ -25,8 +28,8 @@ class TenantConnectionProvider(private val dataSource: DataSource): MultiTenantC
     override fun releaseConnection(schemaName: String, connection: Connection) {
         connection.use { conn ->
             conn.createStatement().use { statement ->
-                statement.execute("SET SCHEMA '${DataSourceBeanNames.PLATFORM_SCHEMA_NAME}'")
-                statement.execute("SET search_path = '${DataSourceBeanNames.PLATFORM_SCHEMA_NAME}', public")
+                statement.execute("SET SCHEMA '$platformSchemaName'")
+                statement.execute("SET search_path = '$platformSchemaName', public")
             }
         }
     }

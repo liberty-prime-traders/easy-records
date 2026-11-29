@@ -75,7 +75,7 @@ Feature: Paying a supplier
       | 002         | Liabilities      | 0.00    |
     And no other account should have a balance
     And every parent account should equal the sum of its children
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response contains item with details:
       """json
       {
@@ -129,7 +129,7 @@ Feature: Paying a supplier
       | 002         | Liabilities      | 50.00   |
     And no other account should have a balance
     And every parent account should equal the sum of its children
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response contains item with details:
       """json
       {

@@ -204,7 +204,7 @@ Feature: Finding purchases
       """
 
   Scenario: The most recent purchases are listed newest first
-    When I GET to /secured/purchases?n=2
+    When I GET from /secured/purchases?n=2
     Then the response status should be 200
     And response contains details with exact lists in order:
       """json

@@ -14,8 +14,8 @@ class AccountingEventConsumer(
 ) {
 
     @KafkaListener(
-        topics = [KafkaConstants.Topics.TRANSACTION_EVENTS],
-        groupId = KafkaConstants.ConsumerGroups.Transaction.ACCOUNTING
+        topics = [KafkaConstants.NAMESPACE_PLACEHOLDER + KafkaConstants.Topics.TRANSACTION_EVENTS],
+        groupId = KafkaConstants.NAMESPACE_PLACEHOLDER + KafkaConstants.ConsumerGroups.Transaction.ACCOUNTING
     )
     fun onTransactionEvent(event: TransactionEvent) {
         transactionEventConsumerSupport.consume(

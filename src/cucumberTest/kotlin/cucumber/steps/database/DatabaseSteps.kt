@@ -50,7 +50,7 @@ class DatabaseSteps(
   @Then("{dataSourcePackage} {should} exist in database with id {databaseId} and options:")
   fun checkDatabase(pkg: DataSourcePackage, should: Boolean, id: String, detail: String) = inSchema(pkg) {
     val entity = pkg.findById(id) ?: error("${pkg.displayName} with id $id not found in database")
-    val expected = readTree(detail)
+    val expected = readTree(injectContext.inject(detail))
     val actual = objectMapper.valueToTree<JsonNode>(entity)
 
     val subject = "${pkg.displayName} row with id $id"

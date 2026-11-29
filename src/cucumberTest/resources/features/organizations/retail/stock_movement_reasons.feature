@@ -4,7 +4,7 @@ Feature: Stock movement reasons
   So that every reason is unique and applies to the movement types it lists
 
   Scenario: Every organization starts with the system reasons
-    When I GET to /secured/stock-movement-reasons
+    When I GET from /secured/stock-movement-reasons
     Then the response status should be 200
     And response contains details:
       """json
@@ -253,7 +253,7 @@ Feature: Stock movement reasons
     Given a stock movement reason named "Packaging" exists
     When I DELETE the stock movement reason named "Packaging"
     Then the response status should be 204
-    When I GET to /secured/stock-movement-reasons
+    When I GET from /secured/stock-movement-reasons
     Then response contains details:
       """json
       [

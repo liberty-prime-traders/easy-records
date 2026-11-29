@@ -13,6 +13,10 @@ Feature: Get All Organizations
       """json
       {"id": "{{organization}}", "name": "Test Organization"}
       """
+    And Organization table should contain exactly these records:
+      """json
+      [{"name": "Test Organization"}]
+      """
 
   @smoke
   Scenario: Regular organization user cannot retrieve all organizations (403)

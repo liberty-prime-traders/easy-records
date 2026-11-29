@@ -3,14 +3,12 @@ Feature: Locations
   I want to see the organization's locations and keep their names and timezones valid
   So that every location can be told apart and runs on its own timezone
 
-  # Locations are protected from the reset, so no scenario here creates one: a created location outlives the scenario.
-
   Scenario: Members can list the organization's locations
-    When I GET to /secured/locations
+    When I GET from /secured/locations
     Then the response status should be 200
     And response contains details:
       """json
-      [{"name": "Test Location"}]
+      [{"name": "{{locationName}}"}]
       """
 
   Scenario: A regular organization user cannot create a location (403)
@@ -20,10 +18,10 @@ Feature: Locations
       {"name": "Remote Depot", "description": "Not stored"}
       """
     Then the response status should be 403
-    When I GET to /secured/locations
+    When I GET from /secured/locations
     Then response contains details:
       """json
-      [{"name": "Test Location"}]
+      [{"name": "{{locationName}}"}]
       """
     And response contains no item with details:
       """json
@@ -38,10 +36,10 @@ Feature: Locations
       """
     Then the response status should be 400
     And the response error message should be "A location must have a name"
-    When I GET to /secured/locations
+    When I GET from /secured/locations
     Then response contains details:
       """json
-      [{"name": "Test Location"}]
+      [{"name": "{{locationName}}"}]
       """
 
     Examples:
@@ -58,10 +56,10 @@ Feature: Locations
       """
     Then the response status should be 400
     And the response error message should be "The request body could not be read"
-    When I GET to /secured/locations
+    When I GET from /secured/locations
     Then response contains details:
       """json
-      [{"name": "Test Location"}]
+      [{"name": "{{locationName}}"}]
       """
     And response contains no item with details:
       """json
@@ -76,17 +74,17 @@ Feature: Locations
       """
     Then the response status should be 400
     And the response error message should be "A location with the name <name> already exists"
-    When I GET to /secured/locations
+    When I GET from /secured/locations
     Then response contains details:
       """json
-      [{"name": "Test Location"}]
+      [{"name": "{{locationName}}"}]
       """
 
     Examples:
       | name          |
-      | Test Location |
-      | test location |
-      | TestLocation  |
+      | {{locationName}}             |
+      | {{locationNameLowerCase}}    |
+      | {{locationNameWithoutSpaces}} |
 
   Scenario: A location needs a valid timezone
     Given I am authenticated as a platform admin
@@ -96,10 +94,10 @@ Feature: Locations
       """
     Then the response status should be 400
     And the response error message should be "'Mars/Olympus' is not a valid timezone"
-    When I GET to /secured/locations
+    When I GET from /secured/locations
     Then response contains details:
       """json
-      [{"name": "Test Location"}]
+      [{"name": "{{locationName}}"}]
       """
     And response contains no item with details:
       """json
@@ -116,7 +114,7 @@ Feature: Locations
     And the response error message should be "A location must have a name"
     And Location should exist in database with id {{location}} and options:
       """json
-      {"name": "Test Location"}
+      {"name": "{{locationName}}"}
       """
 
     Examples:
@@ -134,14 +132,14 @@ Feature: Locations
     Then the response status should be 200
     And Location should exist in database with id {{location}} and options:
       """json
-      {"name": "Test Location", "description": "Back room"}
+      {"name": "{{locationName}}", "description": "Back room"}
       """
 
   Scenario: An update must keep a valid timezone
     Given I am authenticated as a platform admin
     When I PUT to /secured/locations with payload:
       """json
-      {"name": "Test Location", "timezone": "Mars/Olympus"}
+      {"name": "{{locationName}}", "timezone": "Mars/Olympus"}
       """
     Then the response status should be 400
     And the response error message should be "'Mars/Olympus' is not a valid timezone"
@@ -154,14 +152,14 @@ Feature: Locations
     Given I am authenticated as a platform admin
     When I PUT to /secured/locations with payload:
       """json
-      {"name": "Test Location", "locationType": "SHOP", "timezone": "Africa/Addis_Ababa"}
+      {"name": "{{locationName}}", "locationType": "SHOP", "timezone": "Africa/Addis_Ababa"}
       """
     Then the response status should be 200
     And response contains details:
       """json
-      {"name": "Test Location"}
+      {"name": "{{locationName}}"}
       """
     And Location should exist in database with id {{location}} and options:
       """json
-      {"name": "Test Location"}
+      {"name": "{{locationName}}"}
       """

@@ -110,7 +110,7 @@ Feature: Books posted by a delivery
       | 002.001     | Accounts Payable | 50.00   |
       | 002         | Liabilities      | 50.00   |
     And no other account should have a balance
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response contains item with details:
       """json
       {"referenceNumber": "{{supplierReference:Acme Dairy}}", "payableBalance": 20, "receivableBalance": 0}

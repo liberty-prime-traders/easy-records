@@ -64,7 +64,7 @@ Feature: Voiding a supplier payment
     And no other account should have a balance
     And every parent account should equal the sum of its children
     And LedgerEntryGroup table should have exactly 3 records in database
-    When I GET to /secured/supplier-payments with query parameters:
+    When I GET from /secured/supplier-payments with query parameters:
       | purchaseId | {{purchaseId}} |
     Then response contains details:
       """json

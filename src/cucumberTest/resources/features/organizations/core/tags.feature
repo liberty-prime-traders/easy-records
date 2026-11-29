@@ -13,7 +13,7 @@ Feature: Tags
       """json
       {"category": "PRODUCT", "tagName": "Organic", "description": "Certified organic"}
       """
-    When I GET to /secured/tag
+    When I GET from /secured/tag
     Then response contains details:
       """json
       [{"category": "PRODUCT", "tagName": "Organic", "description": "Certified organic"}]
@@ -30,7 +30,7 @@ Feature: Tags
       """
     Then the response status should be 400
     And the response error message should be "<message>"
-    When I GET to /secured/tag
+    When I GET from /secured/tag
     Then response contains details:
       """json
       []
@@ -52,7 +52,7 @@ Feature: Tags
       """
     Then the response status should be 400
     And the response error message should be "A tag with the name <name> already exists."
-    When I GET to /secured/tag
+    When I GET from /secured/tag
     Then response contains details:
       """json
       [{"tagName": "Organic"}]
@@ -75,7 +75,7 @@ Feature: Tags
       """
     Then the response status should be 400
     And the response error message should be "A tag with the name Organic already exists."
-    When I GET to /secured/tag
+    When I GET from /secured/tag
     Then response contains details:
       """json
       [{"category": "PRODUCT", "tagName": "Organic"}]
@@ -88,7 +88,7 @@ Feature: Tags
   Scenario: Listing tags returns tags from every category
     Given a tag named "Organic" exists
     And an expense tag named "Rent" exists
-    When I GET to /secured/tag
+    When I GET from /secured/tag
     Then response contains details:
       """json
       [{"category": "PRODUCT", "tagName": "Organic"}, {"category": "EXPENSE", "tagName": "Rent"}]
@@ -102,7 +102,7 @@ Feature: Tags
       {"category": "PURCHASE", "tagName": "Supplier Invoice"}
       """
     Then the response status should be 200
-    When I GET to /secured/tag
+    When I GET from /secured/tag
     Then response contains details:
       """json
       [
@@ -165,7 +165,7 @@ Feature: Tags
     Given a tag named "Organic" exists
     When I DELETE to /secured/tag/00000000-0000-0000-0000-000000000001
     Then the response status should be 204
-    When I GET to /secured/tag
+    When I GET from /secured/tag
     Then response contains details:
       """json
       [{"tagName": "Organic"}]

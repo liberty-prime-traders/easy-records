@@ -44,19 +44,28 @@ tasks.withType<Test>().configureEach {
     if (!systemProperties.containsKey("cucumber.filter.tags")) {
         systemProperty("cucumber.filter.tags", System.getProperty("cucumber.filter.tags") ?: "not @ignore")
     }
+    System.getProperty("cucumber.worker")?.let { systemProperty("cucumber.worker", it) }
+    // Netty (used by Testcontainers) calls sun.misc.Unsafe, which JDK 24+ warns about unless this flag allows it.
+    jvmArgs("--sun-misc-unsafe-memory-access=allow")
 }
 
 fun registerCucumberLaneTask(
     taskName: String,
     tagExpression: String,
     descriptionText: String,
+    taskGroup: String = "verification",
     configureLane: Test.() -> Unit = {}
 ) {
     tasks.register<Test>(taskName) {
-        group = "verification"
+        group = taskGroup
         description = descriptionText
         testClassesDirs = cucumberTestSourceSet.output.classesDirs
         classpath = cucumberTestSourceSet.runtimeClasspath
+        // One fork per worker, each its own Spring context. Serial GC and C1-only JIT cut startup cost per fork.
+        maxHeapSize = "1536m"
+        jvmArgs("-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1")
+        // Only the @Suite runner: the Postgres query tests in the same source set start their own containers and must not run on every lane.
+        useJUnitPlatform { includeEngines("junit-platform-suite") }
         systemProperty("cucumber.filter.tags", tagExpression)
         configureLane()
     }
@@ -96,7 +105,103 @@ registerCucumberLaneTask(
     val selectedFeaturePaths: String? = System.getProperty("cucumber.features")
     if (selectedFeaturePaths != null) {
         systemProperty("cucumber.features", selectedFeaturePaths)
-        // The Postgres query tests also live in the cucumberTest source set; they would run on every feature sweep.
-        useJUnitPlatform { includeEngines("junit-platform-suite") }
     }
+}
+
+// Parallel runs: one Test task per worker, each in its own JVM with its own Redis database, schema set and Kafka
+// topic/consumer-group namespace. Use -Pcucumber.workers=N (1 to 15) and --parallel.
+val CUCUMBER_PARALLEL_GROUP = "cucumber parallel"
+
+val cucumberWorkerCount: Int = (findProperty("cucumber.workers") as String?)?.toInt() ?: 2
+check(cucumberWorkerCount in 1..15) {
+    "cucumber.workers must be between 1 and 15 (one Redis database per worker), got $cucumberWorkerCount"
+}
+
+val cucumberFeaturePaths: List<String> = file("src/cucumberTest/resources/features").walkTopDown()
+    .filter { it.isFile && it.name.endsWith(".feature") }
+    .map { it.relativeTo(projectDir).path }
+    .sorted()
+    .toList()
+
+// Seconds per feature file, written by the cucumberDurations task from the latest test results. Without the file,
+// every feature counts the same and the split is by count.
+val cucumberDurationsFile = file("cucumber-durations.properties")
+val cucumberDurations: Map<String, Double> = if (cucumberDurationsFile.exists()) {
+    cucumberDurationsFile.readLines()
+        .filter { it.contains('=') }
+        .associate { it.substringBefore('=') to it.substringAfter('=').toDouble() }
+} else {
+    emptyMap()
+}
+val averageDuration: Double = cucumberDurations.values.average().takeIf { !it.isNaN() } ?: 1.0
+
+// Longest-first: each feature goes to the worker with the least total time so far, so slow features spread out.
+val cucumberFeaturesByWorker: List<List<String>> = run {
+    val weights = cucumberFeaturePaths.associateWith { cucumberDurations[it] ?: averageDuration }
+    val buckets = List(cucumberWorkerCount) { mutableListOf<String>() }
+    val loads = DoubleArray(cucumberWorkerCount)
+    weights.entries.sortedByDescending { it.value }.forEach { (path, weight) ->
+        val lightest = loads.indices.minBy { loads[it] }
+        buckets[lightest].add(path)
+        loads[lightest] += weight
+    }
+    buckets.map { it.sorted() }
+}
+
+val cucumberWorkerTaskNames: List<String> = cucumberFeaturesByWorker.mapIndexedNotNull { index, featuresForWorker ->
+    val worker = index + 1
+    if (featuresForWorker.isEmpty()) {
+        null
+    } else {
+        val taskName = "cucumberWorker$worker"
+        registerCucumberLaneTask(
+            taskName,
+            "not @ignore",
+            "Runs worker $worker of the parallel cucumber suite.",
+            taskGroup = CUCUMBER_PARALLEL_GROUP
+        ) {
+            systemProperty("cucumber.worker", worker.toString())
+            systemProperty("cucumber.features", featuresForWorker.joinToString(","))
+        }
+        taskName
+    }
+}
+
+// Run after a full parallel run. Rewrites cucumber-durations.properties from the newest result of each feature.
+tasks.register("cucumberDurations") {
+    group = CUCUMBER_PARALLEL_GROUP
+    description = "Writes cucumber-durations.properties from the latest test results, to balance workers by duration."
+    val featurePaths = cucumberFeaturePaths
+    val durationsFile = cucumberDurationsFile
+    val resultsDirectory = layout.buildDirectory.dir("test-results").get().asFile
+    val rootDirectory = projectDir
+    doLast {
+        val newestByTitle = mutableMapOf<String, Pair<Long, Double>>()
+        val builder = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+        resultsDirectory.walkTopDown().filter { it.isFile && it.extension == "xml" }.forEach { resultFile ->
+            val modified = resultFile.lastModified()
+            val suites = builder.parse(resultFile).getElementsByTagName("testsuite")
+            for (index in 0 until suites.length) {
+                val suite = suites.item(index) as org.w3c.dom.Element
+                val title = suite.getAttribute("name")
+                val seconds = suite.getAttribute("time").toDoubleOrNull() ?: 0.0
+                val known = newestByTitle[title]
+                if (known == null || modified > known.first) newestByTitle[title] = modified to seconds
+            }
+        }
+        val lines = featurePaths.mapNotNull { path ->
+            val title = File(rootDirectory, path).useLines { lines ->
+                lines.firstOrNull { it.trimStart().startsWith("Feature:") }
+            }?.substringAfter("Feature:")?.trim()
+            title?.let { newestByTitle[it] }?.let { "$path=${it.second}" }
+        }
+        durationsFile.writeText(lines.joinToString("\n", postfix = "\n"))
+        println("Wrote ${lines.size} of ${featurePaths.size} feature durations to ${durationsFile.name}")
+    }
+}
+
+tasks.register("cucumberParallel") {
+    group = CUCUMBER_PARALLEL_GROUP
+    description = "Runs the cucumber suite as parallel workers (-Pcucumber.workers=N --parallel)."
+    dependsOn(cucumberWorkerTaskNames)
 }

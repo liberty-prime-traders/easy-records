@@ -16,7 +16,7 @@ Feature: Jurisdiction types
       """json
       {"name": "Province", "description": "First-level division"}
       """
-    When I GET to /secured/jurisdiction-types
+    When I GET from /secured/jurisdiction-types
     Then response contains details:
       """json
       [{"name": "Province", "description": "First-level division"}]
@@ -78,7 +78,7 @@ Feature: Jurisdiction types
       """
     Then the response status should be 400
     And the response error message should be "A jurisdiction type named 'Province' already exists"
-    When I PUT the platform path /secured/jurisdiction-types with payload:
+    When I PUT to /secured/jurisdiction-types with payload:
       """json
       {"id": "{{jurisdictionType:Province}}", "name": "Territory"}
       """
@@ -99,7 +99,7 @@ Feature: Jurisdiction types
 
   Scenario: An update that only carries a description keeps the name
     Given a jurisdiction type named "Province" exists
-    When I PUT the platform path /secured/jurisdiction-types with payload:
+    When I PUT to /secured/jurisdiction-types with payload:
       """json
       {"id": "{{jurisdictionType:Province}}", "description": "First-level division"}
       """
@@ -111,11 +111,11 @@ Feature: Jurisdiction types
 
   Scenario: A null description clears the jurisdiction type's description
     Given a jurisdiction type named "Province" exists
-    And I PUT the platform path /secured/jurisdiction-types with payload:
+    And I PUT to /secured/jurisdiction-types with payload:
       """json
       {"id": "{{jurisdictionType:Province}}", "description": "Temporary"}
       """
-    When I PUT the platform path /secured/jurisdiction-types with payload:
+    When I PUT to /secured/jurisdiction-types with payload:
       """json
       {"id": "{{jurisdictionType:Province}}", "description": null}
       """
@@ -127,7 +127,7 @@ Feature: Jurisdiction types
 
   Scenario: An update cannot clear the jurisdiction type name
     Given a jurisdiction type named "Province" exists
-    When I PUT the platform path /secured/jurisdiction-types with payload:
+    When I PUT to /secured/jurisdiction-types with payload:
       """json
       {"id": "{{jurisdictionType:Province}}", "name": ""}
       """
@@ -141,7 +141,7 @@ Feature: Jurisdiction types
   Scenario Outline: A jurisdiction type cannot be renamed to another type's name
     Given a jurisdiction type named "Province" exists
     And a jurisdiction type named "Territory" exists
-    When I PUT the platform path /secured/jurisdiction-types with payload:
+    When I PUT to /secured/jurisdiction-types with payload:
       """json
       {"id": "{{jurisdictionType:Territory}}", "name": "<name>"}
       """
@@ -168,6 +168,6 @@ Feature: Jurisdiction types
 
   Scenario: Deleting a jurisdiction type removes it
     Given a jurisdiction type named "Province" exists
-    When I DELETE the platform path /secured/jurisdiction-types/{{jurisdictionType:Province}}
+    When I DELETE from /secured/jurisdiction-types/{{jurisdictionType:Province}}
     Then the response status should be 204
     And Jurisdiction_Type table should have no records in database

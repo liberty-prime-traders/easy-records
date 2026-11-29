@@ -1,6 +1,10 @@
 package app.myliberty.easy_records.messaging.kafka.common
 
 object KafkaConstants {
+    // Prepended to every topic and consumer group name in listener annotations. Empty in production; tests set
+    // esr.kafka.namespace per worker so workers never share a topic or consumer group.
+    const val NAMESPACE_PLACEHOLDER = $$"${esr.kafka.namespace:}"
+
     object Topics {
         const val CATALOG_EVENTS = "catalog-events"
         const val TRANSACTION_EVENTS = "transaction-events"

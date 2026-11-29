@@ -73,7 +73,7 @@ Feature: Voiding a sale
     And no other account should have a balance
     And every parent account should equal the sum of its children
     And LedgerEntryGroup table should have exactly 3 records in database
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response contains item with details:
       """json
       {

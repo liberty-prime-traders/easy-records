@@ -138,7 +138,7 @@ Feature: Discounts and surcharges on a sale
     Then the response status should be 400
     And the response error should contain "Order-level discount total of KES 36.00 exceeds remaining subtotal KES 30.00"
     And Sale table should have exactly 0 records in database
-    When I GET to /secured/sale-sessions/{{saleSessionId}}
+    When I GET from /secured/sale-sessions/{{saleSessionId}}
     Then response contains details:
       """json
       {"totals": {"subtotal": 30.00, "orderLevelDiscountTotal": 18.00, "receivableTotal": 12.00}}

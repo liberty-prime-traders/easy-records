@@ -75,7 +75,7 @@ Feature: Taking payments on a confirmed sale
       | account         | name              | balance |
       | 001.001.001     | Cash              | 30.00   |
       | 001.001.002.001 | Trade Receivables | 0.00    |
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response contains item with details:
       """json
       {

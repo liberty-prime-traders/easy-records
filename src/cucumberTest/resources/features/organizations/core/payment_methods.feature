@@ -13,7 +13,7 @@ Feature: Payment methods
       """json
       {"name": "Till", "description": "Counter cash", "accountCode": "001.001.001", "linkedAccount": "Cash (1.1.1)"}
       """
-    When I GET to /secured/payment-methods
+    When I GET from /secured/payment-methods
     Then response contains details:
       """json
       [{"name": "Till", "description": "Counter cash", "accountCode": "001.001.001", "linkedAccount": "Cash (1.1.1)"}]
@@ -30,7 +30,7 @@ Feature: Payment methods
       """
     Then the response status should be 400
     And the response error message should be "<message>"
-    When I GET to /secured/payment-methods
+    When I GET from /secured/payment-methods
     Then response list size is 0
     And Payment_Method table should have no records in database
 
@@ -50,7 +50,7 @@ Feature: Payment methods
       """
     Then the response status should be 400
     And the response error message should be "<message>"
-    When I GET to /secured/payment-methods
+    When I GET from /secured/payment-methods
     Then response list size is 0
     And Payment_Method table should have no records in database
 
@@ -68,7 +68,7 @@ Feature: Payment methods
       """
     Then the response status should be 400
     And the response error message should be "A Payment Method using the name '<shownName>' already exists"
-    When I GET to /secured/payment-methods
+    When I GET from /secured/payment-methods
     Then response list size is 1
     And Payment_Method table should contain exactly these records:
       """json
@@ -190,7 +190,7 @@ Feature: Payment methods
       """
     Then the response status should be 400
     And the response error message should be "Queried Using Empty Id"
-    When I GET to /secured/payment-methods
+    When I GET from /secured/payment-methods
     Then response list size is 0
     And Payment_Method table should have no records in database
 
@@ -201,7 +201,7 @@ Feature: Payment methods
       """
     Then the response status should be 400
     And the response error message should be "Attempted to Update non-existent record"
-    When I GET to /secured/payment-methods
+    When I GET from /secured/payment-methods
     Then response list size is 0
     And Payment_Method table should have no records in database
 
@@ -210,7 +210,7 @@ Feature: Payment methods
     And a payment method named "Till" exists
     When I DELETE the payment method
     Then the response status should be 204
-    When I GET to /secured/payment-methods
+    When I GET from /secured/payment-methods
     Then response list size is 1
     And Payment_Method table should contain exactly these records:
       """json
@@ -261,7 +261,7 @@ Feature: Payment methods
     When I DELETE to /secured/payment-methods/00000000-0000-0000-0000-000000000001
     Then the response status should be 400
     And the response error message should be "Attempted to Delete non-existent record"
-    When I GET to /secured/payment-methods
+    When I GET from /secured/payment-methods
     Then response list size is 0
     And Payment_Method table should have no records in database
 

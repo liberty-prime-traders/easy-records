@@ -5,6 +5,7 @@ import app.myliberty.easy_records.configuration.session.withSession
 import app.myliberty.easy_records.organizations.business.core.kafka_log.api.EventProcessingLogService
 import app.myliberty.easy_records.messaging.kafka.common.EventSourceContext
 import app.myliberty.easy_records.messaging.kafka.common.KafkaConstants
+import app.myliberty.easy_records.messaging.kafka.common.KafkaNames
 import app.myliberty.easy_records.messaging.kafka.transaction.events.TransactionEvent
 import org.slf4j.LoggerFactory
 import org.springframework.kafka.core.KafkaTemplate
@@ -15,7 +16,8 @@ import org.springframework.transaction.event.TransactionalEventListener
 @Component
 class TransactionEventProducer(
     private val kafkaTemplate: KafkaTemplate<String, TransactionEvent>,
-    private val logService: EventProcessingLogService
+    private val logService: EventProcessingLogService,
+    private val kafkaNames: KafkaNames
 ) {
 
     private val log = LoggerFactory.getLogger(TransactionEventProducer::class.java)
@@ -27,7 +29,7 @@ class TransactionEventProducer(
             is EventSourceContext.LocationLevel -> sourceContext.locationSchema
             is EventSourceContext.OrgLevel -> sourceContext.orgSchema
         }
-        kafkaTemplate.send(KafkaConstants.Topics.TRANSACTION_EVENTS, partitionKey, event)
+        kafkaTemplate.send(kafkaNames.topic(KafkaConstants.Topics.TRANSACTION_EVENTS), partitionKey, event)
             .whenComplete { _, throwable ->
                 if (throwable != null) {
                     log.error("Failed to publish event ${event.eventId}", throwable)

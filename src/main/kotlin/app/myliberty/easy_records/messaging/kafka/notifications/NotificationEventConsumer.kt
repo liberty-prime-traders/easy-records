@@ -8,8 +8,8 @@ import org.springframework.stereotype.Service
 class NotificationEventConsumer {
 
     @KafkaListener(
-        topics = [KafkaConstants.Topics.NOTIFICATIONS],
-        groupId = KafkaConstants.ConsumerGroups.Notification.ALERTS
+        topics = [KafkaConstants.NAMESPACE_PLACEHOLDER + KafkaConstants.Topics.NOTIFICATIONS],
+        groupId = KafkaConstants.NAMESPACE_PLACEHOLDER + KafkaConstants.ConsumerGroups.Notification.ALERTS
     )
     fun onNotification(event: ConsumerFailureEvent) {
         // TODO: handle consumer failure notifications (e.g. alert ops, persist to failure log, trigger retry)

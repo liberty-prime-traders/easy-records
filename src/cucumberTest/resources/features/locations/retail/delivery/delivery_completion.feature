@@ -78,7 +78,7 @@ Feature: Completing orders by delivery
       | account     | name           | type   | amount |
       | 001.001.003 | Inventory      | debit  | 60.00  |
       | 002.001.001 | Trade Payables | credit | 60.00  |
-    When I GET to /secured/purchases
+    When I GET from /secured/purchases
     Then response contains item with details:
       """json
       {
@@ -122,7 +122,7 @@ Feature: Completing orders by delivery
     And the subledger entries for "{{deliveryReference}}" should be exactly:
       | contact                          | payable | receivable | running payable | running receivable |
       | {{supplierReference:Acme Dairy}} | 20.00   | 0.00       | 20.00           | 0.00               |
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response contains item with details:
       """json
       {"referenceNumber": "{{supplierReference:Acme Dairy}}", "payableBalance": 20, "receivableBalance": 0}
@@ -134,7 +134,7 @@ Feature: Completing orders by delivery
     And the subledger entries for "{{deliveryReference}}" should be exactly:
       | contact                          | payable | receivable | running payable | running receivable |
       | {{supplierReference:Acme Dairy}} | 60.00   | 0.00       | 80.00           | 0.00               |
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response contains item with details:
       """json
       {"referenceNumber": "{{supplierReference:Acme Dairy}}", "payableBalance": 80, "receivableBalance": 0}
@@ -157,7 +157,7 @@ Feature: Completing orders by delivery
       | account     | name           | balance |
       | 001.001.003 | Inventory      | 50.00   |
       | 002.001.001 | Trade Payables | 50.00   |
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response contains item with details:
       """json
       {"referenceNumber": "{{supplierReference:Acme Dairy}}", "payableBalance": 20}

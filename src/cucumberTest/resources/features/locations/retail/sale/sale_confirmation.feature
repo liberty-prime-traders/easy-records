@@ -77,7 +77,7 @@ Feature: Confirming a sale
     And no other account should have a balance
     And every parent account should equal the sum of its children
     # The sale and its payment post independently, so the running figures of one row depend on which lands first.
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response contains item with details:
       """json
       {
@@ -130,7 +130,7 @@ Feature: Confirming a sale
       | 005             | Expenses           | 12.00   |
     And no other account should have a balance
     And every parent account should equal the sum of its children
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response contains item with details:
       """json
       {

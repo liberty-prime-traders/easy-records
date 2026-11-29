@@ -1,13 +1,13 @@
 # Cucumber E2E
 
 ## Purpose
-HTTP-level E2E tests against a real Postgres and Kafka stack, isolated from dev/prod.
+HTTP-level E2E tests against a real Postgres, Redis and Kafka stack, isolated from dev/prod.
 
 ---
 
 ## Running Tests
 
-Postgres and Kafka are managed automatically by Testcontainers with container reuse enabled. Docker Desktop must be running before starting any tests.
+Postgres, Redis and Kafka are managed automatically by Testcontainers with container reuse enabled. Workers share one Redis container, and each worker's keys live in its own logical database. Docker Desktop must be running before starting any tests.
 
 ```bash
 ./scripts/cucumber.sh              # all tests (regression lane)

@@ -4,7 +4,7 @@ Feature: Fiscal periods
   So that activity is only closed off from a period that has ended
 
   Scenario: The period covering today is listed as current and not closable
-    When I GET to /secured/fiscal-periods
+    When I GET from /secured/fiscal-periods
     Then the response status should be 200
     And response contains item with details:
       """json

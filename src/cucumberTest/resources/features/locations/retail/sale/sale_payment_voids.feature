@@ -66,7 +66,7 @@ Feature: Voiding a payment on a sale
       | 001.001.001     | Cash              | 0.00    |
       | 001.001.002.001 | Trade Receivables | 30.00   |
     And LedgerEntryGroup table should have exactly 4 records in database
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response contains item with details:
       """json
       {

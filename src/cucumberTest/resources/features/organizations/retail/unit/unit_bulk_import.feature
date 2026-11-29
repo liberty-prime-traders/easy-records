@@ -25,7 +25,7 @@ Feature: Bulk import of unit groups and their units
       """json
       [{"name": "Packaging"}, {"name": "Fabric"}]
       """
-    When I GET to /secured/unitvalues
+    When I GET from /secured/unitvalues
     Then response contains details:
       """json
       [
@@ -77,12 +77,12 @@ Feature: Bulk import of unit groups and their units
       }
       """
     Then the response status should be 200
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains details:
       """json
       [{"name": "Miscellaneous"}, {"name": "Weight"}, {"name": "Volume"}, {"name": "Count"}]
       """
-    When I GET to /secured/unitvalues
+    When I GET from /secured/unitvalues
     Then response contains details:
       """json
       [
@@ -137,7 +137,7 @@ Feature: Bulk import of unit groups and their units
         ]
       }
       """
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains no item with details:
       """json
       {"name": "Good Group"}
@@ -146,7 +146,7 @@ Feature: Bulk import of unit groups and their units
       """json
       {"name": "Bad Group"}
       """
-    When I GET to /secured/unitvalues
+    When I GET from /secured/unitvalues
     Then response contains no item with details:
       """json
       {"code": "fine"}
@@ -202,12 +202,12 @@ Feature: Bulk import of unit groups and their units
       """json
       [{"name": "Miscellaneous"}, {"name": "Weight"}, {"name": "Volume"}, {"name": "Count"}, {"name": "Eggs"}]
       """
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains details:
       """json
       [{"name": "Miscellaneous"}, {"name": "Weight"}, {"name": "Volume"}, {"name": "Count"}, {"name": "Eggs"}]
       """
-    When I GET to /secured/unitvalues
+    When I GET from /secured/unitvalues
     Then response contains details:
       """json
       [
@@ -236,7 +236,7 @@ Feature: Bulk import of unit groups and their units
       """json
       {"body": ["Group '<name>': name already exists in the database"]}
       """
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains no item with details:
       """json
       {"name": "<name>"}
@@ -264,7 +264,7 @@ Feature: Bulk import of unit groups and their units
       """json
       {"body": ["Group '<name>': duplicates another group name in the same payload"]}
       """
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains no item with details:
       """json
       {"name": "Pack Size"}
@@ -288,7 +288,7 @@ Feature: Bulk import of unit groups and their units
       {"unitGroups": [{"name": "<name>"}]}
       """
     Then the response status should be 200
-    When I GET to /secured/unitgroups
+    When I GET from /secured/unitgroups
     Then response contains details:
       """json
       [{"name": "Miscellaneous"}, {"name": "Weight"}, {"name": "Volume"}, {"name": "Count"}]

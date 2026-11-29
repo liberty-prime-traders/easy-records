@@ -13,7 +13,7 @@ Feature: Job titles
       """json
       {"value": "Cashier"}
       """
-    When I GET to /secured/job-title
+    When I GET from /secured/job-title
     Then response contains details:
       """json
       [{"value": "Cashier"}]
@@ -30,7 +30,7 @@ Feature: Job titles
       """
     Then the response status should be 400
     And the response error message should be "A job title must have a value"
-    When I GET to /secured/job-title
+    When I GET from /secured/job-title
     Then response contains details:
       """json
       []

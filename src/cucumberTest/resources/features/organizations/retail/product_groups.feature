@@ -16,7 +16,7 @@ Feature: Product groups
       """json
       {"groupName": "Milk", "description": "Fresh milk", "categoryId": "{{category}}", "categoryName": "Test Category"}
       """
-    When I GET to /secured/product-groups
+    When I GET from /secured/product-groups
     Then response contains details:
       """json
       [{"groupName": "Milk", "description": "Fresh milk", "categoryId": "{{category}}", "categoryName": "Test Category"}]
@@ -33,7 +33,7 @@ Feature: Product groups
       """
     Then the response status should be 400
     And the response error message should be "<message>"
-    When I GET to /secured/product-groups
+    When I GET from /secured/product-groups
     Then response contains details:
       """json
       []
@@ -54,7 +54,7 @@ Feature: Product groups
       """
     Then the response status should be 400
     And the response error message should be "The category ID provided does not exist."
-    When I GET to /secured/product-groups
+    When I GET from /secured/product-groups
     Then response contains details:
       """json
       []
@@ -69,7 +69,7 @@ Feature: Product groups
       """
     Then the response status should be 400
     And the response error message should be "A product group with the name <name> already exists."
-    When I GET to /secured/product-groups
+    When I GET from /secured/product-groups
     Then response contains details:
       """json
       [{"groupName": "Fresh Milk"}]
@@ -94,7 +94,7 @@ Feature: Product groups
       """
     Then the response status should be 400
     And the response error message should be "A product group name must contain at least one letter or digit"
-    When I GET to /secured/product-groups
+    When I GET from /secured/product-groups
     Then response contains details:
       """json
       []
@@ -240,7 +240,7 @@ Feature: Product groups
     Given a product group exists
     When I DELETE to /secured/product-groups/{{productGroup}}
     Then the response status should be 204
-    When I GET to /secured/product-groups
+    When I GET from /secured/product-groups
     Then response contains details:
       """json
       []

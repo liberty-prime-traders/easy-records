@@ -16,7 +16,7 @@ Feature: Unit values
       """json
       {"name": "Dozen", "code": "doz", "baseUnit": "{{rootUnit}}", "baseUnitName": "Piece", "unitsOfBasePerUnit": 12}
       """
-    When I GET to /secured/unitvalues?unitGroupId={{unitGroup}}
+    When I GET from /secured/unitvalues?unitGroupId={{unitGroup}}
     Then response contains details:
       """json
       [
@@ -43,7 +43,7 @@ Feature: Unit values
       }
       """
     Then the response status should be 200
-    When I GET to /secured/unitvalues?unitGroupId={{unitGroup}}
+    When I GET from /secured/unitvalues?unitGroupId={{unitGroup}}
     Then response contains details:
       """json
       [{"id": "{{rootUnit}}", "name": "Piece"}, {"name": "Test Unit", "unitGroupId": "{{unitGroup}}"}]
@@ -61,7 +61,7 @@ Feature: Unit values
       """
     Then the response status should be 400
     And the response error message should be "A unit value with the name <name> already exists"
-    When I GET to /secured/unitvalues?unitGroupId={{unitGroup}}
+    When I GET from /secured/unitvalues?unitGroupId={{unitGroup}}
     Then response contains no item with details:
       """json
       {"code": "TU2"}
@@ -93,7 +93,7 @@ Feature: Unit values
       """
     Then the response status should be 400
     And the response error message should be "A unit value with the code TU already exists"
-    When I GET to /secured/unitvalues?unitGroupId={{unitGroup}}
+    When I GET from /secured/unitvalues?unitGroupId={{unitGroup}}
     Then response contains no item with details:
       """json
       {"name": "Other Unit"}
@@ -110,7 +110,7 @@ Feature: Unit values
       """
     Then the response status should be 400
     And the response error message should be "A unit value with the code <code> already exists"
-    When I GET to /secured/unitvalues?unitGroupId={{unitGroup}}
+    When I GET from /secured/unitvalues?unitGroupId={{unitGroup}}
     Then response contains no item with details:
       """json
       {"name": "Mine"}
@@ -141,7 +141,7 @@ Feature: Unit values
       """
     Then the response status should be 400
     And the response error message should be "<message>"
-    When I GET to /secured/unitvalues?unitGroupId={{unitGroup}}
+    When I GET from /secured/unitvalues?unitGroupId={{unitGroup}}
     Then response contains no item with details:
       """json
       {"code": "odd"}
@@ -180,7 +180,7 @@ Feature: Unit values
       {"id": "{{unitValue}}", "name": "Test Unit", "code": "TU", "baseUnit": "{{rootUnit}}", "unitsOfBasePerUnit": 24}
       """
     Then the response status should be 200
-    When I GET to /secured/unitvalues?unitGroupId={{unitGroup}}
+    When I GET from /secured/unitvalues?unitGroupId={{unitGroup}}
     Then response contains details:
       """json
       [{"id": "{{rootUnit}}", "name": "Piece"}, {"id": "{{unitValue}}", "name": "Test Unit", "unitsOfBasePerUnit": 24}]
@@ -250,7 +250,7 @@ Feature: Unit values
     Given a unit exists
     When I DELETE to /secured/unitvalues/{{unitValue}}
     Then the response status should be 204
-    When I GET to /secured/unitvalues?unitGroupId={{unitGroup}}
+    When I GET from /secured/unitvalues?unitGroupId={{unitGroup}}
     Then response contains no item with details:
       """json
       {"code": "TU"}
@@ -276,7 +276,7 @@ Feature: Unit values
     Given a unit exists
     And a unit group named "Second Group" exists
     And a unit named "Other Unit" coded "OU" exists
-    When I GET to /secured/unitvalues?unitGroupId={{unitGroup->0}}
+    When I GET from /secured/unitvalues?unitGroupId={{unitGroup->0}}
     Then response contains details:
       """json
       [
@@ -288,7 +288,7 @@ Feature: Unit values
       """json
       {"code": "OU"}
       """
-    When I GET to /secured/unitvalues
+    When I GET from /secured/unitvalues
     Then response contains details:
       """json
       [

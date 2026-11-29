@@ -35,7 +35,7 @@ Feature: Building a sale in a session
       }
       """
     When I remember the response field "id" as "saleSessionId"
-    And I GET to /secured/sale-sessions/{{saleSessionId}}
+    And I GET from /secured/sale-sessions/{{saleSessionId}}
     Then response contains details:
       """json
       {"id": "{{saleSessionId}}", "contactLabel": "Mara Traders", "saleStatus": "DRAFT"}
@@ -69,7 +69,7 @@ Feature: Building a sale in a session
         "totals": {"subtotal": 30.00, "receivableTotal": 30.00, "balance": 30.00}
       }
       """
-    When I GET to /secured/sale-sessions/{{saleSessionId}}
+    When I GET from /secured/sale-sessions/{{saleSessionId}}
     Then response contains details:
       """json
       {"saleLines": [{"quantity": 3, "lineTotal": 30.00}], "totals": {"subtotal": 30.00}}
@@ -111,7 +111,7 @@ Feature: Building a sale in a session
       """json
       {"totals": {"subtotal": 0, "receivableTotal": 0, "balance": 0}}
       """
-    When I GET to /secured/sale-sessions/{{saleSessionId}}
+    When I GET from /secured/sale-sessions/{{saleSessionId}}
     Then response contains details:
       """json
       {"saleLines": [], "totals": {"subtotal": 0}}
@@ -123,14 +123,14 @@ Feature: Building a sale in a session
       {"contactId": "{{customerId:Mara Traders}}"}
       """
     And I remember the response field "id" as "saleSessionId"
-    When I GET to /secured/sale-sessions/unsaved
+    When I GET from /secured/sale-sessions/unsaved
     Then response contains item with details:
       """json
       {"id": "{{saleSessionId}}", "contactLabel": "Mara Traders"}
       """
     When I DELETE to /secured/sale-sessions/unsaved/{{saleSessionId}}
     Then the response status should be 200
-    When I GET to /secured/sale-sessions/unsaved
+    When I GET from /secured/sale-sessions/unsaved
     Then response contains no item with details:
       """json
       {"id": "{{saleSessionId}}"}

@@ -1,6 +1,7 @@
 package app.myliberty.easy_records.cucumber.support
 
 import app.myliberty.easy_records.messaging.kafka.common.KafkaConstants
+import app.myliberty.easy_records.messaging.kafka.common.KafkaNames
 import org.apache.kafka.clients.admin.AdminClient
 import org.apache.kafka.clients.admin.AdminClientConfig
 import org.apache.kafka.clients.admin.OffsetSpec
@@ -19,6 +20,7 @@ import java.util.UUID
 @Component
 class KafkaConsumerTestSupport(
     private val kafkaListenerRegistry: KafkaListenerEndpointRegistry,
+    private val kafkaNames: KafkaNames,
 
     @param:Value($$"${spring.kafka.bootstrap-servers}")
     private val bootstrapServers: String
@@ -41,7 +43,7 @@ class KafkaConsumerTestSupport(
     }
 
     val consumer = KafkaConsumer<String, String>(properties)
-    val topic = KafkaConstants.Topics.CATALOG_EVENTS
+    val topic = kafkaNames.topic(KafkaConstants.Topics.CATALOG_EVENTS)
     val partitions = consumer.partitionsFor(topic).map { TopicPartition(topic, it.partition()) }
     consumer.assign(partitions)
     consumer.poll(Duration.ofMillis(200))
@@ -79,7 +81,7 @@ class KafkaConsumerTestSupport(
   }
 
   private fun resetCatalogSyncConsumerOffsetsToLatest() {
-    val topic = KafkaConstants.Topics.CATALOG_EVENTS
+    val topic = kafkaNames.topic(KafkaConstants.Topics.CATALOG_EVENTS)
 
     AdminClient.create(adminProperties).use { admin ->
       val topicDescription = admin.describeTopics(listOf(topic)).allTopicNames().get()[topic] ?: return
@@ -89,7 +91,7 @@ class KafkaConsumerTestSupport(
       val groupOffsets = latestOffsets.mapValues { (_, offsetResult) ->
         OffsetAndMetadata(offsetResult.offset())
       }
-      admin.alterConsumerGroupOffsets(KafkaConstants.ConsumerGroups.Catalog.SYNC, groupOffsets).all().get()
+      admin.alterConsumerGroupOffsets(kafkaNames.group(KafkaConstants.ConsumerGroups.Catalog.SYNC), groupOffsets).all().get()
     }
   }
 }

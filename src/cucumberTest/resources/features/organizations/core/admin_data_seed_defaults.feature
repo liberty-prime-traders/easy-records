@@ -9,7 +9,7 @@ Feature: Seeding organization defaults
   Scenario Outline: Seeding again keeps each system list at its defaults
     When I POST to /secured/admin-data/seed-defaults
     Then the response status should be 200
-    When I GET to <path>
+    When I GET from <path>
     Then response list size is <count>
     And <table> table should have exactly <count> records in database
 
@@ -31,7 +31,7 @@ Feature: Seeding organization defaults
   Scenario: Each seeded expense type is linked to its expense account
     When I POST to /secured/admin-data/seed-defaults
     Then the response status should be 200
-    When I GET to /secured/expense-types
+    When I GET from /secured/expense-types
     Then response contains item with details:
       """json
       {"code": "RNT", "expenseAccountCode": "005.003"}
@@ -63,7 +63,7 @@ Feature: Seeding organization defaults
   Scenario: Seeded accounts keep their parent links
     When I POST to /secured/admin-data/seed-defaults
     Then the response status should be 200
-    When I GET to /secured/accounts
+    When I GET from /secured/accounts
     Then response contains item with details:
       """json
       {"code": "001.001.001", "parentAccountCode": "001.001"}
@@ -140,7 +140,7 @@ Feature: Seeding organization defaults
   Scenario: The walk-in customer is seeded as a contact
     When I POST to /secured/admin-data/seed-defaults
     Then the response status should be 200
-    When I GET to /secured/contacts
+    When I GET from /secured/contacts
     Then response contains item with details:
       """json
       {"firstName": "Walk-In Customer"}

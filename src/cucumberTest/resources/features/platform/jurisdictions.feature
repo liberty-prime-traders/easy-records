@@ -8,7 +8,7 @@ Feature: Jurisdictions
 
   Scenario: Creating a jurisdiction stores it under its type and lists it with the type name
     Given a jurisdiction type named "Country" exists
-    When I POST the platform path /secured/jurisdictions with payload:
+    When I POST to /secured/jurisdictions with payload:
       """json
       {"name": "Kenya", "jurisdictionTypeId": "{{jurisdictionType:Country}}"}
       """
@@ -17,7 +17,7 @@ Feature: Jurisdictions
       """json
       {"name": "Kenya", "jurisdictionType": "Country"}
       """
-    When I GET to /secured/jurisdictions
+    When I GET from /secured/jurisdictions
     Then response contains details:
       """json
       [{"name": "Kenya", "jurisdictionType": "Country"}]
@@ -29,7 +29,7 @@ Feature: Jurisdictions
 
   Scenario Outline: A jurisdiction needs a name
     Given a jurisdiction type named "Country" exists
-    When I POST the platform path /secured/jurisdictions with payload:
+    When I POST to /secured/jurisdictions with payload:
       """json
       <payload>
       """
@@ -53,7 +53,7 @@ Feature: Jurisdictions
 
   Scenario: A jurisdiction's parent must exist
     Given a jurisdiction type named "Country" exists
-    When I POST the platform path /secured/jurisdictions with payload:
+    When I POST to /secured/jurisdictions with payload:
       """json
       {
         "name": "Nairobi",
@@ -68,7 +68,7 @@ Feature: Jurisdictions
   Scenario: A jurisdiction placed under a parent shows the parent's name
     Given a jurisdiction type named "Country" exists
     And a jurisdiction named "Kenya" exists
-    When I POST the platform path /secured/jurisdictions with payload:
+    When I POST to /secured/jurisdictions with payload:
       """json
       {
         "name": "Nairobi",
@@ -89,7 +89,7 @@ Feature: Jurisdictions
   Scenario: Renaming a jurisdiction keeps its type
     Given a jurisdiction type named "Country" exists
     And a jurisdiction named "Kenya" exists
-    When I PUT the platform path /secured/jurisdictions with payload:
+    When I PUT to /secured/jurisdictions with payload:
       """json
       {"id": "{{jurisdiction:Kenya}}", "name": "Republic of Kenya"}
       """
@@ -107,7 +107,7 @@ Feature: Jurisdictions
     Given a jurisdiction type named "Country" exists
     And a jurisdiction named "Kenya" exists
     And a jurisdiction named "Nairobi" exists with parent "Kenya"
-    When I PUT the platform path /secured/jurisdictions with payload:
+    When I PUT to /secured/jurisdictions with payload:
       """json
       {"id": "{{jurisdiction:Kenya}}", "parentJurisdictionId": "{{jurisdiction:Nairobi}}"}
       """
@@ -121,6 +121,6 @@ Feature: Jurisdictions
   Scenario: Deleting a jurisdiction removes it
     Given a jurisdiction type named "Country" exists
     And a jurisdiction named "Kenya" exists
-    When I DELETE the platform path /secured/jurisdictions/{{jurisdiction:Kenya}}
+    When I DELETE from /secured/jurisdictions/{{jurisdiction:Kenya}}
     Then the response status should be 204
     And Jurisdiction table should have no records in database

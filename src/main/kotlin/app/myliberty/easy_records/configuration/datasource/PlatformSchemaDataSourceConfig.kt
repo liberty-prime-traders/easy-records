@@ -51,22 +51,28 @@ class PlatformSchemaDataSourceConfig(private val environment: Environment) {
         @Qualifier(DataSourceBeanNames.PLATFORM_SCHEMA_DATA_SOURCE) dataSource: DataSource
     ): SpringLiquibase {
         val profiles = environment.activeProfiles.toSet()
-        val shouldRunLiquibase = !profiles.contains("test") || profiles.contains("cucumber")
+        val isNonTestProfile = !profiles.contains("test") || profiles.contains("cucumber")
+        val platformLiquibaseEnabled = environment.getProperty("esr.platform-liquibase.enabled", Boolean::class.java, true)
+        val shouldRunLiquibase = isNonTestProfile && platformLiquibaseEnabled
         if (shouldRunLiquibase) {
             ensurePlatformSchemaExists(dataSource)
+        }
+        val platformSchemaName = dataSource.connection.use { connection ->
+            connection.schema ?: DataSourceBeanNames.PLATFORM_SCHEMA_NAME
         }
         return SpringLiquibase().apply {
             this.dataSource = dataSource
             changeLog = "classpath:db/changelog/platform/db-changelog-master.yml"
-            defaultSchema = DataSourceBeanNames.PLATFORM_SCHEMA_NAME
+            defaultSchema = platformSchemaName
             setShouldRun(shouldRunLiquibase)
         }
     }
 
     private fun ensurePlatformSchemaExists(dataSource: DataSource) {
         dataSource.connection.use { connection ->
+            val platformSchemaName = connection.schema ?: DataSourceBeanNames.PLATFORM_SCHEMA_NAME
             connection.createStatement().use { statement ->
-                statement.execute("CREATE SCHEMA IF NOT EXISTS ${DataSourceBeanNames.PLATFORM_SCHEMA_NAME}")
+                statement.execute("CREATE SCHEMA IF NOT EXISTS $platformSchemaName")
             }
         }
     }
