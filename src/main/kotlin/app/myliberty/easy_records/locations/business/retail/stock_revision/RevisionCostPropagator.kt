@@ -33,6 +33,7 @@ class RevisionCostPropagator(
         saleCostRestater.restate(
             RestatableConsumers.salesOf(consumerCostChanges)
                 .map { SaleLineCostChange(it.detailReference!!, it.oldCost, it.newCost) }
+                .filter { it.oldCost.compareTo(it.newCost) != 0 }
         )
         saleCostRestatementHandlerForKafka.publish(stockRevision, consumerCostChanges)
         stockAdjustmentCostRestater.restate(

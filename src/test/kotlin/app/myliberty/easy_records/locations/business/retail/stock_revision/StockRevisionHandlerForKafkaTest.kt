@@ -10,9 +10,11 @@ import app.myliberty.easy_records.locations.business.retail.purchase.api.Purchas
 import app.myliberty.easy_records.locations.business.retail.stock.api.read.StockEntryDto
 import app.myliberty.easy_records.locations.business.retail.stock.api.read.StockEntryFetcher
 import app.myliberty.easy_records.messaging.kafka.transaction.events.PurchaseDeliveryRevisedEvent
+import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
@@ -99,5 +101,15 @@ class StockRevisionHandlerForKafkaTest {
         assertEquals(BigDecimal("100.00"), event.revisedLineTotal.toBigDecimal())
         assertEquals(BigDecimal("26.00"), event.replacementLineTotal.toBigDecimal())
         assertTrue(event.supplierId == supplierId)
+    }
+
+    @Test
+    fun `a reissue is refused when the revised stock entry has no line reference`() {
+        `when`(stockRevisionRepository.findById(stockRevision.id!!)).thenReturn(Optional.of(stockRevision))
+        `when`(stockEntryFetcher.get(stockRevision.revisedStockEntryId)).thenReturn(mock(StockEntryDto::class.java))
+
+        val failure = assertThrows(LibertyGenericException::class.java) { stockRevisionHandlerForKafka.reissue(stockRevision.id!!) }
+
+        assertEquals("Stock revision STRV000001 has no revised line", failure.message)
     }
 }

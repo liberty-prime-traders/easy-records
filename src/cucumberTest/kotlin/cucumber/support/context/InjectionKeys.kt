@@ -60,4 +60,9 @@ enum class TransientKey(override val key: String) : ContextKey {
   SALE_ADJUSTMENT_IDENTITY("saleAdjustmentIdentity"),
   SALE_LINE_IDENTITY("saleLineIdentity"),
   SEARCH_CURSOR("searchCursor"),
+  REMEMBERED_DELIVERY_LINE("freeLineId"),
+  LATEST_DELIVERY_LINE("latestLineId"),
+  STOCK_MOVEMENT_REASON("spoiledReasonId"),
+  STOCK_TRANSFER_REFERENCE("transferReference"),
+  BRANCH_LOCATION("branchLocationId"),
 }
