@@ -255,3 +255,13 @@ Feature: Product groups
     Then the response status should be 400
     And the response error message should be "A product group with products cannot be deleted; move those products to another group first"
     And Product_Group should exist in database with id {{productGroup}}
+    Given a product group named "Spare Group" exists
+    When I PUT to /secured/products with payload:
+      """json
+      {"id": "{{product}}", "productGroupId": "{{productGroup->1}}"}
+      """
+    Then the response status should be 200
+    When I DELETE to /secured/product-groups/{{productGroup->0}}
+    Then the response status should be 204
+    And Product_Group should not exist in database with id {{productGroup->0}}
+    And Product_Group should exist in database with id {{productGroup->1}}

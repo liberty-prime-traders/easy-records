@@ -10,6 +10,11 @@ object StringQualifier {
         return StringUtils.getValueOrNull(value)
     }
 
+    @MultilineText
+    fun mapMultiline(value: String?): String? {
+        return StringUtils.getMultilineValueOrNull(value)
+    }
+
     fun mapString(value: Optional<String>): String? {
         return mapString(OptionalQualifier.fromOptional(value))
     }

@@ -204,3 +204,9 @@ Feature: Product categories
     Then the response status should be 400
     And the response error message should be "A category with product groups cannot be deleted; move or delete those groups first"
     And Product_Category should exist in database with id {{category}}
+    When I DELETE to /secured/product-groups/{{productGroup}}
+    Then the response status should be 204
+    When I DELETE to /secured/product-category/{{category}}
+    Then the response status should be 204
+    And Product_Group should not exist in database with id {{productGroup}}
+    And Product_Category should not exist in database with id {{category}}

@@ -9,6 +9,7 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.api.Sal
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLine
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionPayment
 import app.myliberty.easy_records.util.business.mappers.LibertyMapperConfig
+import app.myliberty.easy_records.util.business.mappers.MultilineText
 import org.mapstruct.Mapper
 import org.mapstruct.Mapping
 
@@ -19,7 +20,7 @@ interface SessionToSaveRequestMapper {
     @Mapping(source = "header.contactId", target = "contactId")
     @Mapping(source = "header.soldById", target = "soldById")
     @Mapping(source = "header.dateSold", target = "dateSold")
-    @Mapping(source = "header.notes", target = "notes")
+    @Mapping(source = "header.notes", target = "notes", qualifiedBy = [MultilineText::class])
     @Mapping(target = "preAllocatedReferenceNumber", ignore = true)
     fun toSaleSaveRequest(saleSession: SaleSession): SaleSaveRequest
 

@@ -191,3 +191,50 @@ Feature: Revising a delivery line whose stock was sent to another branch
         ]
       }
       """
+
+  Scenario: A transfer already received at the other branch blocks the revision and leaves that branch's stock alone
+    Given I POST to /secured/stock-transfers/{{transferReference}}/dispatch
+    And the transfer "{{transferReference}}" is received at the location "{{branchLocationId}}"
+    And the location product named "Rice 1kg" should have "8" on hand
+    And the location product named "Rice 1kg" should have "5" on hand at the location "{{branchLocationId}}"
+    When I POST to /secured/deliveries/line-revisions/preview with payload:
+      """json
+      {
+        "revisedDeliveryLineId": "{{deliveryLineId:Rice 1kg}}",
+        "userProvidedQuantityDelivered": 20,
+        "unitId": "{{unitValue}}",
+        "unitCost": 9.00,
+        "reason": "Transfer test"
+      }
+      """
+    Then the response status should be 200
+    And response contains details with exact lists in order:
+      """json
+      {
+        "blocksSave": true,
+        "transactions": [
+          {
+            "documentReference": "{{deliveryLineReference:Rice 1kg}}",
+            "description": "Some of this delivery's stock has already been sent to another branch.",
+            "effect": "This line cannot be changed."
+          }
+        ],
+        "ledgerEntries": []
+      }
+      """
+    When I POST to /secured/deliveries/line-revisions with payload:
+      """json
+      {
+        "revisedDeliveryLineId": "{{deliveryLineId:Rice 1kg}}",
+        "userProvidedQuantityDelivered": 20,
+        "unitId": "{{unitValue}}",
+        "unitCost": 9.00,
+        "reason": "Transfer test"
+      }
+      """
+    Then the response status should be 400
+    And the response error message should be "This change cannot be saved. 1 thing needs fixing."
+    And StockRevision table should have no records in database
+    And no "PURCHASE_DELIVERY_REVISION" ledger group should exist
+    And the location product named "Rice 1kg" should have "8" on hand
+    And the location product named "Rice 1kg" should have "5" on hand at the location "{{branchLocationId}}"

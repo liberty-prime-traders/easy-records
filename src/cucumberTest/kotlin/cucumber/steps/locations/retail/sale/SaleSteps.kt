@@ -12,6 +12,7 @@ import app.myliberty.easy_records.organizations.business.core.contact.api.Contac
 import app.myliberty.easy_records.organizations.business.core.contact.api.IdentityType
 import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.AdjustmentReasonEntity
 import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.AdjustmentReasonRepository
+import io.cucumber.datatable.DataTable
 import io.cucumber.java.en.Given
 import java.math.BigDecimal
 import java.util.UUID
@@ -23,6 +24,8 @@ class SaleSteps(
   private val saleLineRepository: SaleLineRepository,
   private val schemaScopedRunner: SchemaScopedRunner
 ) {
+
+  private var lineNameByLocationProductId: Map<UUID, String> = emptyMap()
 
   // No endpoint lists adjustment reasons, so the seeded row is read from the organization schema.
   @Given("the adjustment reason {string} is remembered")
@@ -65,11 +68,7 @@ class SaleSteps(
 
   @Given("a sale session for {string} has {string} of {string}")
   fun startSessionWithLine(customerId: String, quantity: String, locationProductId: String) {
-    val startResponse = apiClient.post(
-      "/secured/sale-sessions", mapOf("contactId" to injectContext.injectId(customerId))
-    )
-    check(startResponse.statusCode == 200) { "Failed to start a sale session: ${startResponse.asString()}" }
-    injectContext.store(TransientKey.SALE_SESSION, ResponseContext.idFromResponse(startResponse))
+    startSession(customerId)
     val lineResponse = apiClient.put(
       "/secured/sale-sessions/${injectContext.get(TransientKey.SALE_SESSION)}/lines",
       mapOf(
@@ -82,6 +81,48 @@ class SaleSteps(
       )
     )
     check(lineResponse.statusCode == 200) { "Failed to add the line: ${lineResponse.asString()}" }
+  }
+
+  // The optional "unit" column sells the line in that unit. The optional "line" column names a row, so the confirmed or
+  // drafted sale offers {{saleLineId:NAME}} and {{saleLineReference:NAME}}; rows are matched to sale lines by product.
+  @Given("a sale session for {string} has lines:")
+  fun startSessionWithLines(customerId: String, saleLinesTable: DataTable) {
+    val saleLineRows = saleLinesTable.asMaps()
+    val locationProductIds = saleLineRows.map { saleLineRow -> injectContext.injectId(saleLineRow.getValue("product")) }
+    check(locationProductIds.distinct().size == locationProductIds.size) {
+      "A sale line cannot be named when a product appears twice in the table"
+    }
+    startSession(customerId)
+    val sessionLinesPath = "/secured/sale-sessions/${injectContext.get(TransientKey.SALE_SESSION)}/lines"
+    val additionResponse = apiClient.put(
+      sessionLinesPath,
+      mapOf(
+        "additions" to saleLineRows.mapIndexed { index, saleLineRow ->
+          mapOf(
+            "locationProductId" to locationProductIds[index],
+            "quantity" to BigDecimal(saleLineRow.getValue("quantity"))
+          )
+        }
+      )
+    )
+    check(additionResponse.statusCode == 200) { "Failed to add the lines: ${additionResponse.asString()}" }
+    val lineUpdates = saleLineRows.mapIndexedNotNull { index, saleLineRow ->
+      val unit = saleLineRow["unit"]
+      if (unit.isNullOrBlank()) return@mapIndexedNotNull null
+      mapOf(
+        "identity" to mapOf("transientId" to additionResponse.jsonPath().getString("saleLines[$index].identity.transientId")),
+        "quantity" to BigDecimal(saleLineRow.getValue("quantity")),
+        "unitId" to injectContext.inject(unit),
+        "unitPriceOverride" to null
+      )
+    }
+    if (lineUpdates.isNotEmpty()) {
+      val updateResponse = apiClient.put(sessionLinesPath, mapOf("updates" to lineUpdates))
+      check(updateResponse.statusCode == 200) { "Failed to set the line units: ${updateResponse.asString()}" }
+    }
+    lineNameByLocationProductId = saleLineRows.indices
+      .filter { index -> saleLineRows[index]["line"].isNullOrBlank().not() }
+      .associate { index -> locationProductIds[index] to saleLineRows[index].getValue("line") }
   }
 
   @Given("the sale session has a payment of {string} with {string}")
@@ -121,15 +162,34 @@ class SaleSteps(
     rememberSaleLineReferences(saleId)
   }
 
+  private fun startSession(customerId: String) {
+    val startResponse = apiClient.post(
+      "/secured/sale-sessions", mapOf("contactId" to injectContext.injectId(customerId))
+    )
+    check(startResponse.statusCode == 200) { "Failed to start a sale session: ${startResponse.asString()}" }
+    injectContext.store(TransientKey.SALE_SESSION, ResponseContext.idFromResponse(startResponse))
+  }
+
   // No response carries a sale line's id or reference, but reservations, stock movements and preview rows quote them.
   private fun rememberSaleLineReferences(saleId: UUID) {
     val saleLines = schemaScopedRunner.run(SaleLineEntity::class.java) {
       saleLineRepository.findBySaleIdInOrderByCreatedOnAscIdAsc(listOf(saleId))
-        .map { saleLine -> saleLine.id!! to saleLine.requiredReference() }
+        .map { saleLine -> RememberedSaleLine(saleLine.id!!, saleLine.requiredReference(), saleLine.locationProductId) }
     }
-    saleLines.forEach { (saleLineId, saleLineReference) ->
-      injectContext.store(TransientKey.SALE_LINE, saleLineId)
-      injectContext.storeText(TransientKey.SALE_LINE_REFERENCE, saleLineReference)
+    saleLines.forEach { saleLine ->
+      injectContext.store(TransientKey.SALE_LINE, saleLine.saleLineId)
+      injectContext.storeText(TransientKey.SALE_LINE_REFERENCE, saleLine.saleLineReference)
+      lineNameByLocationProductId[saleLine.locationProductId]?.let { lineName ->
+        injectContext.storeNamed(TransientKey.SALE_LINE, lineName, saleLine.saleLineId)
+        injectContext.storeNamedText(TransientKey.SALE_LINE_REFERENCE, lineName, saleLine.saleLineReference)
+      }
     }
+    lineNameByLocationProductId = emptyMap()
   }
+
+  private data class RememberedSaleLine(
+    val saleLineId: UUID,
+    val saleLineReference: String,
+    val locationProductId: UUID
+  )
 }

@@ -47,6 +47,7 @@ data class SaleSessionLineUpdateDto(
 data class SaleSessionLineRequestDto(
     val additions: List<SaleSessionLineAddDto> = emptyList(),
     val updates: List<SaleSessionLineUpdateDto> = emptyList(),
+    val removals: List<SessionIdentity> = emptyList(),
 )
 
 data class SaleSessionRowIdentityDto(

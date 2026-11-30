@@ -38,7 +38,7 @@ class SaleSessionHeaderHandler(
             } ?: saleSession.header.contactId,
             soldById = headerUpdateDto.soldById?.orElse(null) ?: saleSession.header.soldById,
             dateSold = headerUpdateDto.dateSold?.orElse(null) ?: saleSession.header.dateSold,
-            notes = StringUtils.useIfProvided(headerUpdateDto.notes, saleSession.header.notes),
+            notes = StringUtils.useMultilineIfProvided(headerUpdateDto.notes, saleSession.header.notes),
         )
         if (updatedHeader.contactId != SystemContact.WALK_IN.id) {
             contactService.guardExists(updatedHeader.contactId)

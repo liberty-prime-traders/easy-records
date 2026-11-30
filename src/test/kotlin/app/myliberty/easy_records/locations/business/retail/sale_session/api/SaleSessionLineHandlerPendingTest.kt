@@ -91,7 +91,9 @@ class SaleSessionLineHandlerPendingTest {
 
     @Test
     fun `removing a line from a pending consolidation moves it to the removed lines`() {
-        saleSessionLineHandler.removeLine(pendingSession.sessionId, SaleSessionRowIdentityDto(heldLine.identity))
+        saleSessionLineHandler.applyLineChanges(
+            pendingSession.sessionId, SaleSessionLineRequestDto(removals = listOf(heldLine.identity))
+        )
 
         val finalizedSession = sessionHandedToFinalizer!!
         assertEquals(emptyList<SaleSessionLine>(), finalizedSession.saleLines)
@@ -100,7 +102,9 @@ class SaleSessionLineHandlerPendingTest {
 
     @Test
     fun `restoring a removed line puts it back`() {
-        saleSessionLineHandler.removeLine(pendingSession.sessionId, SaleSessionRowIdentityDto(heldLine.identity))
+        saleSessionLineHandler.applyLineChanges(
+            pendingSession.sessionId, SaleSessionLineRequestDto(removals = listOf(heldLine.identity))
+        )
         saleSessionStore.save(sessionHandedToFinalizer!!)
 
         saleSessionLineHandler.restoreLine(pendingSession.sessionId, SaleSessionRowIdentityDto(heldLine.identity))

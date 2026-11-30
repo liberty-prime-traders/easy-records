@@ -4,6 +4,7 @@ import app.myliberty.easy_records.cross_tier.retail.product.search.common.Produc
 import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.cucumber.support.AsyncPosting
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
+import app.myliberty.easy_records.cucumber.support.context.PersistentKey
 import app.myliberty.easy_records.cucumber.support.context.TransientKey
 import app.myliberty.easy_records.organizations.business.retail.product.api.ProductStatus
 import app.myliberty.easy_records.util.paging.PageRequest
@@ -48,6 +49,26 @@ class LocationProductSteps(
       val actualQuantity = BigDecimal(locationProductNamed(productName).path("stockBalance").asText())
       val mismatchMessage = "on hand of $productName was $actualQuantity"
       assertEquals(0, BigDecimal(expectedQuantity).compareTo(actualQuantity), mismatchMessage)
+    }
+  }
+
+  @Then("the location product named {string} should have {string} on hand at the location {string}")
+  fun verifyOnHandAtOtherLocation(productName: String, expectedQuantity: String, otherLocationToken: String) {
+    val otherLocationId = injectContext.injectId(otherLocationToken)
+    val ownLocationId = injectContext.find(PersistentKey.LOCATION)
+    injectContext.persist(PersistentKey.LOCATION, otherLocationId)
+    try {
+      verifyOnHand(productName, expectedQuantity)
+    } finally {
+      ownLocationId?.let { injectContext.persist(PersistentKey.LOCATION, it) }
+    }
+  }
+
+  @Then("the location product named {string} should show {string} on hand")
+  fun verifyOnHandBreakdown(productName: String, expectedBreakdown: String) {
+    AsyncPosting.untilAsserted("stock breakdown of $productName") {
+      val actualBreakdown = locationProductNamed(productName).path("stockBalanceBreakdown").asText()
+      assertEquals(expectedBreakdown, actualBreakdown, "stock breakdown of $productName")
     }
   }
 

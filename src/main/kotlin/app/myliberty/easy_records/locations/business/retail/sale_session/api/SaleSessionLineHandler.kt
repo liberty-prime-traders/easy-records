@@ -27,9 +27,11 @@ class SaleSessionLineHandler(
     private val saleSessionLineAdjustmentReconciler: SaleSessionLineAdjustmentReconciler,
 ) {
 
-    @TransactionalOnLocationSchema(readOnly = true)
-    fun applyLineChanges(sessionId: UUID, lineRequestDto: SaleSessionLineRequestDto): SaleSessionResponseDto {
+    // Removals release stock reservations in the database, so this is not a read-only transaction.
+    @TransactionalOnLocationSchema
+    fun applyLineChanges(sessionId: UUID, requestedLineChanges: SaleSessionLineRequestDto): SaleSessionResponseDto {
         val saleSession = saleSessionStore.load(sessionId)
+        val lineRequestDto = withoutUpdatesToRemovedLines(requestedLineChanges)
         saleSessionValidator.guardAllowed(saleSession, SaleSessionAction.EDIT_LINES)
         if (lineRequestDto.additions.isNotEmpty()) {
             saleSessionValidator.guardAllowed(saleSession, SaleSessionAction.ADD_LINE)
@@ -38,6 +40,21 @@ class SaleSessionLineHandler(
         val saleSessionLinesByKey = saleSession.saleLines.associateBy { it.identity.key() }
         guardUpdatesTargetExistingLines(lineRequestDto.updates, saleSessionLinesByKey)
 
+        val sessionWithEditedLines = if (lineRequestDto.additions.isEmpty() && lineRequestDto.updates.isEmpty()) {
+            saleSession
+        } else {
+            applyAdditionsAndUpdates(saleSession, lineRequestDto, saleSessionLinesByKey)
+        }
+        val sessionWithoutRemovedLines = removeLines(sessionWithEditedLines, lineRequestDto.removals)
+        val updatedSaleSession = sessionWithoutRemovedLines.copy(productsVersion = saleSession.productsVersion + 1)
+        return saleSessionUpdateFinalizer.finalize(saleSessionStockOverlay.populate(updatedSaleSession))
+    }
+
+    private fun applyAdditionsAndUpdates(
+        saleSession: SaleSession,
+        lineRequestDto: SaleSessionLineRequestDto,
+        saleSessionLinesByKey: Map<UUID, SaleSessionLine>,
+    ): SaleSession {
         val saleSessionLineChangeContext = saleSessionLineChangeContextBuilder.buildContext(
             additions = lineRequestDto.additions,
             updates = lineRequestDto.updates,
@@ -65,12 +82,25 @@ class SaleSessionLineHandler(
             postUpdateSaleSessionLinesByKey = effectiveSaleLinesByKey,
             updates = lineRequestDto.updates,
         )
-        val updatedSaleSession = saleSession.copy(
-            saleLines = effectiveSaleLines,
-            saleAdjustments = updatedSaleAdjustments,
-            productsVersion = saleSession.productsVersion + 1,
-        )
-        return saleSessionUpdateFinalizer.finalize(saleSessionStockOverlay.populate(updatedSaleSession))
+        return saleSession.copy(saleLines = effectiveSaleLines, saleAdjustments = updatedSaleAdjustments)
+    }
+
+    private fun removeLines(saleSession: SaleSession, removals: List<SessionIdentity>): SaleSession {
+        val removedLineKeys = removals.map { it.key() }.distinct()
+        if (removedLineKeys.isEmpty()) return saleSession
+        val persistedSaleLineIds = saleSession.saleLines
+            .filter { it.identity.key() in removedLineKeys }
+            .mapNotNull { it.identity.id }
+        if (persistedSaleLineIds.isNotEmpty()) {
+            stockReserver.clearBySaleLineIds(persistedSaleLineIds)
+        }
+        return removedLineKeys.fold(saleSession) { sessionSoFar, removedLineKey ->
+            if (SaleSessionRules.keepsRemovedLines(sessionSoFar.kind)) {
+                PendingConsolidationRemovedLines.remove(sessionSoFar, removedLineKey)
+            } else {
+                sessionSoFar.withoutLine(removedLineKey)
+            }
+        }
     }
 
     private fun guardUpdatesTargetExistingLines(
@@ -84,6 +114,12 @@ class SaleSessionLineHandler(
                     throw LibertyGenericException("Attempted to update a line that is not in the session")
                 }
             }
+    }
+
+    // A line edited and then removed before the changes were confirmed is only removed.
+    private fun withoutUpdatesToRemovedLines(lineRequestDto: SaleSessionLineRequestDto): SaleSessionLineRequestDto {
+        val removedLineKeys = lineRequestDto.removals.map { it.key() }.toSet()
+        return lineRequestDto.copy(updates = lineRequestDto.updates.filterNot { it.identity.key() in removedLineKeys })
     }
 
     private fun buildNewSaleSessionLines(
@@ -144,25 +180,6 @@ class SaleSessionLineHandler(
                 ),
             )
         }
-    }
-
-    @TransactionalOnLocationSchema
-    fun removeLine(sessionId: UUID, rowIdentityDto: SaleSessionRowIdentityDto): SaleSessionResponseDto {
-        val saleSession = saleSessionStore.load(sessionId)
-        saleSessionValidator.guardAllowed(saleSession, SaleSessionAction.EDIT_LINES)
-        val targetLineKey = rowIdentityDto.identity.key()
-        val persistedSaleLineId = saleSession.saleLines.firstOrNull { it.identity.key() == targetLineKey }
-            ?.identity?.id
-        if (persistedSaleLineId != null) {
-            stockReserver.clearBySaleLineIds(listOf(persistedSaleLineId))
-        }
-        val sessionWithoutLine = if (SaleSessionRules.keepsRemovedLines(saleSession.kind)) {
-            PendingConsolidationRemovedLines.remove(saleSession, targetLineKey)
-        } else {
-            saleSession.withoutLine(targetLineKey)
-        }
-        val updatedSaleSession = sessionWithoutLine.copy(productsVersion = sessionWithoutLine.productsVersion + 1)
-        return saleSessionUpdateFinalizer.finalize(saleSessionStockOverlay.populate(updatedSaleSession))
     }
 
     fun restoreLine(sessionId: UUID, rowIdentityDto: SaleSessionRowIdentityDto): SaleSessionResponseDto {

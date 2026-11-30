@@ -14,6 +14,7 @@ class FiscalPeriodSteps(private val apiClient: ApiClient) {
 
   private var openPeriodId: String? = null
   private var openPeriodName = ""
+  private var pastPeriodId: String? = null
 
   @Given("the open fiscal period is named {string}")
   fun nameOpenFiscalPeriod(name: String) {
@@ -31,7 +32,8 @@ class FiscalPeriodSteps(private val apiClient: ApiClient) {
     val pastPeriod = checkNotNull(periods.firstOrNull { period -> period.path("endDate").asText() < today }) {
       "No fiscal period ended before today; tag the scenario @past-fiscal-periods: ${periodsResponse.asString()}"
     }
-    val renameRequest = mapOf("id" to pastPeriod.path("id").asText(), "name" to name)
+    pastPeriodId = pastPeriod.path("id").asText()
+    val renameRequest = mapOf("id" to pastPeriodId, "name" to name)
     val renameResponse = apiClient.put("/secured/fiscal-periods/rename", renameRequest)
     check(renameResponse.statusCode == 200) {
       "Failed to rename the past fiscal period: ${renameResponse.statusCode} ${renameResponse.asString()}"
@@ -54,6 +56,12 @@ class FiscalPeriodSteps(private val apiClient: ApiClient) {
   @When("I year-end close the open fiscal period")
   fun yearEndCloseOpenFiscalPeriod() {
     apiClient.post("/secured/fiscal-periods/${requireOpenPeriodId()}/year-end-close")
+  }
+
+  @When("I close the past fiscal period")
+  fun closePastFiscalPeriod() {
+    val namedPastPeriodId = checkNotNull(pastPeriodId) { "The past fiscal period has not been named yet" }
+    apiClient.post("/secured/fiscal-periods/close", listOf(namedPastPeriodId))
   }
 
   @When("I close the open fiscal period")
