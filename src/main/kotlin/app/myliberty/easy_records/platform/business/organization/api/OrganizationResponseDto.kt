@@ -5,6 +5,7 @@ import app.myliberty.easy_records.configuration.serializer.DatesToMillis
 import java.io.Serializable
 import java.time.OffsetDateTime
 import java.util.UUID
+import app.myliberty.easy_records.platform.business.organization.OrganizationBusinessType
 
 data class OrganizationResponseDto(
     val id: UUID,
@@ -17,5 +18,6 @@ data class OrganizationResponseDto(
     val currentDbVersion: String?,
     val creationPassReferenceNumber: String?,
     val subdomain: String?,
-    val referenceNumber: String?
+    val referenceNumber: String?,
+    val businessType: OrganizationBusinessType = OrganizationBusinessType.RETAIL
 ) : Serializable
