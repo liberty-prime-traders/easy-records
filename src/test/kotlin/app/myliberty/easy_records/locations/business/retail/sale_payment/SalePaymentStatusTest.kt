@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyList
 import org.mockito.Mockito.`when`
 import org.mockito.Mockito.inOrder
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.mockingDetails
 import org.mockito.Mockito.verify
@@ -129,7 +130,8 @@ class SalePaymentStatusTest {
             salePaymentWriter(),
             mock(SalePaymentVoidHandlerForKafka::class.java),
             paymentMethodDataFetcherNamingTheMethod(),
-            mock(FiscalPeriodService::class.java)
+            mock(FiscalPeriodService::class.java),
+            mock(SaleActivityRecorder::class.java),
         )
 
         salePaymentService.voidPayment(SalePaymentVoidCreateDto(payment.id!!, "entered twice"))
@@ -157,7 +159,8 @@ class SalePaymentStatusTest {
             salePaymentWriter(),
             mock(SalePaymentVoidHandlerForKafka::class.java),
             paymentMethodDataFetcherNamingTheMethod(),
-            mock(FiscalPeriodService::class.java)
+            mock(FiscalPeriodService::class.java),
+            mock(SaleActivityRecorder::class.java),
         )
 
         assertThrows(LibertyGenericException::class.java) {
@@ -188,7 +191,8 @@ class SalePaymentStatusTest {
             salePaymentWriter(),
             mock(SalePaymentVoidHandlerForKafka::class.java),
             paymentMethodDataFetcherNamingTheMethod(),
-            mock(FiscalPeriodService::class.java)
+            mock(FiscalPeriodService::class.java),
+            mock(SaleActivityRecorder::class.java),
         )
 
         salePaymentService.voidPayment(SalePaymentVoidCreateDto(payment.id!!, "wrong method"))
@@ -217,7 +221,8 @@ class SalePaymentStatusTest {
         val salePaymentService = SalePaymentService(
             salePaymentRepository, savingVoidRepository(), saleDataFetcher, saleUpdater, salePaymentFetcher,
             salePaymentWriter(), salePaymentVoidHandlerForKafka, paymentMethodDataFetcherNamingTheMethod(),
-            mock(FiscalPeriodService::class.java)
+            mock(FiscalPeriodService::class.java),
+            mock(SaleActivityRecorder::class.java),
         )
 
         val responses = salePaymentService.voidPayments(

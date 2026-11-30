@@ -61,6 +61,20 @@ Feature: Discounts and surcharges on a sale
       | contact                            | payable | receivable | running payable | running receivable |
       | {{customerReference:Mara Traders}} | 0.00    | 27.00      | 0.00            | 27.00              |
     And every parent account should equal the sum of its children
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {
+          "action": "ADJUSTMENT_ADDED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId}}",
+          "details": {"adjustmentReasonId": "{{adjustmentReasonId:Loyalty Reward}}", "lineScoped": false}
+        },
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"}
+      ]
+      """
 
   Scenario: A 5 percent rush surcharge on the line raises what is owed and counts as revenue
     Given I POST to /secured/sale-sessions/{{saleSessionId}}/adjustments with payload:
@@ -86,6 +100,19 @@ Feature: Discounts and surcharges on a sale
       | 004.001.001     | Gross Sales        | credit | 31.50  |
       | 005.001.001     | Cost of Goods Sold | debit  | 12.00  |
       | 001.001.003     | Inventory          | credit | 12.00  |
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {
+          "action": "ADJUSTMENT_ADDED",
+          "outcome": "SUCCEEDED",
+          "details": {"adjustmentReasonId": "{{adjustmentReasonId:Rush / Priority Processing}}", "lineScoped": true}
+        },
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"}
+      ]
+      """
 
   Scenario: Removing an adjustment before confirming puts the total back
     Given I POST to /secured/sale-sessions/{{saleSessionId}}/adjustments with payload:
@@ -117,6 +144,16 @@ Feature: Discounts and surcharges on a sale
       | 004.001.001     | Gross Sales        | credit | 30.00  |
       | 005.001.001     | Cost of Goods Sold | debit  | 12.00  |
       | 001.001.003     | Inventory          | credit | 12.00  |
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "ADJUSTMENT_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "ADJUSTMENT_REMOVED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"}
+      ]
+      """
 
   Scenario: Order discounts that add up to more than the sale are refused
     Given I POST to /secured/sale-sessions/{{saleSessionId}}/adjustments with payload:
@@ -142,6 +179,15 @@ Feature: Discounts and surcharges on a sale
     Then response contains details:
       """json
       {"totals": {"subtotal": 30.00, "orderLevelDiscountTotal": 18.00, "receivableTotal": 12.00}}
+      """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": null},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": null},
+        {"action": "ADJUSTMENT_ADDED", "outcome": "SUCCEEDED", "saleId": null},
+        {"action": "ADJUSTMENT_ADDED", "outcome": "FAILED", "saleId": null, "failureCode": "ADJ05"}
+      ]
       """
 
   Scenario: Voiding a discounted sale reverses the discount along with everything else
@@ -183,3 +229,19 @@ Feature: Discounts and surcharges on a sale
       | 002.001         | Accounts Payable   | 48.00   |
       | 002             | Liabilities        | 48.00   |
     And no other account should have a balance
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "ADJUSTMENT_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "SALE_OPENED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {
+          "action": "SALE_VOIDED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId}}",
+          "details": {"reason": "Customer cancelled"}
+        }
+      ]
+      """

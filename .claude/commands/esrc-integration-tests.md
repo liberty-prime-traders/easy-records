@@ -258,9 +258,10 @@ wiring and cross-domain flows; unit tests own branches and edge cases.
 
 ## Finish
 
-Run the touched feature files (from the IDE), then the whole lane, and read the failure body before editing.
-`cucumberRegressionTest` sets its own tag expression, so `-Dcucumber.filter.tags` does not narrow it.
+Run the touched feature files (from the IDE), then their folder, then the whole lane, and read the failure body before
+editing. Both lanes split the features among parallel workers and set their own tag expression (`not @ignore`).
 
 ```bash
-./gradlew cucumberRegressionTest
+./scripts/cucumber.sh folder <path under features> 4
+./scripts/cucumber.sh regression
 ```

@@ -1,7 +1,7 @@
 package app.myliberty.easy_records.cucumber.support
 
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
+import app.myliberty.easy_records.cucumber.support.context.OrganizationRetailKey
 import org.springframework.stereotype.Component
 import java.math.BigDecimal
 import java.util.UUID
@@ -13,7 +13,7 @@ class PurchaseRequests(
 ) {
 
   fun unitIdOf(tableRow: Map<String, String>): UUID {
-    val unitCode = tableRow["unit"] ?: return injectContext.get(TransientKey.UNIT_VALUE)
+    val unitCode = tableRow["unit"] ?: return injectContext.get(OrganizationRetailKey.UNIT_VALUE)
     return injectContext.injectId(unitCode)
   }
 

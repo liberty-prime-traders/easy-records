@@ -4,7 +4,7 @@ import app.myliberty.easy_records.cucumber.fixtures.organizations.retail.unit.Un
 import app.myliberty.easy_records.cucumber.fixtures.organizations.retail.unit.UnitValueFixtureBuilder
 import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
+import app.myliberty.easy_records.cucumber.support.context.OrganizationRetailKey
 import app.myliberty.easy_records.organizations.business.retail.unitgroup.api.UnitGroupInsertDto
 import app.myliberty.easy_records.organizations.business.retail.unitvalue.api.UnitValueInsertDto
 import io.cucumber.java.en.Given
@@ -35,7 +35,7 @@ class UnitSteps(
       baseUnitCode = baseUnitCode
     )
     storeUnitGroup(unitGroupFixtureBuilder.create(unitGroupInsertDto))
-    rememberUnit(injectContext.get(TransientKey.ROOT_UNIT), baseUnitCode)
+    rememberUnit(injectContext.get(OrganizationRetailKey.ROOT_UNIT), baseUnitCode)
   }
 
   @Given("a unit named {string} coded {string} equal to {int} of unit {string} exists")
@@ -43,7 +43,7 @@ class UnitSteps(
     val unitValueInsertDto = UnitValueInsertDto(
       name = name,
       code = code,
-      unitGroupId = injectContext.get(TransientKey.UNIT_GROUP),
+      unitGroupId = injectContext.get(OrganizationRetailKey.UNIT_GROUP),
       baseUnit = injectContext.injectId(baseUnitToken),
       unitsOfBasePerUnit = unitsOfBasePerUnit.toLong()
     )
@@ -62,27 +62,27 @@ class UnitSteps(
     val response = apiClient.get("/secured/unitvalues")
     val systemUnitId = response.jsonPath().getString("find { it.code == '$code' && it.systemDefined }.id")
     val selectedUnitId = UUID.fromString(checkNotNull(systemUnitId) { "No system unit coded '$code'" })
-    injectContext.store(TransientKey.UNIT_VALUE, selectedUnitId)
-    injectContext.storeNamed(TransientKey.UNIT_VALUE, code, selectedUnitId)
+    injectContext.store(OrganizationRetailKey.UNIT_VALUE, selectedUnitId)
+    injectContext.storeNamed(OrganizationRetailKey.UNIT_VALUE, code, selectedUnitId)
   }
 
   @Given("a unit exists")
   fun createUnit() {
-    injectContext.store(TransientKey.UNIT_VALUE, unitValueFixtureBuilder.create())
+    injectContext.store(OrganizationRetailKey.UNIT_VALUE, unitValueFixtureBuilder.create())
   }
 
   @Given("a unit named {string} coded {string} exists")
   fun createNamedUnit(name: String, code: String) {
-    injectContext.store(TransientKey.UNIT_VALUE, unitValueFixtureBuilder.createNamed(name, code))
+    injectContext.store(OrganizationRetailKey.UNIT_VALUE, unitValueFixtureBuilder.createNamed(name, code))
   }
 
   private fun rememberUnit(unitId: UUID, code: String) {
-    injectContext.store(TransientKey.UNIT_VALUE, unitId)
-    injectContext.storeNamed(TransientKey.UNIT_VALUE, code, unitId)
+    injectContext.store(OrganizationRetailKey.UNIT_VALUE, unitId)
+    injectContext.storeNamed(OrganizationRetailKey.UNIT_VALUE, code, unitId)
   }
 
   private fun storeUnitGroup(unitGroupId: UUID) {
-    injectContext.store(TransientKey.UNIT_GROUP, unitGroupId)
-    injectContext.store(TransientKey.ROOT_UNIT, unitGroupFixtureBuilder.rootUnitIdOf(unitGroupId))
+    injectContext.store(OrganizationRetailKey.UNIT_GROUP, unitGroupId)
+    injectContext.store(OrganizationRetailKey.ROOT_UNIT, unitGroupFixtureBuilder.rootUnitIdOf(unitGroupId))
   }
 }

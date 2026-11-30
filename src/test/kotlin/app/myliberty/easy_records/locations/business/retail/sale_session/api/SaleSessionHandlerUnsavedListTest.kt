@@ -9,6 +9,8 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSes
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionUpdateFinalizer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
+import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.ConsolidationActivityRecorder
 import org.mockito.Mockito.mock
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -28,6 +30,8 @@ class SaleSessionHandlerUnsavedListTest {
         saleSessionAssembler = saleSessionAssembler,
         saleSessionUpdateFinalizer = mock(SaleSessionUpdateFinalizer::class.java),
         pendingConsolidationPromoter = mock(PendingConsolidationPromoter::class.java),
+        saleActivityRecorder = mock(SaleActivityRecorder::class.java),
+        consolidationActivityRecorder = mock(ConsolidationActivityRecorder::class.java),
     )
 
     private fun session(saleId: UUID?, kind: SaleSessionKind): SaleSession = SaleSession(

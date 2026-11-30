@@ -150,6 +150,24 @@ Feature: Discounts and approvers when sales are combined
     And the location product named "Milk" should have "30" on hand
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "ADJUSTMENT_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """
 
   Scenario: The same 10 percent line discount on both lines is carried once on the combined line
     And I POST to /secured/sale-sessions with payload:
@@ -291,6 +309,25 @@ Feature: Discounts and approvers when sales are combined
     And the location product named "Milk" should have "30" on hand
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "ADJUSTMENT_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "ADJUSTMENT_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """
 
   Scenario: A line discount on only one of two lines is an issue and nothing stored changes
     And I POST to /secured/sale-sessions with payload:
@@ -406,6 +443,20 @@ Feature: Discounts and approvers when sales are combined
     And the location product named "Milk" should have "30" on hand
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "ADJUSTMENT_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"}
+      ]
+      """
 
   Scenario: The same 5 percent sale-wide discount on both sales is carried once as 5 percent of the combined goods
     And I POST to /secured/sale-sessions with payload:
@@ -560,6 +611,25 @@ Feature: Discounts and approvers when sales are combined
     And the location product named "Milk" should have "30" on hand
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "ADJUSTMENT_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "ADJUSTMENT_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """
 
   Scenario: Sale-wide discounts approved by different people stay separate on the combined sale
     And I POST to /secured/sale-sessions with payload:
@@ -721,6 +791,25 @@ Feature: Discounts and approvers when sales are combined
     And the location product named "Milk" should have "30" on hand
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "ADJUSTMENT_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "ADJUSTMENT_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """
 
   Scenario: A sale-wide discount that cannot be added exactly opens the pending form and nothing stored changes
     And I POST to /secured/sale-sessions with payload:
@@ -818,3 +907,17 @@ Feature: Discounts and approvers when sales are combined
       """
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "ADJUSTMENT_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"}
+      ]
+      """

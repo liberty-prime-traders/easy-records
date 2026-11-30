@@ -14,7 +14,9 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.Session
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionResponseDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.line_merge.OrderLevelAdjustmentsCombiner
 import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.line_merge.SaleLineMergeResult
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityContext
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Propagation
 import java.util.UUID
@@ -34,6 +36,7 @@ class SaleConsolidationGenerator(
     private val saleSessionUpdateFinalizer: SaleSessionUpdateFinalizer,
     private val saleSessionAssembler: SaleSessionAssembler,
     private val sessionToSaveRequestMapper: SessionToSaveRequestMapper,
+    private val consolidationActivityRecorder: ConsolidationActivityRecorder,
 ) {
 
     @TransactionalOnLocationSchema(propagation = Propagation.MANDATORY)
@@ -51,6 +54,7 @@ class SaleConsolidationGenerator(
             mergeResult,
             consolidationGenerateInput.pendingSessionId,
             keepOrderLevelAdjustments = false,
+            reviewedProductLines = consolidationGenerateInput.reviewedProductLines,
         )
     }
 
@@ -62,9 +66,13 @@ class SaleConsolidationGenerator(
         mergeResult: SaleLineMergeResult,
         pendingSessionId: UUID?,
         keepOrderLevelAdjustments: Boolean,
+        reviewedProductLines: ReviewedProductLines,
     ): SaleSessionResponseDto {
         if (mergeResult.problems.isNotEmpty()) {
-            throw LibertyGenericException("Some products still cannot be combined. Fix the issues listed first")
+            throw SaleFailure(
+                SaleFailureCode.Consolidation.PRODUCTS_NOT_COMBINABLE_FIX,
+                "Some products still cannot be combined. Fix the issues listed first"
+            )
         }
         val activeSourcePayments = consolidationSourcePayments.activePaymentsOf(sourceSaleHeaders)
         val carriedOrderLevelAdjustments = if (keepOrderLevelAdjustments) {
@@ -93,8 +101,21 @@ class SaleConsolidationGenerator(
             .copy(preAllocatedReferenceNumber = consolidatedReferenceNumber)
         val saleSaveResult = draftSalePersister.saveDraft(saleSaveRequest)
 
+        val newSessionRef = consolidationActivityRecorder.allocateSessionRef()
         val newSession = saleSessionUpdateFinalizer.prepare(
             saleSessionLoader.loadFromSale(UUID.randomUUID(), saleSaveResult.saleId)
+        ).copy(sessionRef = newSessionRef)
+        consolidationActivityRecorder.recordGenerated(
+            draftContext = SaleActivityContext(
+                sessionId = newSession.sessionId,
+                sessionRef = newSessionRef,
+                saleIds = setOf(saleSaveResult.saleId),
+            ),
+            consolidatedSaleReferenceNumber = consolidatedReferenceNumber,
+            sourceSaleReferenceNumbersById = sourceSaleHeaders.associate { it.id to it.referenceNumber },
+            sourceLinesBySaleId = consolidationCopy.sourceSaleLinesBySaleId,
+            mergedSaleLines = mergeResult.mergedSaleLines,
+            reviewedProductLines = reviewedProductLines,
         )
         consolidationSessionCleanup.replaceAfterCommit(newSession, sourceSaleHeaders, pendingSessionId)
         return saleSessionAssembler.buildResponse(newSession)

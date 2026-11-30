@@ -1,6 +1,7 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.api
 
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import java.util.UUID
 
 data class SessionIdentity(
@@ -10,7 +11,10 @@ data class SessionIdentity(
 
     init {
         if ((id == null) == (transientId == null)) {
-            throw LibertyGenericException("SessionIdentity requires exactly one of id or transientId")
+            throw SaleFailure(
+                SaleFailureCode.Session.IDENTITY_INVALID,
+                "SessionIdentity requires exactly one of id or transientId"
+            )
         }
     }
 

@@ -6,7 +6,7 @@ import io.cucumber.java.en.When
 import app.myliberty.easy_records.cucumber.fixtures.organizations.core.OrganizationAccessFixtureBuilder
 import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
+import app.myliberty.easy_records.cucumber.support.context.PlatformKey
 import app.myliberty.easy_records.cucumber.support.database.SchemaScopedRunner
 import app.myliberty.easy_records.organizations.business.core.organization_user.OrganizationUserEntity
 import app.myliberty.easy_records.organizations.business.core.organization_user.OrganizationUserRepository
@@ -34,7 +34,7 @@ class OrganizationAccessSteps(
 
   @Given("the user {string} is remembered under the name {string}")
   fun rememberUser(userEmail: String, userName: String) {
-    injectContext.storeNamed(TransientKey.USER, userName, organizationAccessFixtureBuilder.userIdOf(userEmail))
+    injectContext.storeNamed(PlatformKey.USER, userName, organizationAccessFixtureBuilder.userIdOf(userEmail))
   }
 
   @Given("a user {string} named {string} who is an active organization member")

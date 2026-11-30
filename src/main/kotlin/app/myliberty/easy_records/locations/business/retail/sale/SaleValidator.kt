@@ -11,7 +11,8 @@ import app.myliberty.easy_records.locations.business.retail.sale_payment.api.Sal
 import app.myliberty.easy_records.locations.business.retail.stock.api.read.StockBalanceFetcher
 import app.myliberty.easy_records.locations.business.retail.stock_reservation.api.StockReserver
 import app.myliberty.easy_records.util.business.DateTimes
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import app.myliberty.easy_records.util.quantity.ExactQuantity
 import org.springframework.stereotype.Service
 import java.math.BigDecimal
@@ -31,13 +32,19 @@ class SaleValidator(
     companion object {
         fun guardNoPreAllocatedReferenceOnExistingSale(saleSaveRequest: SaleSaveRequest) {
             if (saleSaveRequest.preAllocatedReferenceNumber != null) {
-                throw LibertyGenericException("A reference number can only be pre-allocated for a new sale")
+                throw SaleFailure(
+                    SaleFailureCode.Sale.PRE_ALLOCATED_ON_EXISTING_SALE,
+                    "A reference number can only be pre-allocated for a new sale"
+                )
             }
         }
 
         fun guardNoPreAllocatedReferenceOnConfirm(saleSaveRequest: SaleSaveRequest) {
             if (saleSaveRequest.preAllocatedReferenceNumber != null) {
-                throw LibertyGenericException("A reference number can only be pre-allocated when saving a draft")
+                throw SaleFailure(
+                    SaleFailureCode.Sale.PRE_ALLOCATED_ON_CONFIRM,
+                    "A reference number can only be pre-allocated when saving a draft"
+                )
             }
         }
 
@@ -45,7 +52,10 @@ class SaleValidator(
             val orgToday = DateTimes.Local.Now.organization()
             val saleLocalDate = DateTimes.Local.atOrganizationZone(dateSold)
             if (saleLocalDate > orgToday) {
-                throw LibertyGenericException("Sale date must be today or in the past. Provided date: $saleLocalDate")
+                throw SaleFailure(
+                    SaleFailureCode.Sale.DATE_SOLD_IN_FUTURE,
+                    "Sale date must be today or in the past. Provided date: $saleLocalDate"
+                )
             }
         }
     }
@@ -57,16 +67,25 @@ class SaleValidator(
 
     private fun guardCanVoid(sale: SaleEntity, hasActivePayments: Boolean) {
         if (sale.status == SaleStatus.VOIDED) {
-            throw LibertyGenericException("Sale ${sale.referenceNumber} is already voided")
+            throw SaleFailure(SaleFailureCode.Sale.ALREADY_VOIDED, "Sale ${sale.referenceNumber} is already voided")
         }
         if (sale.status == SaleStatus.DISCARDED) {
-            throw LibertyGenericException("Sale ${sale.referenceNumber} is discarded and cannot be voided")
+            throw SaleFailure(
+                SaleFailureCode.Sale.DISCARDED_CANNOT_VOID,
+                "Sale ${sale.referenceNumber} is discarded and cannot be voided"
+            )
         }
         if (hasActivePayments) {
-            throw LibertyGenericException("Cannot void a sale with active payments")
+            throw SaleFailure(
+                SaleFailureCode.Sale.ACTIVE_PAYMENTS_BLOCK_VOID,
+                "Cannot void a sale with active payments"
+            )
         }
         if (sale.status != SaleStatus.DRAFT && sale.taxTotal == null) {
-            throw LibertyGenericException("Cannot void sale ${sale.referenceNumber} — tax finalization is still pending")
+            throw SaleFailure(
+                SaleFailureCode.Sale.TAX_FINALIZATION_PENDING,
+                "Cannot void sale ${sale.referenceNumber} — tax finalization is still pending"
+            )
         }
     }
 
@@ -86,7 +105,7 @@ class SaleValidator(
             if (available < storageQuantity) {
                 val label = productSummaries[locationProductId]?.label ?: locationProductId.toString()
                 val quantityBreakdown = breakdownByLocationProductId.getValue(locationProductId)
-                throw LibertyGenericException(
+                throw SaleFailure(SaleFailureCode.Sale.INSUFFICIENT_STOCK, 
                     "Insufficient stock for $label. Available: ${quantityBreakdown.render(available)}, Requested: ${quantityBreakdown.render(storageQuantity)}"
                 )
             }

@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-sequence-sale-activity-session-ref
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - sequenceExists:
+                sequenceName: seq_sale_activity_session_ref
+      changes:
+        - createSequence:
+            sequenceName: seq_sale_activity_session_ref
+            startValue: 1
+            incrementBy: 1
+      rollback:
+        - dropSequence:
+            sequenceName: seq_sale_activity_session_ref

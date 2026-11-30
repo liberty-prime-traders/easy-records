@@ -45,6 +45,16 @@ Feature: Holding stock for a draft sale
       """json
       {"saleLines": [{"quantityOnHand": 12, "quantityReserved": 3, "quantityAvailable": 9}]}
       """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": null},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": null}
+      ]
+      """
 
   Scenario: A second draft cannot hold more than is left after the first one's reservation
     Given a sale session for "{{customerId:Zed Stores}}" has "10" of "{{locationProductId:Milk}}"
@@ -55,6 +65,17 @@ Feature: Holding stock for a draft sale
     And StockReservation table should contain exactly these records:
       """json
       [{"saleId": "{{saleId->0}}", "saleLineId": "{{saleLineId->0}}", "storageQuantityReserved": 3}]
+      """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": null},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": null},
+        {"action": "DRAFT_SAVED", "outcome": "FAILED", "saleId": null, "failureCode": "SAL08"}
+      ]
       """
 
   Scenario: Discarding a draft releases its stock and keeps the reason with the sale
@@ -78,6 +99,20 @@ Feature: Holding stock for a draft sale
       """
     And StockReservation table should have exactly 0 records in database
     And LedgerEntryGroup table should have exactly 1 records in database
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {
+          "action": "SALE_DISCARDED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId}}",
+          "details": {"reason": "Changed my mind"}
+        }
+      ]
+      """
 
   Scenario: Notes can still be changed on a sale after it is confirmed
     Given I POST to /secured/sale-sessions with payload:
@@ -94,4 +129,14 @@ Feature: Holding stock for a draft sale
     And Sale should exist in database with id {{saleId}} and options:
       """json
       {"status": "CONFIRMED", "notes": "Deliver on Friday"}
+      """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "NOTES_CHANGED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}", "details": {"changed": true}}
+      ]
       """

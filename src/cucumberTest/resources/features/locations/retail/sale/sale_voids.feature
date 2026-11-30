@@ -83,6 +83,21 @@ Feature: Voiding a sale
         "netBalance": 0
       }
       """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_OPENED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {
+          "action": "SALE_VOIDED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId}}",
+          "details": {"reason": "Customer cancelled"}
+        }
+      ]
+      """
 
   Scenario: A sale that has been paid cannot be voided until its payment is voided
     Given I POST to /secured/sale-sessions with payload:
@@ -108,6 +123,23 @@ Feature: Voiding a sale
     And the location product named "Milk" should have "9" on hand
     And SalePaymentVoid table should have exactly 0 records in database
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_OPENED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "PAYMENT_ADDED", "outcome": "SUCCEEDED", "details": {"paymentMethod": "Till", "amount": "KES 10.00"}},
+        {
+          "action": "SALE_VOIDED",
+          "outcome": "FAILED",
+          "saleId": "{{saleId}}",
+          "failureCode": "SAL06",
+          "failureMessage": "Cannot void a sale with active payments"
+        }
+      ]
+      """
     When I DELETE to /secured/sale-sessions/{{saleSessionId}}/payments with payload:
       """json
       {"identity": {"id": "{{salePaymentId}}"}, "voidReason": "Wrong tender"}
@@ -143,6 +175,30 @@ Feature: Voiding a sale
       | 002.001         | Accounts Payable   | 48.00   |
       | 002             | Liabilities        | 48.00   |
     And no other account should have a balance
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_OPENED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "PAYMENT_ADDED", "outcome": "SUCCEEDED", "details": {"paymentMethod": "Till", "amount": "KES 10.00"}},
+        {
+          "action": "SALE_VOIDED",
+          "outcome": "FAILED",
+          "saleId": "{{saleId}}",
+          "failureCode": "SAL06",
+          "failureMessage": "Cannot void a sale with active payments"
+        },
+        {"action": "PAYMENT_VOIDED", "outcome": "SUCCEEDED", "details": {"paymentMethod": "Till", "amount": "KES 10.00"}},
+        {
+          "action": "SALE_VOIDED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId}}",
+          "details": {"reason": "Customer cancelled"}
+        }
+      ]
+      """
 
   Scenario: A sale cannot be voided twice
     Given I POST to /secured/sale-sessions with payload:
@@ -171,3 +227,27 @@ Feature: Voiding a sale
       """
     And LedgerEntryGroup table should have exactly 3 records in database
     And the location product named "Milk" should have "12" on hand
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_OPENED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {
+          "action": "SALE_VOIDED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId}}",
+          "details": {"reason": "Customer cancelled"}
+        },
+        {"action": "SALE_OPENED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {
+          "action": "SALE_VOIDED",
+          "outcome": "FAILED",
+          "sessionId": "{{saleSessionId}}",
+          "saleId": "{{saleId}}",
+          "failureCode": "SAL04",
+          "failureMessage": "Sale {{saleReference}} is already voided"
+        }
+      ]
+      """

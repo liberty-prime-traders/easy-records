@@ -76,6 +76,27 @@ Feature: Voiding a payment on a sale
         "netBalance": 30
       }
       """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "SALE_OPENED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {
+          "action": "PAYMENT_ADDED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId}}",
+          "details": {"paymentMethod": "Till", "amount": "KES 10.00"}
+        },
+        {
+          "action": "PAYMENT_VOIDED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId}}",
+          "details": {"paymentMethod": "Till", "amount": "KES 10.00"}
+        }
+      ]
+      """
 
   Scenario: A payment cannot be voided twice
     Given I DELETE to /secured/sale-sessions/{{saleSessionId}}/payments with payload:
@@ -94,3 +115,25 @@ Feature: Voiding a payment on a sale
       | account         | name              | balance |
       | 001.001.001     | Cash              | 0.00    |
       | 001.001.002.001 | Trade Receivables | 30.00   |
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "SALE_OPENED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {
+          "action": "PAYMENT_ADDED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId}}",
+          "details": {"paymentMethod": "Till", "amount": "KES 10.00"}
+        },
+        {
+          "action": "PAYMENT_VOIDED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId}}",
+          "details": {"paymentMethod": "Till", "amount": "KES 10.00"}
+        },
+        {"action": "PAYMENT_VOIDED", "outcome": "FAILED", "saleId": "{{saleId}}", "failureCode": "PAY07"}
+      ]
+      """

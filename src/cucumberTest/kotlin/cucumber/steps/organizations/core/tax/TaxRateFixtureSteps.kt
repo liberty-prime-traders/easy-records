@@ -9,7 +9,8 @@ import app.myliberty.easy_records.platform.business.tax_type.api.TaxRecoveryType
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxTrigger
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxTypeInsertDto
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
+import app.myliberty.easy_records.cucumber.support.context.OrganizationCoreKey
+import app.myliberty.easy_records.cucumber.support.context.PlatformKey
 
 class TaxRateFixtureSteps(
   private val apiClient: ApiClient,
@@ -28,7 +29,7 @@ class TaxRateFixtureSteps(
         taxTriggers = setOf(TaxTrigger.SALE),
       ),
     )
-    injectContext.storeNamed(TransientKey.TAX_TYPE, taxTypeName, taxTypeId)
+    injectContext.storeNamed(PlatformKey.TAX_TYPE, taxTypeName, taxTypeId)
   }
 
   @Given("a transaction level tax type named {string} exists")
@@ -42,7 +43,7 @@ class TaxRateFixtureSteps(
         taxTriggers = setOf(TaxTrigger.SALE),
       ),
     )
-    injectContext.storeNamed(TransientKey.TAX_TYPE, taxTypeName, taxTypeId)
+    injectContext.storeNamed(PlatformKey.TAX_TYPE, taxTypeName, taxTypeId)
   }
 
   @Given("the tax rate {string} is created with payload:")
@@ -50,6 +51,6 @@ class TaxRateFixtureSteps(
     val resolvedPayload = injectContext.inject(payload)
     val response = apiClient.post("/secured/tax-rates", resolvedPayload)
     check(response.statusCode == 200) { "Failed to create tax rate: ${response.asString()}" }
-    injectContext.storeNamedText(TransientKey.TAX_RATE, taxRateLabel, response.jsonPath().getString("id"))
+    injectContext.storeNamedText(OrganizationCoreKey.TAX_RATE, taxRateLabel, response.jsonPath().getString("id"))
   }
 }

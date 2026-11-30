@@ -8,6 +8,7 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.consoli
 import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocationSchema
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.ConsolidationSourceSale
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.PendingConsolidation
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityContext
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionResponseDto
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Propagation
@@ -21,6 +22,7 @@ class SaleConsolidationStarter(
     private val saleConsolidationGenerator: SaleConsolidationGenerator,
     private val saleSessionStockOverlay: SaleSessionStockOverlay,
     private val saleSessionUpdateFinalizer: SaleSessionUpdateFinalizer,
+    private val consolidationActivityRecorder: ConsolidationActivityRecorder,
 ) {
 
     @TransactionalOnLocationSchema(propagation = Propagation.MANDATORY)
@@ -31,8 +33,17 @@ class SaleConsolidationStarter(
             ConsolidationSourceSale(saleId = it.id, saleVersion = it.version, referenceNumber = it.referenceNumber)
         }
 
+        val sessionRef = consolidationActivityRecorder.allocateSessionRef()
         val consolidationCopy = saleSessionCopier
             .copyFromSalesWithSourceReferences(UUID.randomUUID(), sourceSaleHeaders)
+        consolidationActivityRecorder.recordStarted(
+            SaleActivityContext(
+                sessionId = consolidationCopy.saleSession.sessionId,
+                sessionRef = sessionRef,
+                saleIds = sourceSaleHeaders.mapTo(HashSet()) { it.id },
+            ),
+            sourceSaleHeaders.map { it.referenceNumber },
+        )
         val mergeResult = saleConsolidationMerger.merge(consolidationCopy, ReviewedProductLines.NONE)
         val mergedSubtotal = mergeResult.mergedSaleLines.sumOf { it.lineTotal }
         val orderLevelAdjustmentsCombine = OrderLevelAdjustmentsCombiner.canCombine(
@@ -41,7 +52,7 @@ class SaleConsolidationStarter(
         if (mergeResult.problems.isEmpty() && orderLevelAdjustmentsCombine) {
             return saleConsolidationGenerator.generateFromMerged(
                 sourceSaleHeaders, consolidationCopy, mergeResult, pendingSessionId = null,
-                keepOrderLevelAdjustments = true,
+                keepOrderLevelAdjustments = true, reviewedProductLines = ReviewedProductLines.NONE,
             )
         }
         val copiedSession = consolidationCopy.saleSession
@@ -60,6 +71,7 @@ class SaleConsolidationStarter(
             .withSaleLines(mergeResult.problemSaleLines)
             .withSaleAdjustments(mergeResult.problemSaleAdjustments)
             .build()
+            .copy(sessionRef = sessionRef)
         return saleSessionUpdateFinalizer.finalize(saleSessionStockOverlay.populate(pendingSession))
     }
 }

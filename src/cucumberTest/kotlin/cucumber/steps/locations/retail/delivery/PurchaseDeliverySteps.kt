@@ -3,7 +3,7 @@ package app.myliberty.easy_records.cucumber.steps.locations.retail.delivery
 import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.cucumber.support.PurchaseRequests
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
+import app.myliberty.easy_records.cucumber.support.context.LocationRetailKey
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.cucumber.datatable.DataTable
 import io.cucumber.java.en.Given
@@ -35,13 +35,13 @@ class PurchaseDeliverySteps(
       )
     }
     val deliveryRequest = purchaseRequests.deliveryRequest(
-      injectContext.get(TransientKey.PURCHASE), deliveredAt, deliveryLines
+      injectContext.get(LocationRetailKey.PURCHASE), deliveredAt, deliveryLines
     )
     val response = apiClient.post("/secured/deliveries", deliveryRequest)
     check(response.statusCode == 200) { "Failed to record delivery: ${response.asString()}" }
     val deliveryReferences = response.jsonPath().getList<String>("deliveries.referenceNumber")
-    injectContext.storeText(TransientKey.DELIVERY_REFERENCE, deliveryReferences.last())
-    injectContext.storeText(TransientKey.DELIVERY, response.jsonPath().getList<String>("deliveries.id").last())
+    injectContext.storeText(LocationRetailKey.DELIVERY_REFERENCE, deliveryReferences.last())
+    injectContext.storeText(LocationRetailKey.DELIVERY, response.jsonPath().getList<String>("deliveries.id").last())
     rememberNamedLines(deliveryRows, response.asString())
   }
 
@@ -60,9 +60,9 @@ class PurchaseDeliverySteps(
       val recordedLineNode = recordedLineByPurchaseLineId.getValue(purchaseLineId.toString())
       val lineName = deliveryRow.getValue("line")
       val lineId = UUID.fromString(recordedLineNode.path("id").asText())
-      injectContext.storeNamed(TransientKey.DELIVERY_LINE, lineName, lineId)
+      injectContext.storeNamed(LocationRetailKey.DELIVERY_LINE, lineName, lineId)
       val lineReference = recordedLineNode.path("referenceNumber").asText()
-      injectContext.storeNamedText(TransientKey.DELIVERY_LINE_REFERENCE, lineName, lineReference)
+      injectContext.storeNamedText(LocationRetailKey.DELIVERY_LINE_REFERENCE, lineName, lineReference)
     }
   }
 }

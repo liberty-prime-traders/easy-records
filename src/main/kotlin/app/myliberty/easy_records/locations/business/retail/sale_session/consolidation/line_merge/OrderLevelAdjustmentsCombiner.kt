@@ -6,7 +6,8 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.api.Ses
 import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.api.AdjustmentDirection
 import app.myliberty.easy_records.util.business.Decimals
 import app.myliberty.easy_records.util.business.StringUtils
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -60,7 +61,8 @@ object OrderLevelAdjustmentsCombiner {
     }
 
     private fun exactPercentage(sourceAmountTotal: BigDecimal, combinedSubtotal: BigDecimal): BigDecimal =
-        exactPercentageOrNull(sourceAmountTotal, combinedSubtotal) ?: throw LibertyGenericException(
+        exactPercentageOrNull(sourceAmountTotal, combinedSubtotal) ?: throw SaleFailure(
+            SaleFailureCode.Consolidation.ORDER_LEVEL_NOT_EXACT,
             "The sale-wide discounts or surcharges of these sales cannot be added into one exactly. " +
                 "Remove them from the sales, or consolidate fewer sales"
         )

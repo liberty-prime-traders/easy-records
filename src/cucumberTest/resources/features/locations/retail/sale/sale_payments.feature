@@ -85,6 +85,27 @@ Feature: Taking payments on a confirmed sale
         "netBalance": 0
       }
       """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "SALE_OPENED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {
+          "action": "PAYMENT_ADDED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId}}",
+          "details": {"paymentMethod": "Till", "amount": "KES 10.00"}
+        },
+        {
+          "action": "PAYMENT_ADDED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId}}",
+          "details": {"paymentMethod": "Till", "amount": "KES 20.00"}
+        }
+      ]
+      """
 
   Scenario: A payment above what is still owed is refused and nothing is recorded
     Given I POST to /secured/sale-sessions/{{saleSessionId}}/payments with payload:
@@ -106,3 +127,25 @@ Feature: Taking payments on a confirmed sale
       | account         | name              | balance |
       | 001.001.001     | Cash              | 10.00   |
       | 001.001.002.001 | Trade Receivables | 20.00   |
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "SALE_OPENED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {
+          "action": "PAYMENT_ADDED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId}}",
+          "details": {"paymentMethod": "Till", "amount": "KES 10.00"}
+        },
+        {
+          "action": "PAYMENT_ADDED",
+          "outcome": "FAILED",
+          "saleId": "{{saleId}}",
+          "failureCode": "PAY06",
+          "failureMessage": "Payment of KES 20.01 would exceed remaining balance of KES 20.00"
+        }
+      ]
+      """

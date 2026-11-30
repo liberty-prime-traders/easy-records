@@ -4,19 +4,32 @@ set -euo pipefail
 LANE="${1:-regression}"
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# The JaCoCo agent appends to an existing exec file and the coverage reports merge every cucumberWorker*.exec, so a
+# parallel run starts without the files of earlier runs, including workers a larger earlier run had and this one lacks.
+clear_previous_worker_output() {
+  rm -f "$PROJECT_ROOT"/build/jacoco/cucumberWorker*.exec "$PROJECT_ROOT"/build/reports/cucumber-worker-*.html \
+    "$PROJECT_ROOT"/build/reports/cucumber-worker-*.json
+}
+
 case "$LANE" in
   smoke)          GRADLE_TASK="cucumberSmokeTest" ;;
   kafka-producer) GRADLE_TASK="cucumberKafkaProducerTest" ;;
   kafka-consumer) GRADLE_TASK="cucumberKafkaConsumerTest" ;;
-  regression)     GRADLE_TASK="cucumberRegressionTest" ;;
+  regression)
+    WORKERS="${2:-4}"
+    cd "$PROJECT_ROOT"
+    clear_previous_worker_output
+    exec ./gradlew cucumberParallel -Pcucumber.workers="$WORKERS" --continue
+    ;;
   folder)
     FOLDER="${2:?Usage: ./scripts/cucumber.sh folder <path under features> [workers]}"
     WORKERS="${3:-4}"
     cd "$PROJECT_ROOT"
-    exec ./gradlew cucumberParallel --parallel -Pcucumber.folder="$FOLDER" -Pcucumber.workers="$WORKERS"
+    clear_previous_worker_output
+    exec ./gradlew cucumberParallel -Pcucumber.folder="$FOLDER" -Pcucumber.workers="$WORKERS" --continue
     ;;
   *)
-    echo "Usage: ./scripts/cucumber.sh [smoke|kafka-producer|kafka-consumer|regression]"
+    echo "Usage: ./scripts/cucumber.sh [regression [workers]|smoke|kafka-producer|kafka-consumer]"
     echo "       ./scripts/cucumber.sh folder <path under features> [workers]"
     exit 1
     ;;

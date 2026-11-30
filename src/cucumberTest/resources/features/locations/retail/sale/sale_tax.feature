@@ -65,6 +65,14 @@ Feature: Tax on a sale
         "netBalance": 34.80
       }
       """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"}
+      ]
+      """
 
   Scenario: Voiding the sale takes the tax back out of the tax account
     Given the ledger group for "{{saleReference}}" should have source type "SALE"
@@ -86,3 +94,13 @@ Feature: Tax on a sale
       | 002.001         | Accounts Payable | 48.00   |
       | 002             | Liabilities      | 48.00   |
     And no other account should have a balance
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_OPENED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_VOIDED", "outcome": "SUCCEEDED", "details": {"reason": "Customer cancelled"}}
+      ]
+      """

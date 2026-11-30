@@ -1,13 +1,21 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.api
 
+import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocationSchema
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleUpdater
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionUpdateFinalizer
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionStore
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionValidator
+import app.myliberty.easy_records.locations.business.retail.sale_session.activityContextOrNull
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactService
 import app.myliberty.easy_records.util.business.StringUtils
 import app.myliberty.easy_records.util.enums.SystemContact
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityDetail
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityAction
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SucceededSaleActivity
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.changeDetails
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -18,6 +26,7 @@ class SaleSessionHeaderHandler(
     private val contactService: ContactService,
     private val saleSessionUpdateFinalizer: SaleSessionUpdateFinalizer,
     private val saleUpdater: SaleUpdater,
+    private val saleActivityRecorder: SaleActivityRecorder,
 ) {
 
     // A request that changes nothing is held to the notes rule, which every sale allows.
@@ -29,12 +38,47 @@ class SaleSessionHeaderHandler(
             SaleSessionAction.UPDATE_NOTES.takeIf { headerUpdateDto.notes != null },
         ).ifEmpty { listOf(SaleSessionAction.UPDATE_NOTES) }
 
+    private fun recordHeaderChanges(saleSession: SaleSession, updatedHeader: SaleSessionHeader) {
+        val saleActivityContext = saleSession.activityContextOrNull() ?: return
+        val previousHeader = saleSession.header
+        val activities = buildList<Pair<SaleActivityAction, Map<SaleActivityDetail, Any?>>> {
+            if (previousHeader.contactId != updatedHeader.contactId) {
+                add(SaleActivityAction.CONTACT_CHANGED to changeDetails(previousHeader.contactId, updatedHeader.contactId))
+            }
+            if (previousHeader.soldById != updatedHeader.soldById) {
+                add(SaleActivityAction.SOLD_BY_CHANGED to changeDetails(previousHeader.soldById, updatedHeader.soldById))
+            }
+            if (previousHeader.dateSold != updatedHeader.dateSold) {
+                add(SaleActivityAction.DATE_SOLD_CHANGED to changeDetails(previousHeader.dateSold, updatedHeader.dateSold))
+            }
+            if (previousHeader.notes != updatedHeader.notes) {
+                add(SaleActivityAction.NOTES_CHANGED to changeDetails(previousHeader.notes, updatedHeader.notes))
+            }
+        }
+        if (activities.isEmpty()) {
+            saleActivityRecorder.recordSucceeded(
+                saleActivityContext,
+                SaleActivityAction.NOTES_CHANGED,
+                mapOf(SaleActivityDetail.CHANGED to false),
+            )
+        }
+        saleActivityRecorder.recordSucceededAll(
+            activities.map { (saleActivityAction, details) ->
+                SucceededSaleActivity(saleActivityContext, saleActivityAction, details)
+            }
+        )
+    }
+
+    @TransactionalOnLocationSchema
     fun update(sessionId: UUID, headerUpdateDto: SaleSessionHeaderUpdateDto): SaleSessionResponseDto {
         val saleSession = saleSessionStore.load(sessionId)
         headerActions(headerUpdateDto).forEach { saleSessionValidator.guardAllowed(saleSession, it) }
         val updatedHeader = saleSession.header.copy(
             contactId = headerUpdateDto.contactId?.let {
-                it.orElseThrow { LibertyGenericException("contactId cannot be cleared") }
+                it.orElseThrow { SaleFailure(
+                    SaleFailureCode.Header.CONTACT_CANNOT_BE_CLEARED,
+                    "contactId cannot be cleared"
+                ) }
             } ?: saleSession.header.contactId,
             soldById = headerUpdateDto.soldById?.orElse(null) ?: saleSession.header.soldById,
             dateSold = headerUpdateDto.dateSold?.orElse(null) ?: saleSession.header.dateSold,
@@ -44,6 +88,7 @@ class SaleSessionHeaderHandler(
             contactService.guardExists(updatedHeader.contactId)
         }
         val updatedSaleVersion = persistNotesOfSavedSale(saleSession, headerUpdateDto, updatedHeader.notes)
+        recordHeaderChanges(saleSession, updatedHeader)
         return saleSessionUpdateFinalizer.finalize(
             saleSession.copy(header = updatedHeader, saleVersion = updatedSaleVersion ?: saleSession.saleVersion)
         )

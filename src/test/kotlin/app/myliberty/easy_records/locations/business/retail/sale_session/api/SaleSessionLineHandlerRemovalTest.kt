@@ -1,5 +1,9 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.api
 
+import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.QuantityBreakdownFactory
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
+import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineChangeApplier
+import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineActivityRecorder
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
 import app.myliberty.easy_records.locations.business.retail.sale_adjustment.api.PriceAdjustmentMethod
@@ -41,17 +45,25 @@ class SaleSessionLineHandlerRemovalTest {
             sessionHandedToFinalizer = invocation.getArgument(0)
             null
         },
-        saleSessionLineChangeContextBuilder = mock(SaleSessionLineChangeContextBuilder::class.java) {
-            SaleSessionLineChangeContext(
-                locationProductSummariesById = emptyMap(),
-                defaultSalePricesByLocationProductId = emptyMap(),
-                newStorageUnitsPerUserProvidedUnitByLineKey = emptyMap(),
-                storageUnitsPerBaseUnitByBaseUnitId = mapOf(baseUnitId to 1L),
-            )
-        },
         saleSessionStockOverlay = mock(SaleSessionStockOverlay::class.java) { invocation -> invocation.getArgument(0) },
-        stockReserver = stockReserver,
-        saleSessionLineAdjustmentReconciler = mock(SaleSessionLineAdjustmentReconciler::class.java) { emptyList<SaleSessionAdjustment>() },
+        saleSessionLineChangeApplier = SaleSessionLineChangeApplier(
+            saleSessionLineChangeContextBuilder = mock(SaleSessionLineChangeContextBuilder::class.java) {
+                SaleSessionLineChangeContext(
+                    locationProductSummariesById = emptyMap(),
+                    defaultSalePricesByLocationProductId = emptyMap(),
+                    newStorageUnitsPerUserProvidedUnitByLineKey = emptyMap(),
+                    storageUnitsPerBaseUnitByBaseUnitId = mapOf(baseUnitId to 1L),
+                )
+            },
+            saleSessionLineAdjustmentReconciler = mock(SaleSessionLineAdjustmentReconciler::class.java) {
+                emptyList<SaleSessionAdjustment>()
+            },
+            stockReserver = stockReserver,
+        ),
+        saleSessionLineActivityRecorder = SaleSessionLineActivityRecorder(
+            saleActivityRecorder = mock(SaleActivityRecorder::class.java),
+            quantityBreakdownFactory = mock(QuantityBreakdownFactory::class.java),
+        ),
     )
 
     private fun saleLine(identity: SessionIdentity, productLabel: String, quantity: String) = SaleSessionLine(

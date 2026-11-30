@@ -163,6 +163,25 @@ Feature: Combining sales whose lines are in different units
       """
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_UNIT_CHANGED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """
 
   Scenario: A litre and a bottle combine into 1.75 litres, not a line counted in bottles
     And I POST to /secured/sale-sessions with payload:
@@ -281,6 +300,30 @@ Feature: Combining sales whose lines are in different units
       """
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {
+          "action": "LINE_QUANTITY_CHANGED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId->0}}",
+          "details": {"changed": false}
+        },
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_UNIT_CHANGED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """
 
   Scenario: A jerrycan and a bottle combine into 20.75 litres although no litre was sold
     And I POST to /secured/sale-sessions with payload:
@@ -399,6 +442,25 @@ Feature: Combining sales whose lines are in different units
       """
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_UNIT_CHANGED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_UNIT_CHANGED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """
 
   Scenario: Cashier prices per jerrycan and per bottle that agree per litre combine at 18.00 a litre
     And I POST to /secured/sale-sessions with payload:
@@ -558,6 +620,25 @@ Feature: Combining sales whose lines are in different units
       """
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_UNIT_CHANGED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_UNIT_CHANGED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """
 
   Scenario: The same cashier price per piece on a carton and on loose pieces combines at that price
     And I POST to /secured/sale-sessions with payload:
@@ -705,6 +786,25 @@ Feature: Combining sales whose lines are in different units
       """
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_UNIT_CHANGED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """
 
   Scenario: Different cashier prices per piece on a carton and on loose pieces are an issue and nothing stored changes
     And I POST to /secured/sale-sessions with payload:
@@ -841,6 +941,21 @@ Feature: Combining sales whose lines are in different units
       """
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_UNIT_CHANGED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"}
+      ]
+      """
 
   Scenario: A carton price that does not divide into whole cents per piece is an issue and nothing stored changes
     And I POST to /secured/sale-sessions with payload:
@@ -977,6 +1092,21 @@ Feature: Combining sales whose lines are in different units
       """
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_UNIT_CHANGED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"}
+      ]
+      """
 
   Scenario: Two lines whose combined total would drift by a cent are an issue, and one line of the sum clears it
     And I POST to /secured/sale-sessions with payload:
@@ -1074,6 +1204,8 @@ Feature: Combining sales whose lines are in different units
         ]
       }
       """
+    And I remember the response field "removedSaleLines[0].sourceSaleReference" as "removedSourceReference"
+    And the id of the sale with reference "{{removedSourceReference}}" is remembered as "removedSourceSaleId"
     When I POST to /secured/sale-sessions/{{pendingSessionId}}/generate-consolidated-sale
     Then the response status should be 200
     And response contains details:
@@ -1162,3 +1294,29 @@ Feature: Combining sales whose lines are in different units
       """
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "saleId": null},
+        {"action": "LINE_REMOVED", "outcome": "SUCCEEDED", "saleId": null},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "details": {"movedTo": "{{consolidatedReference}}"}},
+        {
+          "action": "LINE_REMOVED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{removedSourceSaleId}}",
+          "details": {"leftOutOf": "{{consolidatedReference}}"}
+        },
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """

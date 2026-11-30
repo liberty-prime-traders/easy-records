@@ -2,26 +2,21 @@ package app.myliberty.easy_records.cucumber.steps.organizations.core.expense
 
 import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
+import app.myliberty.easy_records.cucumber.support.context.OrganizationCoreKey
 import app.myliberty.easy_records.cucumber.support.context.ResponseContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactInsertDto
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactType
 import app.myliberty.easy_records.organizations.business.core.contact.api.IdentityType
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.cucumber.java.en.Given
-import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 
 class ExpenseSteps(
   private val apiClient: ApiClient,
-  private val injectContext: InjectContext,
-  private val responseContext: ResponseContext
+  private val injectContext: InjectContext
 ) {
 
   private val objectMapper = jacksonObjectMapper()
-  private var recordedExpenseReference: String? = null
 
   @Given("a service provider named {string} exists")
   fun createServiceProvider(companyName: String) = createContact(ContactType.SERVICE_PROVIDER, companyName)
@@ -36,7 +31,7 @@ class ExpenseSteps(
     val matchingExpenseTypeNode = expenseTypeNodes.firstOrNull { it.path("name").asText() == expenseTypeName }
     val matchingExpenseTypeId = checkNotNull(matchingExpenseTypeNode) { "No expense type named $expenseTypeName" }
       .path("id").asText()
-    injectContext.storeText(TransientKey.SELECTED_EXPENSE_TYPE, matchingExpenseTypeId)
+    injectContext.storeText(OrganizationCoreKey.SELECTED_EXPENSE_TYPE, matchingExpenseTypeId)
   }
 
   @Given("a custom expense type named {string} exists")
@@ -49,7 +44,7 @@ class ExpenseSteps(
     )
     val response = apiClient.post(EXPENSE_TYPES_PATH, expenseTypeInsertRequest)
     check(response.statusCode == 200) { "Expense type fixture failed: ${response.statusCode} ${response.asString()}" }
-    injectContext.storeText(TransientKey.SELECTED_EXPENSE_TYPE, response.jsonPath().getString("id"))
+    injectContext.storeText(OrganizationCoreKey.SELECTED_EXPENSE_TYPE, response.jsonPath().getString("id"))
   }
 
   @When("I update the selected expense type with payload:")
@@ -67,41 +62,28 @@ class ExpenseSteps(
   fun recordStandaloneExpenseBatch(payload: String) {
     val response = apiClient.post(STANDALONE_EXPENSES_PATH, withSelectedExpenseType(payload))
     if (response.statusCode == 200) {
-      recordedExpenseReference = response.jsonPath().getString("[0].reference")
+      injectContext.storeText(OrganizationCoreKey.EXPENSE_REFERENCE, response.jsonPath().getString("[0].reference"))
     }
   }
 
   @When("I void the recorded expense with reason {string}")
   fun voidRecordedExpense(reason: String) {
-    val expenseVoidRequest = mapOf("expenseReference" to recordedExpenseReferenceValue(), "reason" to reason)
+    val expenseReference = injectContext.getText(OrganizationCoreKey.EXPENSE_REFERENCE)
+    val expenseVoidRequest = mapOf("expenseReference" to expenseReference, "reason" to reason)
     apiClient.post(EXPENSE_VOID_PATH, expenseVoidRequest)
   }
 
   @When("I get the recorded expense")
   fun getRecordedExpense() {
-    apiClient.get("$ORG_EXPENSES_PATH/${recordedExpenseReferenceValue()}")
-  }
-
-  @Then("the response error message should be {string} for the recorded expense")
-  fun verifyErrorMessageForRecordedExpense(expectedMessage: String) {
-    assertNotNull(
-      responseContext.lastError,
-      "Expected an error response but status was ${responseContext.lastResponse?.statusCode}"
-    )
-    val expectedMessageWithReference = expectedMessage.replace(RECORDED_EXPENSE_TOKEN, recordedExpenseReferenceValue())
-    val actualMessage = responseContext.lastResponse?.jsonPath()?.getString("message")
-    assertEquals(expectedMessageWithReference, actualMessage, "Expected error message '$expectedMessageWithReference'")
+    apiClient.get("$ORG_EXPENSES_PATH/${injectContext.getText(OrganizationCoreKey.EXPENSE_REFERENCE)}")
   }
 
   private fun withSelectedExpenseType(payload: String): String = injectContext.inject(payload)
 
   private fun selectedExpenseType(): String =
-    checkNotNull(injectContext.findString(TransientKey.SELECTED_EXPENSE_TYPE)) {
+    checkNotNull(injectContext.findString(OrganizationCoreKey.SELECTED_EXPENSE_TYPE)) {
       "No expense type has been selected in this scenario"
     }
-
-  private fun recordedExpenseReferenceValue(): String =
-    checkNotNull(recordedExpenseReference) { "No expense has been recorded in this scenario" }
 
   private fun createContact(contactType: ContactType, companyName: String) {
     val contactInsertDto = ContactInsertDto(
@@ -111,8 +93,8 @@ class ExpenseSteps(
     )
     val response = apiClient.post(CONTACTS_PATH, contactInsertDto)
     check(response.statusCode == 200) { "Failed to create contact '$companyName': ${response.asString()}" }
-    injectContext.store(TransientKey.CONTACT, ResponseContext.idFromResponse(response))
-    injectContext.storeText(TransientKey.CONTACT_REFERENCE, response.jsonPath().getString("referenceNumber"))
+    injectContext.store(OrganizationCoreKey.CONTACT, ResponseContext.idFromResponse(response))
+    injectContext.storeText(OrganizationCoreKey.CONTACT_REFERENCE, response.jsonPath().getString("referenceNumber"))
   }
 
   private companion object {
@@ -122,6 +104,5 @@ class ExpenseSteps(
     const val ORG_EXPENSES_PATH = "/secured/org-expenses"
     const val CONTACTS_PATH = "/secured/contacts"
     const val CUSTOM_EXPENSE_ACCOUNT_CODE = "005.009"
-    const val RECORDED_EXPENSE_TOKEN = "{{recordedExpenseReference}}"
   }
 }

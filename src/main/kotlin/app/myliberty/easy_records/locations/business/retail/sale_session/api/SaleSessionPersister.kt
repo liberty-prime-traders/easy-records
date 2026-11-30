@@ -1,11 +1,15 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.api
 
+import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocationSchema
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleSaveResult
 import app.myliberty.easy_records.locations.business.retail.sale.api.ConfirmedSalePersister
 import app.myliberty.easy_records.locations.business.retail.sale.api.DraftSalePersister
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleUpdater
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleVoidCreateDto
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityAction
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
+import app.myliberty.easy_records.locations.business.retail.sale_session.activityContextOrNull
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionAssembler
 import app.myliberty.easy_records.locations.business.retail.sale_session.SessionToSaveRequestMapper
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionStore
@@ -25,18 +29,23 @@ class SaleSessionPersister(
     private val draftSalePersister: DraftSalePersister,
     private val confirmedSalePersister: ConfirmedSalePersister,
     private val saleUpdater: SaleUpdater,
+    private val saleActivityRecorder: SaleActivityRecorder,
 ) {
 
+    @TransactionalOnLocationSchema
     fun saveDraft(sessionId: UUID): SaleSessionResponseDto {
         val saleSession = loadAndValidate(sessionId, SaleSessionAction.SAVE_DRAFT)
         val saleSaveRequest = sessionToSaveRequestMapper.toSaleSaveRequest(saleSession)
         val saleSaveResult = draftSalePersister.saveDraft(saleSaveRequest)
         val saleSessionAfterSave = applySaleSaveResult(saleSession, saleSaveResult)
+        attachSaleOnFirstSave(saleSession, saleSaveResult)
         val saleSessionWithTotals = SaleSessionTotalsCalculator.recompute(saleSessionAfterSave)
         saleSessionStore.save(saleSessionWithTotals)
+        recordSucceeded(saleSessionWithTotals, SaleActivityAction.DRAFT_SAVED)
         return saleSessionAssembler.buildResponse(saleSessionWithTotals)
     }
 
+    @TransactionalOnLocationSchema
     fun confirm(sessionId: UUID): SaleSessionResponseDto {
         val saleSession = loadAndValidate(sessionId, SaleSessionAction.CONFIRM)
         saleSessionValidator.guardNonEmptyLines(saleSession)
@@ -45,20 +54,27 @@ class SaleSessionPersister(
         val saleSaveRequest = sessionToSaveRequestMapper.toSaleSaveRequest(saleSession)
         val saleSaveResult = confirmedSalePersister.confirm(saleSaveRequest)
         val saleSessionAfterSave = applySaleSaveResult(saleSession, saleSaveResult)
+        attachSaleOnFirstSave(saleSession, saleSaveResult)
         val saleSessionResponseDto = saleSessionAssembler.buildResponse(saleSessionAfterSave)
+        recordSucceeded(saleSessionAfterSave, SaleActivityAction.SALE_CONFIRMED)
         saleSessionStore.delete(sessionId)
         return saleSessionResponseDto
     }
 
+    @TransactionalOnLocationSchema
     fun voidSale(sessionId: UUID, saleSessionVoidDto: SaleSessionVoidDto): SaleSessionResponseDto {
         val saleSession = saleSessionStore.load(sessionId)
         saleSessionValidator.guardAllowed(saleSession, SaleSessionAction.VOID_SALE)
         val saleId = saleSession.saleId
         if (saleId == null) {
+            recordSucceeded(saleSession, SaleActivityAction.SALE_DISCARDED)
             saleSessionStore.delete(sessionId)
             return saleSessionAssembler.buildResponse(saleSession)
         }
-        val saleSummary = saleUpdater.voidSale(SaleVoidCreateDto(saleId, StringUtils.normalize(saleSessionVoidDto.reason)))
+        val saleSummary = saleUpdater.voidSale(
+            SaleVoidCreateDto(saleId, StringUtils.normalize(saleSessionVoidDto.reason)),
+            saleSession.activityContextOrNull(),
+        )
         val now = DateTimes.Offset.Now.organization()
         val saleSessionAfterVoid = saleSession.copy(
             originalStatus = saleSummary.status,
@@ -69,6 +85,16 @@ class SaleSessionPersister(
         val saleSessionResponseDto = saleSessionAssembler.buildResponse(saleSessionAfterVoid)
         saleSessionStore.delete(sessionId)
         return saleSessionResponseDto
+    }
+
+    private fun attachSaleOnFirstSave(saleSession: SaleSession, saleSaveResult: SaleSaveResult) {
+        if (saleSession.saleId != null) return
+        saleActivityRecorder.attachSaleToSession(saleSession.sessionId, saleSaveResult.saleId)
+    }
+
+    private fun recordSucceeded(saleSession: SaleSession, saleActivityAction: SaleActivityAction) {
+        val saleActivityContext = saleSession.activityContextOrNull() ?: return
+        saleActivityRecorder.recordSucceeded(saleActivityContext, saleActivityAction)
     }
 
     private fun loadAndValidate(sessionId: UUID, action: SaleSessionAction): SaleSession {

@@ -4,8 +4,8 @@ import app.myliberty.easy_records.cross_tier.retail.product.search.common.Produc
 import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.cucumber.support.AsyncPosting
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
+import app.myliberty.easy_records.cucumber.support.context.LocationRetailKey
 import app.myliberty.easy_records.cucumber.support.context.PersistentKey
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
 import app.myliberty.easy_records.organizations.business.retail.product.api.ProductStatus
 import app.myliberty.easy_records.util.paging.PageRequest
 import com.fasterxml.jackson.databind.JsonNode
@@ -30,9 +30,9 @@ class LocationProductSteps(
       val locationProduct = locationProductNamed(productName)
       val locationProductId = UUID.fromString(locationProduct.path("id").asText())
       val locationProductReference = locationProduct.path("referenceNumber").asText()
-      injectContext.store(TransientKey.LOCATION_PRODUCT, locationProductId)
-      injectContext.storeNamed(TransientKey.LOCATION_PRODUCT, productName, locationProductId)
-      injectContext.storeNamedText(TransientKey.LOCATION_PRODUCT_REFERENCE, productName, locationProductReference)
+      injectContext.store(LocationRetailKey.LOCATION_PRODUCT, locationProductId)
+      injectContext.storeNamed(LocationRetailKey.LOCATION_PRODUCT, productName, locationProductId)
+      injectContext.storeNamedText(LocationRetailKey.LOCATION_PRODUCT_REFERENCE, productName, locationProductReference)
     }
   }
 

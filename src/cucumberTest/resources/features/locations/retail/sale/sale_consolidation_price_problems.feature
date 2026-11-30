@@ -128,6 +128,25 @@ Feature: Fixing the price problems that stop sales from being combined
     And the location product named "Milk" should have "30" on hand
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {
+          "action": "LINE_QUANTITY_CHANGED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId->1}}",
+          "details": {"changed": false}
+        },
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"}
+      ]
+      """
 
   Scenario: Giving both lines the same price clears the issue and the generated draft replaces both sources
     Given I POST to /secured/sale-sessions/consolidate with payload:
@@ -260,6 +279,30 @@ Feature: Fixing the price problems that stop sales from being combined
       """json
       {"id": "{{pendingSessionId}}"}
       """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {
+          "action": "LINE_QUANTITY_CHANGED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId->1}}",
+          "details": {"changed": false}
+        },
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "saleId": null, "details": {"changed": false}},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """
 
   Scenario: Generating before the issue is fixed is refused and nothing stored changes
     Given I POST to /secured/sale-sessions/consolidate with payload:
@@ -335,6 +378,27 @@ Feature: Fixing the price problems that stop sales from being combined
     Then response contains item with details:
       """json
       {"id": "{{pendingSessionId}}", "contactLabel": "Mara Traders"}
+      """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {
+          "action": "LINE_QUANTITY_CHANGED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId->1}}",
+          "details": {"changed": false}
+        },
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "FAILED", "saleId": "{{saleId->0}}", "failureCode": "CON07"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "FAILED", "saleId": "{{saleId->1}}", "failureCode": "CON07"}
+      ]
       """
 
   Scenario: Removing the conflicting line lets the rest generate and both sources are still discarded
@@ -480,6 +544,37 @@ Feature: Fixing the price problems that stop sales from being combined
       """json
       {"id": "{{pendingSessionId}}"}
       """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {
+          "action": "LINE_QUANTITY_CHANGED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId->1}}",
+          "details": {"changed": false}
+        },
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_REMOVED", "outcome": "SUCCEEDED", "saleId": null},
+        {"action": "LINE_RESTORED", "outcome": "SUCCEEDED", "saleId": null},
+        {"action": "LINE_REMOVED", "outcome": "SUCCEEDED", "saleId": null},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {
+          "action": "LINE_REMOVED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId->1}}",
+          "details": {"quantity": "6 Pieces", "leftOutOf": "{{consolidatedReference}}"}
+        },
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """
 
   Scenario: Discarding the pending consolidation leaves both sources exactly as they were
     Given I POST to /secured/sale-sessions/consolidate with payload:
@@ -554,6 +649,26 @@ Feature: Fixing the price problems that stop sales from being combined
     Then response contains no item with details:
       """json
       {"id": "{{pendingSessionId}}"}
+      """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {
+          "action": "LINE_QUANTITY_CHANGED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId->1}}",
+          "details": {"changed": false}
+        },
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_DISCARDED", "outcome": "SUCCEEDED", "saleId": null}
+      ]
       """
 
   Scenario: A source edited while the issue is open makes generating refuse and stores nothing new
@@ -677,6 +792,30 @@ Feature: Fixing the price problems that stop sales from being combined
       """json
       {"id": "{{pendingSessionId}}", "contactLabel": "Mara Traders"}
       """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {
+          "action": "LINE_QUANTITY_CHANGED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId->1}}",
+          "details": {"changed": false}
+        },
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "saleId": null, "details": {"changed": false}},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "FAILED", "saleId": "{{saleId->0}}", "failureCode": "CON06"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "FAILED", "saleId": "{{saleId->1}}", "failureCode": "CON06"}
+      ]
+      """
 
   Scenario: An inactive product still blocks generating after the prices are made to agree
     Given the location product "{{locationProductId:Milk}}" is deactivated
@@ -786,6 +925,28 @@ Feature: Fixing the price problems that stop sales from being combined
     And the location product named "Milk" should have "30" on hand
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {
+          "action": "LINE_QUANTITY_CHANGED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId->1}}",
+          "details": {"changed": false}
+        },
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "saleId": null, "details": {"changed": false}},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "FAILED", "saleId": "{{saleId->0}}", "failureCode": "CON07"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "FAILED", "saleId": "{{saleId->1}}", "failureCode": "CON07"}
+      ]
+      """
 
   Scenario: A price edit sent together with a removal is kept, and the generated draft carries it
     Given I POST to /secured/sale-sessions/consolidate with payload:
@@ -904,3 +1065,32 @@ Feature: Fixing the price problems that stop sales from being combined
     And the location product named "Milk" should have "30" on hand
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {
+          "action": "LINE_QUANTITY_CHANGED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId->1}}",
+          "details": {"changed": false}
+        },
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_REMOVED", "outcome": "SUCCEEDED", "saleId": null},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {
+          "action": "LINE_REMOVED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId->1}}",
+          "details": {"quantity": "6 Pieces", "leftOutOf": "{{consolidatedReference}}"}
+        },
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """

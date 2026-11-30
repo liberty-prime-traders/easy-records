@@ -61,6 +61,14 @@ Feature: What a sale costs when stock came in at different prices
       | 005             | Expenses           | 32.00   |
     And no other account should have a balance
     And every parent account should equal the sum of its children
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"}
+      ]
+      """
 
   Scenario: The next sale carries on from the part-used layer at that layer's cost
     Given I POST to /secured/sale-sessions/{{saleSessionId}}/confirm
@@ -87,4 +95,15 @@ Feature: What a sale costs when stock came in at different prices
     And SaleLineCogs table should contain exactly these records:
       """json
       [{"cogsTotal": 32.00, "status": "ACTIVE"}, {"cogsTotal": 24.00, "status": "ACTIVE"}]
+      """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"}
+      ]
       """

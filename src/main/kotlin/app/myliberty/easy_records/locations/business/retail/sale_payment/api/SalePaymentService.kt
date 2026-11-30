@@ -3,6 +3,7 @@ package app.myliberty.easy_records.locations.business.retail.sale_payment.api
 import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocationSchema
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleDataFetcher
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleUpdater
+import app.myliberty.easy_records.locations.business.retail.sale_payment.SalePaymentEntity
 import app.myliberty.easy_records.locations.business.retail.sale_payment.SalePaymentMapper
 import app.myliberty.easy_records.locations.business.retail.sale_payment.SalePaymentRepository
 import app.myliberty.easy_records.locations.business.retail.sale_payment.SalePaymentVoidEntity
@@ -14,9 +15,17 @@ import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.
 import app.myliberty.easy_records.organizations.business.core.payment_method.api.PaymentMethodDataFetcher
 import app.myliberty.easy_records.util.business.DateTimes
 import app.myliberty.easy_records.util.business.PaymentStatusResolver
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityDetail
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityAction
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityContext
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SucceededSaleActivity
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
+import app.myliberty.easy_records.util.business.DisplayFormatters
 import org.springframework.stereotype.Service
 import java.math.BigDecimal
+import java.util.UUID
 
 @Service
 @TransactionalOnLocationSchema
@@ -30,10 +39,14 @@ class SalePaymentService(
     private val salePaymentVoidHandlerForKafka: SalePaymentVoidHandlerForKafka,
     private val paymentMethodDataFetcher: PaymentMethodDataFetcher,
     private val fiscalPeriodService: FiscalPeriodService,
+    private val saleActivityRecorder: SaleActivityRecorder,
 ) {
 
     fun recordPayment(salePaymentCreateDto: SalePaymentCreateDto): SalePaymentResponseDto {
-        val saleId = salePaymentCreateDto.saleId ?: throw LibertyGenericException("saleId is required")
+        val saleId = salePaymentCreateDto.saleId ?: throw SaleFailure(
+            SaleFailureCode.Payment.SALE_ID_REQUIRED,
+            "saleId is required"
+        )
         val effectivePaymentDate = salePaymentCreateDto.paymentDate ?: DateTimes.Offset.Now.organization()
         fiscalPeriodService.requireOpenForDate(DateTimes.Local.atOrganizationZone(effectivePaymentDate))
         val (contactId, receivableTotal, saleStatus) = saleDataFetcher.lockAndGetSaleContext(saleId)
@@ -64,18 +77,26 @@ class SalePaymentService(
         )
     }
 
-    fun voidPayment(salePaymentVoidCreateDto: SalePaymentVoidCreateDto): SalePaymentResponseDto =
-        voidPayments(listOf(salePaymentVoidCreateDto)).single()
+    fun voidPayment(
+        salePaymentVoidCreateDto: SalePaymentVoidCreateDto,
+        saleActivityContext: SaleActivityContext? = null,
+    ): SalePaymentResponseDto = voidPayments(listOf(salePaymentVoidCreateDto), saleActivityContext).single()
 
-    fun voidPayments(salePaymentVoidCreateDtos: List<SalePaymentVoidCreateDto>): List<SalePaymentResponseDto> {
+    fun voidPayments(
+        salePaymentVoidCreateDtos: List<SalePaymentVoidCreateDto>,
+        saleActivityContext: SaleActivityContext? = null,
+    ): List<SalePaymentResponseDto> {
         fiscalPeriodService.requireOpenForDate(DateTimes.Local.Now.organization())
         val reasonBySalePaymentId = salePaymentVoidCreateDtos.associate { it.salePaymentId to it.reason }
         if (reasonBySalePaymentId.size != salePaymentVoidCreateDtos.size) {
-            throw LibertyGenericException("The same payment was selected to void more than once")
+            throw SaleFailure(
+                SaleFailureCode.Payment.DUPLICATE_VOID_SELECTION,
+                "The same payment was selected to void more than once"
+            )
         }
         val payments = salePaymentRepository.findAllById(reasonBySalePaymentId.keys)
         if (payments.size != reasonBySalePaymentId.size) {
-            throw LibertyGenericException("Some payments to void no longer exist")
+            throw SaleFailure(SaleFailureCode.Payment.VOID_PAYMENT_MISSING, "Some payments to void no longer exist")
         }
         val paymentsBySaleId = payments.groupBy { it.saleId }
         val saleContextBySaleId = saleDataFetcher.lockAndGetSaleContexts(paymentsBySaleId.keys.toList())
@@ -100,6 +121,7 @@ class SalePaymentService(
             PaymentStatusResolver.resolve(totalPaidAfterVoid, saleContext.receivableTotal)
         }
         val updatedSaleVersionBySaleId = saleUpdater.updatePaymentStatuses(paymentStatusBySaleId)
+        saleActivityContext?.let { recordPaymentsVoided(it, payments, paymentMethodNamesById) }
         return saleContextBySaleId.flatMap { (saleId, saleContext) ->
             val salePayments = paymentsBySaleId.getValue(saleId)
             salePaymentVoidHandlerForKafka.publish(
@@ -116,5 +138,24 @@ class SalePaymentService(
                 )
             }
         }
+    }
+
+    private fun recordPaymentsVoided(
+        saleActivityContext: SaleActivityContext,
+        salePaymentEntities: List<SalePaymentEntity>,
+        paymentMethodNamesById: Map<UUID, String>,
+    ) {
+        saleActivityRecorder.recordSucceededAll(
+            salePaymentEntities.map { salePaymentEntity ->
+                SucceededSaleActivity(
+                    saleActivityContext,
+                    SaleActivityAction.PAYMENT_VOIDED,
+                    mapOf(
+                        SaleActivityDetail.PAYMENT_METHOD to paymentMethodNamesById[salePaymentEntity.paymentMethodId],
+                        SaleActivityDetail.AMOUNT to DisplayFormatters.formatCurrency(salePaymentEntity.amount),
+                    ),
+                )
+            }
+        )
     }
 }

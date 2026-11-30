@@ -10,7 +10,9 @@ HTTP-level E2E tests against a real Postgres, Redis and Kafka stack, isolated fr
 Postgres, Redis and Kafka are managed automatically by Testcontainers with container reuse enabled. Workers share one Redis container, and each worker's keys live in its own logical database. Docker Desktop must be running before starting any tests.
 
 ```bash
-./scripts/cucumber.sh              # all tests (regression lane)
+./scripts/cucumber.sh                                    # all tests, 4 parallel workers (regression lane)
+./scripts/cucumber.sh regression 8                       # all tests, 8 workers
+./scripts/cucumber.sh folder locations/retail/sale 4     # one folder, split among 4 workers
 ./scripts/cucumber.sh smoke
 ./scripts/cucumber.sh kafka-producer
 ./scripts/cucumber.sh kafka-consumer
@@ -18,20 +20,24 @@ Postgres, Redis and Kafka are managed automatically by Testcontainers with conta
 
 Individual scenarios can also be run directly from the IDE by clicking the run button next to a scenario in any feature file.
 
-Reports land in `build/reports/cucumber.html` and `build/reports/cucumber.json`.
+Each parallel worker writes its own `build/reports/cucumber-worker-<n>.html` and `.json`. The single-JVM lanes and IDE runs
+write `build/reports/cucumber.html` and `build/reports/cucumber.json` (set in `junit-platform.properties`).
 
 ---
 
 ## Lanes and Tags
 
-Each lane is a Gradle task that filters by tag. Tag scenarios to control which lanes they appear in.
+Each lane filters by tag. Tag scenarios to control which lanes they appear in. `regression` and `folder` run
+`cucumberParallel`: one JVM per worker, each with its own Redis database, schemas and Kafka namespace. Features are
+assigned longest first using `cucumber-durations.properties` (git-ignored; `./gradlew cucumberDurations` writes it from
+the last run), and evenly by count when it is missing.
 
 | Lane             | Gradle Task                 | Run when                                                           |
 |------------------|-----------------------------|--------------------------------------------------------------------|
 | `smoke`          | `cucumberSmokeTest`         | `@smoke and not @ignore`                                           |
 | `kafka-producer` | `cucumberKafkaProducerTest` | `@publishes-to-kafka and not @consumes-from-kafka and not @ignore` |
 | `kafka-consumer` | `cucumberKafkaConsumerTest` | `@consumes-from-kafka and not @ignore`                             |
-| `regression`     | `cucumberRegressionTest`    | `not @ignore`                                                      |
+| `regression`     | `cucumberParallel`          | `not @ignore`                                                      |
 
 **`@publishes-to-kafka`** — asserts that an action publishes the right event to the topic. Before the scenario a Kafka consumer subscribes from latest; the step polls and asserts message shape. The application's own listeners are not running.
 
@@ -103,7 +109,18 @@ Both resolve `PRODUCT_GROUP` and `UNIT_VALUE` from `InjectContext`. Feature file
 
 When a step creates something, it stores the resulting ID under its key. Later steps reference it with `{{keyname}}` (last added) or `{{keyname->index}}` (0-based).
 
-**TransientKey names:** `product`, `category`, `productGroup`, `unitGroup`, `unitValue`, `rootUnit` (root of the latest unit group), `contact`
+`TransientKey` is a sealed interface with one enum per tier and product, all in `cucumber.support.context`:
+`PlatformKey`, `OrganizationCoreKey`, `OrganizationRetailKey`, `LocationRetailKey`. A key goes in the enum of the
+main-code domain that owns the entity, not the step file that stores it (`SUPPLIER` is a contact, so it is
+`OrganizationCoreKey` although sale and purchase steps store it). Every key string must be unique across all enums,
+because features resolve them through one shared `{{…}}` namespace; the lookup fails at startup on a duplicate.
+
+Declare a key only when step code reads or writes it. A name a feature needs only for itself is a scenario variable:
+`I remember the response field "id" as "lineA"` stores it, `{{lineA}}` reads it, and it is cleared with the transient
+store. Remembering under a declared key name (`saleSessionId`) overwrites that key, so step code sees the new value.
+
+An unresolved `{{…}}` fails the step: a misspelled or never-stored name fails where it is used, not as literal text in
+a payload.
 
 **PersistentKey names:** `organization`, `location`
 

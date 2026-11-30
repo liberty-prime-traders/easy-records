@@ -1,0 +1,42 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-index-sale-activity-sale-id
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                indexName: idx_sale_activity_sale_id
+      changes:
+        - createIndex:
+            indexName: idx_sale_activity_sale_id
+            tableName: sale_activity
+            columns:
+              - column:
+                  name: sale_id
+      rollback:
+        - dropIndex:
+            indexName: idx_sale_activity_sale_id
+            tableName: sale_activity
+
+  - changeSet:
+      id: create-index-sale-activity-session-id
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                indexName: idx_sale_activity_session_id
+      changes:
+        - createIndex:
+            indexName: idx_sale_activity_session_id
+            tableName: sale_activity
+            columns:
+              - column:
+                  name: session_id
+      rollback:
+        - dropIndex:
+            indexName: idx_sale_activity_session_id
+            tableName: sale_activity

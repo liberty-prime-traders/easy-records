@@ -63,6 +63,10 @@ import java.util.UUID
 @WithDefaultOrganizationSession
 class SaleConsolidationGeneratorTest {
 
+    private companion object {
+        const val NEW_SESSION_REF = 7L
+    }
+
     private val saleDataFetcher = mock(SaleDataFetcher::class.java)
     private val saleUpdater = mock(SaleUpdater::class.java)
     private val draftSalePersister = mock(DraftSalePersister::class.java)
@@ -80,6 +84,9 @@ class SaleConsolidationGeneratorTest {
     private val domainToSessionMapper = mock(DomainToSessionMapper::class.java)
     private val saleSessionStore = mock(SaleSessionStore::class.java)
 
+    private val consolidationActivityRecorder = mock(ConsolidationActivityRecorder::class.java).also {
+        `when`(it.allocateSessionRef()).thenReturn(NEW_SESSION_REF)
+    }
     private val saleConsolidationGenerator = SaleConsolidationGenerator(
         ConsolidationSources(saleDataFetcher, saleSessionValidator),
         ConsolidationSourcePayments(salePaymentFetcher, salePaymentService, domainToSessionMapper),
@@ -87,6 +94,7 @@ class SaleConsolidationGeneratorTest {
         saleUpdater, draftSalePersister, saleReferenceAllocator, saleSessionCopier, saleConsolidationMerger,
         saleSessionValidator, saleSessionLoader, saleSessionUpdateFinalizer, saleSessionAssembler,
         sessionToSaveRequestMapper,
+        consolidationActivityRecorder,
     )
 
     private val contactId = UUID.randomUUID()
@@ -214,7 +222,8 @@ class SaleConsolidationGeneratorTest {
         stubHappyPath(sources)
 
         saleConsolidationGenerator.generateFromMerged(
-            sources, consolidationCopyInstance, mergeResult(), null, keepOrderLevelAdjustments = true
+            sources, consolidationCopyInstance, mergeResult(), null, keepOrderLevelAdjustments = true,
+            reviewedProductLines = ReviewedProductLines.NONE,
         )
 
         verify(saleDataFetcher, never()).lockAndGetSaleHeaders(eqNonNull(sources.map { it.id }))
@@ -244,6 +253,7 @@ class SaleConsolidationGeneratorTest {
             mergeResult().copy(orderLevelSaleAdjustments = listOf(sourceDiscount)),
             null,
             keepOrderLevelAdjustments = false,
+            reviewedProductLines = ReviewedProductLines.NONE,
         )
 
         verify(draftSalePersister).saveDraft(expectedSaveRequest())
@@ -309,7 +319,7 @@ class SaleConsolidationGeneratorTest {
             .build()
             .copy(saleId = saleId)
 
-    private val newSessionInstance: SaleSession by lazy { sessionOf(newSaleId) }
+    private val newSessionInstance: SaleSession by lazy { sessionOf(newSaleId).copy(sessionRef = NEW_SESSION_REF) }
 
     private fun newSession() = newSessionInstance
 

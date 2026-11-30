@@ -22,7 +22,8 @@ import app.myliberty.easy_records.platform.business.tax_type.api.TaxTrigger
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxTypeInsertDto
 import app.myliberty.easy_records.util.enums.ServiceAccount
 import java.util.UUID
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
+import app.myliberty.easy_records.cucumber.support.context.OrganizationCoreKey
+import app.myliberty.easy_records.cucumber.support.context.PlatformKey
 
 class OrgTaxFixtureSteps(
   private val apiClient: ApiClient,
@@ -69,36 +70,36 @@ class OrgTaxFixtureSteps(
         taxTriggers = setOf(TaxTrigger.SALE),
       ),
     )
-    injectContext.storeNamed(TransientKey.TAX_TYPE, taxTypeName, taxTypeId)
+    injectContext.storeNamed(PlatformKey.TAX_TYPE, taxTypeName, taxTypeId)
   }
 
   @Given("the tax type {string} applies in the jurisdiction {string}")
   fun linkTaxTypeToJurisdiction(taxTypeName: String, jurisdictionName: String) {
-    val jurisdictionId = injectContext.getNamed(TransientKey.JURISDICTION, jurisdictionName)
-    val taxTypeId = injectContext.getNamed(TransientKey.TAX_TYPE, taxTypeName)
+    val jurisdictionId = injectContext.getNamed(PlatformKey.JURISDICTION, jurisdictionName)
+    val taxTypeId = injectContext.getNamed(PlatformKey.TAX_TYPE, taxTypeName)
     putJurisdiction(mapOf("id" to jurisdictionId, "taxTypesToAddOrReactivate" to listOf(taxTypeId)))
     val taxTypeLabel = "$jurisdictionName - $taxTypeName"
     val linkId = linkIdFromAvailableTree(taxTypeLabel)
-    injectContext.storeNamedText(TransientKey.JURISDICTION_TAX_TYPE, taxTypeLabel, linkId)
+    injectContext.storeNamedText(PlatformKey.JURISDICTION_TAX_TYPE, taxTypeLabel, linkId)
   }
 
   @Given("the tax type {string} is stopped in the jurisdiction {string}")
   fun stopTaxTypeInJurisdiction(taxTypeName: String, jurisdictionName: String) {
-    val jurisdictionId = injectContext.getNamed(TransientKey.JURISDICTION, jurisdictionName)
-    val taxTypeId = injectContext.getNamed(TransientKey.TAX_TYPE, taxTypeName)
+    val jurisdictionId = injectContext.getNamed(PlatformKey.JURISDICTION, jurisdictionName)
+    val taxTypeId = injectContext.getNamed(PlatformKey.TAX_TYPE, taxTypeName)
     putJurisdiction(mapOf("id" to jurisdictionId, "taxTypesToDiscontinue" to listOf(taxTypeId)))
   }
 
   @Given("a payable tax account named {string} exists")
   fun createPayableTaxAccount(accountName: String) {
     val accountCode = createChildAccount(accountName, SystemAccount.TAX_PAYABLE.code)
-    injectContext.storeNamedText(TransientKey.TAX_ACCOUNT, accountName, accountCode)
+    injectContext.storeNamedText(OrganizationCoreKey.TAX_ACCOUNT, accountName, accountCode)
   }
 
   @Given("a recoverable tax account named {string} exists")
   fun createRecoverableTaxAccount(accountName: String) {
     val accountCode = createChildAccount(accountName, SystemAccount.TAX_RECOVERABLE.code)
-    injectContext.storeNamedText(TransientKey.TAX_ACCOUNT, accountName, accountCode)
+    injectContext.storeNamedText(OrganizationCoreKey.TAX_ACCOUNT, accountName, accountCode)
   }
 
   @Given("the organization has registered {string} with payable {string} and recoverable {string}")
@@ -112,11 +113,11 @@ class OrgTaxFixtureSteps(
   }
 
   private fun postOrgTaxType(taxLabel: String, payableAccountName: String, recoverableAccountName: String?) {
-    val jurisdictionTaxTypeLabelValue = injectContext.getNamedText(TransientKey.JURISDICTION_TAX_TYPE, taxLabel)
+    val jurisdictionTaxTypeLabelValue = injectContext.getNamedText(PlatformKey.JURISDICTION_TAX_TYPE, taxLabel)
     val jurisdictionTaxTypeId = UUID.fromString(jurisdictionTaxTypeLabelValue)
-    val payableAccountCode = injectContext.getNamedText(TransientKey.TAX_ACCOUNT, payableAccountName)
+    val payableAccountCode = injectContext.getNamedText(OrganizationCoreKey.TAX_ACCOUNT, payableAccountName)
     val recoverableAccountCode = recoverableAccountName?.let {
-      injectContext.getNamedText(TransientKey.TAX_ACCOUNT, it)
+      injectContext.getNamedText(OrganizationCoreKey.TAX_ACCOUNT, it)
     }
     val insertDto = OrgJurisdictionTaxTypeInsertDto(
       jurisdictionTaxTypeId = jurisdictionTaxTypeId,
@@ -125,7 +126,7 @@ class OrgTaxFixtureSteps(
     )
     val response = apiClient.post("/secured/org-tax-types", listOf(insertDto))
     check(response.statusCode == 200) { "Failed to register org tax type: ${response.asString()}" }
-    injectContext.storeNamedText(TransientKey.ORG_TAX_TYPE, taxLabel, response.jsonPath().getString("[0].id"))
+    injectContext.storeNamedText(OrganizationCoreKey.ORG_TAX_TYPE, taxLabel, response.jsonPath().getString("[0].id"))
   }
 
   private fun createChildAccount(accountName: String, parentAccountCode: String): String {

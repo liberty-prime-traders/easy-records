@@ -4,7 +4,8 @@ import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocati
 import app.myliberty.easy_records.locations.business.retail.sale.SaleLineCogsEntity
 import app.myliberty.easy_records.locations.business.retail.sale.SaleLineCogsRepository
 import app.myliberty.easy_records.locations.business.retail.sale.SaleLineRepository
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 
@@ -28,12 +29,18 @@ class SaleCostRestater(
 
         saleLineCostChanges.forEach { saleLineCostChange ->
             val saleLine = saleLineByReferenceNumber[saleLineCostChange.saleLineReferenceNumber]
-                ?: throw LibertyGenericException("Sale line ${saleLineCostChange.saleLineReferenceNumber} not found")
+                ?: throw SaleFailure(
+                    SaleFailureCode.Line.LINE_NOT_FOUND,
+                    "Sale line ${saleLineCostChange.saleLineReferenceNumber} not found"
+                )
             val activeCogs = activeCogsBySaleLineId[saleLine.id!!]
-                ?: throw LibertyGenericException("Sale line ${saleLineCostChange.saleLineReferenceNumber} has no cost record")
+                ?: throw SaleFailure(
+                    SaleFailureCode.Line.NO_COST_RECORD,
+                    "Sale line ${saleLineCostChange.saleLineReferenceNumber} has no cost record"
+                )
             val restatedCogsTotal = activeCogs.cogsTotal - saleLineCostChange.oldCost + saleLineCostChange.newCost
             if (restatedCogsTotal.signum() < 0) {
-                throw LibertyGenericException(
+                throw SaleFailure(SaleFailureCode.Line.NEGATIVE_COST, 
                     "Sale line ${saleLineCostChange.saleLineReferenceNumber} would have a negative cost after the revision"
                 )
             }

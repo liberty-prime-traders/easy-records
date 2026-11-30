@@ -2,8 +2,8 @@ package app.myliberty.easy_records.cucumber.steps.locations.retail.supplier_paym
 
 import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
+import app.myliberty.easy_records.cucumber.support.context.LocationRetailKey
 import app.myliberty.easy_records.cucumber.support.context.ResponseContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.When
 import io.restassured.response.Response
@@ -20,7 +20,7 @@ class SupplierPaymentSteps(
     val response = apiClient.post(
       "/secured/supplier-payments",
       mapOf(
-        "purchaseId" to injectContext.get(TransientKey.PURCHASE).toString(),
+        "purchaseId" to injectContext.get(LocationRetailKey.PURCHASE).toString(),
         "paymentMethodId" to injectContext.inject(paymentMethodId),
         "amount" to BigDecimal(amount),
         "paymentDate" to injectContext.inject("{{now}}")
@@ -38,7 +38,7 @@ class SupplierPaymentSteps(
   }
 
   private fun rememberPayment(response: Response) {
-    injectContext.store(TransientKey.SUPPLIER_PAYMENT, ResponseContext.idFromResponse(response))
-    injectContext.storeText(TransientKey.SUPPLIER_PAYMENT_REFERENCE, response.jsonPath().getString("referenceNumber"))
+    injectContext.store(LocationRetailKey.SUPPLIER_PAYMENT, ResponseContext.idFromResponse(response))
+    injectContext.storeText(LocationRetailKey.SUPPLIER_PAYMENT_REFERENCE, response.jsonPath().getString("referenceNumber"))
   }
 }

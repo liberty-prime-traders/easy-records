@@ -5,7 +5,7 @@ import app.myliberty.easy_records.cucumber.fixtures.platform.JurisdictionFixture
 import app.myliberty.easy_records.cucumber.fixtures.platform.JurisdictionTypeFixtureBuilder
 import app.myliberty.easy_records.cucumber.fixtures.platform.TaxTypeFixtureBuilder
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
+import app.myliberty.easy_records.cucumber.support.context.PlatformKey
 
 class PlatformTaxFixtureSteps(
   private val jurisdictionTypeFixtureBuilder: JurisdictionTypeFixtureBuilder,
@@ -17,26 +17,26 @@ class PlatformTaxFixtureSteps(
   @Given("a jurisdiction type named {string} exists")
   fun createNamedJurisdictionType(jurisdictionTypeName: String) {
     val jurisdictionTypeId = jurisdictionTypeFixtureBuilder.createNamed(jurisdictionTypeName)
-    injectContext.storeNamed(TransientKey.JURISDICTION_TYPE, jurisdictionTypeName, jurisdictionTypeId)
-    injectContext.store(TransientKey.JURISDICTION_TYPE, jurisdictionTypeId)
+    injectContext.storeNamed(PlatformKey.JURISDICTION_TYPE, jurisdictionTypeName, jurisdictionTypeId)
+    injectContext.store(PlatformKey.JURISDICTION_TYPE, jurisdictionTypeId)
   }
 
   @Given("a jurisdiction named {string} exists")
   fun createNamedJurisdiction(jurisdictionName: String) {
     val jurisdictionId = jurisdictionFixtureBuilder.createNamed(jurisdictionName)
-    injectContext.storeNamed(TransientKey.JURISDICTION, jurisdictionName, jurisdictionId)
+    injectContext.storeNamed(PlatformKey.JURISDICTION, jurisdictionName, jurisdictionId)
   }
 
   @Given("a jurisdiction named {string} exists with parent {string}")
   fun createNamedJurisdictionWithParent(jurisdictionName: String, parentJurisdictionName: String) {
-    val parentJurisdictionId = injectContext.getNamed(TransientKey.JURISDICTION, parentJurisdictionName)
+    val parentJurisdictionId = injectContext.getNamed(PlatformKey.JURISDICTION, parentJurisdictionName)
     val jurisdictionId = jurisdictionFixtureBuilder.createNamed(jurisdictionName, parentJurisdictionId)
-    injectContext.storeNamed(TransientKey.JURISDICTION, jurisdictionName, jurisdictionId)
+    injectContext.storeNamed(PlatformKey.JURISDICTION, jurisdictionName, jurisdictionId)
   }
 
   @Given("a tax type named {string} exists")
   fun createNamedTaxType(taxTypeName: String) {
     val taxTypeId = taxTypeFixtureBuilder.createNamed(taxTypeName)
-    injectContext.storeNamed(TransientKey.TAX_TYPE, taxTypeName, taxTypeId)
+    injectContext.storeNamed(PlatformKey.TAX_TYPE, taxTypeName, taxTypeId)
   }
 }

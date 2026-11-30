@@ -155,7 +155,7 @@ Feature: Organization expenses
     And I void the recorded expense with reason "Entered twice"
     And I void the recorded expense with reason "Entered twice"
     Then the response status should be 400
-    And the response error message should be "Expense {{recordedExpenseReference}} has been voided" for the recorded expense
+    And the response error message should be "Expense {{expenseReference}} has been voided"
     And OrgExpenseVoid table should contain exactly these records:
       """json
       [{"reason": "Entered twice"}]

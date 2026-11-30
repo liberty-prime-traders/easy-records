@@ -3,7 +3,8 @@ package app.myliberty.easy_records.locations.business.retail.sale_session.consol
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionAdjustment
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLine
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.UnitConversionGraph
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import java.util.UUID
 
 object SaleLineMerger {
@@ -21,7 +22,10 @@ object SaleLineMerger {
         val adjustmentsByLineKey = lineLevelSaleAdjustments.groupBy { it.requiredRelatedSaleLineKey() }
         val saleLineKeys = saleLines.mapTo(HashSet()) { it.identity.key() }
         if (adjustmentsByLineKey.keys.any { it !in saleLineKeys }) {
-            throw LibertyGenericException("Adjustment references a line that is not on the sale")
+            throw SaleFailure(
+                SaleFailureCode.Adjustment.LINE_NOT_ON_SALE,
+                "Adjustment references a line that is not on the sale"
+            )
         }
         val firstSeenLocationProductIds = saleLines.map { it.locationProductId }.distinct()
 
