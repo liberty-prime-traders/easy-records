@@ -10,6 +10,8 @@ set -uo pipefail
 #   --mutate                     also run PIT mutation testing against the unit tests (minutes)
 #   --unit-only                  skip the cucumber run and reuse its last coverage data
 #   --cucumber-only              skip the unit run and reuse its last coverage data
+#   --workers <1-15>             run the cucumber side as that many parallel workers (cucumberParallel) and merge their
+#                                coverage; the whole suite is used when no features are found for the domain
 #
 # Runs the unit tests and the cucumber features for one package with coverage on, then prints a verdict, any failing
 # tests and a per-file table of which suite covers each line, with the uncovered ranges. Gradle's log goes to
@@ -30,13 +32,15 @@ FEATURE_PATHS=""
 RUN_MUTATION=0
 RUN_UNIT=1
 RUN_CUCUMBER=1
+WORKERS=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --features) FEATURE_PATHS="${2:?--features needs a value}"; shift 2 ;;
     --mutate) RUN_MUTATION=1; shift ;;
     --unit-only) RUN_CUCUMBER=0; shift ;;
     --cucumber-only) RUN_UNIT=0; shift ;;
-    -h|--help) sed -n 3,17p "$0"; exit 0 ;;
+    --workers) WORKERS="${2:?--workers needs a value}"; shift 2 ;;
+    -h|--help) sed -n 3,19p "$0"; exit 0 ;;
     -*) fail "unknown option $1" ;;
     *)
       if [[ -z "$TARGET" ]]; then TARGET="$1"
@@ -79,16 +83,20 @@ fi
 
 # The agent appends to an existing exec file, so stale data from an earlier or wider run would leak into this one.
 [[ $RUN_UNIT -eq 1 ]] && rm -f build/jacoco/test.exec
-[[ $RUN_CUCUMBER -eq 1 ]] && rm -f build/jacoco/cucumberCoverageTest.exec
+[[ $RUN_CUCUMBER -eq 1 ]] && rm -f build/jacoco/cucumberCoverageTest.exec build/jacoco/cucumberWorker*.exec
 
 mkdir -p build
 : > build/verify.log
 # A failing test must not stop the reports: coverage of a red run still shows the gaps. The exit code is kept.
 VERIFY_STATUS=0
 [[ $RUN_UNIT -eq 1 ]] && { ./gradlew test "$PACKAGE_ARGUMENT" >> build/verify.log 2>&1 || VERIFY_STATUS=1; }
-[[ $RUN_CUCUMBER -eq 1 ]] && {
+if [[ $RUN_CUCUMBER -eq 1 && $WORKERS -gt 0 ]]; then
+  WORKER_ARGUMENTS=(-Pcucumber.workers="$WORKERS" --parallel --continue)
+  [[ -n "$FEATURE_PATHS" ]] && WORKER_ARGUMENTS+=(-Pcucumber.featurePaths="$FEATURE_PATHS")
+  ./gradlew cucumberParallel "$PACKAGE_ARGUMENT" "${WORKER_ARGUMENTS[@]}" >> build/verify.log 2>&1 || VERIFY_STATUS=1
+elif [[ $RUN_CUCUMBER -eq 1 ]]; then
   ./gradlew cucumberCoverageTest "$PACKAGE_ARGUMENT" ${CUCUMBER_ARGUMENTS[@]+"${CUCUMBER_ARGUMENTS[@]}"} >> build/verify.log 2>&1 || VERIFY_STATUS=1
-}
+fi
 ./gradlew unitCoverageReport integrationCoverageReport mergedCoverageReport "$PACKAGE_ARGUMENT" >> build/verify.log 2>&1 || VERIFY_STATUS=1
 
 echo "exit status: $VERIFY_STATUS (full log: build/verify.log)"

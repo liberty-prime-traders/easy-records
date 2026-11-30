@@ -5,6 +5,8 @@ import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
 import app.myliberty.easy_records.cucumber.fixtures.organizations.core.OrganizationAccessFixtureBuilder
 import app.myliberty.easy_records.cucumber.support.ApiClient
+import app.myliberty.easy_records.cucumber.support.context.InjectContext
+import app.myliberty.easy_records.cucumber.support.context.TransientKey
 import app.myliberty.easy_records.cucumber.support.database.SchemaScopedRunner
 import app.myliberty.easy_records.organizations.business.core.organization_user.OrganizationUserEntity
 import app.myliberty.easy_records.organizations.business.core.organization_user.OrganizationUserRepository
@@ -17,6 +19,7 @@ import kotlin.test.assertTrue
 
 class OrganizationAccessSteps(
   private val apiClient: ApiClient,
+  private val injectContext: InjectContext,
   private val organizationAccessFixtureBuilder: OrganizationAccessFixtureBuilder,
   private val schemaScopedRunner: SchemaScopedRunner,
   private val organizationUserRepository: OrganizationUserRepository,
@@ -27,6 +30,11 @@ class OrganizationAccessSteps(
   @Given("a user {string} named {string} exists")
   fun userExists(userEmail: String, userFullName: String) {
     organizationAccessFixtureBuilder.ensureUser(userEmail, userFullName)
+  }
+
+  @Given("the user {string} is remembered under the name {string}")
+  fun rememberUser(userEmail: String, userName: String) {
+    injectContext.storeNamed(TransientKey.USER, userName, organizationAccessFixtureBuilder.userIdOf(userEmail))
   }
 
   @Given("a user {string} named {string} who is an active organization member")

@@ -52,6 +52,15 @@ class LedgerRowSteps(
     verifyLedgerEntries(ledgerRowReader.onlySourceReferenceOfType(ledgerSourceType), ledgerSourceType, expectedTable)
   }
 
+  // The posting follows the revision through Kafka, so a read of a report right after the save may still see the old figures.
+  @Then("exactly {int} {string} ledger group(s) should have been posted")
+  fun verifyGroupsOfTypePosted(expectedCount: Int, sourceType: String) {
+    val ledgerSourceType = LedgerSourceType.valueOf(sourceType)
+    AsyncPosting.untilAsserted("$expectedCount $sourceType ledger groups") {
+      assertEquals(expectedCount, ledgerRowReader.countGroupsOfType(ledgerSourceType), "$sourceType ledger groups")
+    }
+  }
+
   @Then("no {string} ledger group should exist")
   fun verifyNoGroupOfType(sourceType: String) {
     val ledgerSourceType = LedgerSourceType.valueOf(sourceType)

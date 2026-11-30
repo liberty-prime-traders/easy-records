@@ -22,4 +22,9 @@ class StockConsumerLabelTest {
             labels
         )
     }
+
+    @Test
+    fun `a type without a shop name is shown as its own words`() {
+        assertEquals("Purchase received", StockConsumerLabel.of(MovementType.PURCHASE_RECEIVED))
+    }
 }

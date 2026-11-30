@@ -12,6 +12,7 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.api.Sal
 import app.myliberty.easy_records.platform.business.sysuser.api.CreatorFullName
 import app.myliberty.easy_records.platform.business.sysuser.api.NullableFullName
 import app.myliberty.easy_records.util.business.mappers.LibertyMapperConfig
+import app.myliberty.easy_records.util.business.mappers.MultilineText
 import org.mapstruct.Context
 import org.mapstruct.Mapper
 import org.mapstruct.Mapping
@@ -29,7 +30,7 @@ interface SessionToResponseMapper {
     @Mapping(source = "sessionId", target = "id")
     @Mapping(source = "header.soldById", target = "soldBy", qualifiedBy = [NullableFullName::class])
     @Mapping(source = "header.dateSold", target = "dateSold")
-    @Mapping(source = "header.notes", target = "notes")
+    @Mapping(source = "header.notes", target = "notes", qualifiedBy = [MultilineText::class])
     @Mapping(target = "saleVoidInfo", expression = "java(sessionMappingContext.getSaleVoidInfo())")
     @Mapping(source = "originalStatus", target = "saleStatus")
     @Mapping(source = ".", target = "paymentStatus", qualifiedBy = [SaleSessionPaymentStatus::class])

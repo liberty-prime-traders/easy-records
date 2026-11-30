@@ -88,7 +88,7 @@ class SaleUpdater(
     // A discarded draft has no void record, so the reason is kept where the sale's other notes are.
     private fun notesWithDiscardReason(existingNotes: String?, reason: String): String? {
         val discardNote = StringUtils.getValueOrNull(reason)?.let { "Discarded: $it" } ?: return existingNotes
-        return listOfNotNull(StringUtils.getValueOrNull(existingNotes), discardNote).joinToString("\n")
+        return listOfNotNull(StringUtils.getMultilineValueOrNull(existingNotes), discardNote).joinToString("\n")
     }
 
     private fun voidConfirmedSales(confirmedSales: List<SaleEntity>, reason: String) {

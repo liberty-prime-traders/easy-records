@@ -267,10 +267,17 @@ Feature: Unit values
       """json
       {"name": "Case", "code": "CS", "unitGroupId": "{{unitGroup}}", "baseUnit": "{{unitValue}}", "unitsOfBasePerUnit": 10}
       """
+    And I remember the response field "id" as "caseUnitId"
     When I DELETE to /secured/unitvalues/{{unitValue}}
     Then the response status should be 400
     And the response error message should be "A unit that is the base unit of another unit cannot be deleted"
     And Unit_Value should exist in database with id {{unitValue}}
+    When I DELETE to /secured/unitvalues/{{caseUnitId}}
+    Then the response status should be 204
+    When I DELETE to /secured/unitvalues/{{unitValue}}
+    Then the response status should be 204
+    And Unit_Value should not exist in database with id {{caseUnitId}}
+    And Unit_Value should not exist in database with id {{unitValue}}
 
   Scenario: Listing units can be narrowed to one group
     Given a unit exists

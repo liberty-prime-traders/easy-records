@@ -38,7 +38,7 @@ Feature: Revising a delivery line
       {"blocksSave": false, "ledgerEntries": [{"lines": [{"debit": 20.00}, {"credit": 20.00}]}]}
       """
     And StockRevision table should have exactly 0 records in database
-    And LedgerEntryGroup table should have exactly 1 records in database
+    And no "PURCHASE_DELIVERY_REVISION" ledger group should exist
     And the location product named "Milk" should have "10" on hand
 
   Scenario: A smaller quantity lowers the stock and what we owe, and the supplier's balance moves the other way

@@ -60,7 +60,7 @@ class SaleSessionCopier(
         }
         val consolidatedNotes = sourceSaleHeaders
             .mapNotNull { sourceSaleHeader ->
-                StringUtils.getValueOrNull(sourceSaleHeader.notes)?.let {
+                StringUtils.getMultilineValueOrNull(sourceSaleHeader.notes)?.let {
                     notes -> "${sourceSaleHeader.referenceNumber} - $notes"
                 }
             }

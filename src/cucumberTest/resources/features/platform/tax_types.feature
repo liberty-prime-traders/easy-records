@@ -209,6 +209,19 @@ Feature: Tax types
         "taxTypesToAddOrReactivate": ["{{taxType:GST}}"]
       }
       """
+    And I remember the response field "id" as "jurisdiction"
+    When I DELETE to /secured/tax-types/{{taxType:GST}}
+    Then the response status should be 400
+    And the response error message should be "Tax type is in use and cannot be deleted"
+    And Tax_Type should match example:
+      """json
+      {"name": "GST"}
+      """
+    When I PUT to /secured/jurisdictions with payload:
+      """json
+      {"id": "{{jurisdiction}}", "taxTypesToDiscontinue": ["{{taxType:GST}}"]}
+      """
+    Then the response status should be 200
     When I DELETE to /secured/tax-types/{{taxType:GST}}
     Then the response status should be 400
     And the response error message should be "Tax type is in use and cannot be deleted"

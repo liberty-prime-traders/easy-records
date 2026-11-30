@@ -102,9 +102,9 @@ Feature: Building a sale in a session
         "totals": {"subtotal": 50.00, "receivableTotal": 50.00, "balance": 50.00}
       }
       """
-    When I DELETE to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
+    When I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
       """json
-      {"identity": {"transientId": "{{saleLineIdentity}}"}}
+      {"removals": [{"transientId": "{{saleLineIdentity}}"}]}
       """
     Then the response status should be 200
     And response contains details:
@@ -115,6 +115,63 @@ Feature: Building a sale in a session
     Then response contains details:
       """json
       {"saleLines": [], "totals": {"subtotal": 0}}
+      """
+
+  Scenario: A saved line edited and removed in one request is only removed, releasing its own stock hold
+    Given a product named "Tea" exists
+    And the location product named "Tea" is available
+    And the location product "{{locationProductId:Tea}}" is priced at "40.00"
+    And stock of "{{locationProductId:Tea}}" is delivered by "{{supplierId:Acme Dairy}}" in layers:
+      | quantity | unit cost |
+      | 10       | 15.00     |
+    And I POST to /secured/sale-sessions with payload:
+      """json
+      {"contactId": "{{customerId:Mara Traders}}"}
+      """
+    And I remember the response field "id" as "saleSessionId"
+    And I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
+      """json
+      {
+        "additions": [
+          {"locationProductId": "{{locationProductId:Milk}}", "quantity": 3},
+          {"locationProductId": "{{locationProductId:Tea}}", "quantity": 2}
+        ]
+      }
+      """
+    And I POST to /secured/sale-sessions/{{saleSessionId}}/draft
+    And I remember the response field "saleId" as "saleId"
+    And I remember the response field "saleLines.find { it.quantity == 3 }.identity.id" as "firstLine"
+    And I remember the response field "saleLines.find { it.quantity == 2 }.identity.id" as "secondLine"
+    And StockReservation table should contain exactly these records:
+      """json
+      [
+        {"saleId": "{{saleId}}", "saleLineId": "{{firstLine}}", "storageQuantityReserved": 3},
+        {"saleId": "{{saleId}}", "saleLineId": "{{secondLine}}", "storageQuantityReserved": 2}
+      ]
+      """
+    When I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
+      """json
+      {
+        "updates": [
+          {"identity": {"id": "{{firstLine}}"}, "quantity": 4, "unitId": "{{unitValue}}"},
+          {"identity": {"id": "{{secondLine}}"}, "quantity": 5, "unitId": "{{unitValue}}"}
+        ],
+        "removals": [{"id": "{{secondLine}}"}]
+      }
+      """
+    Then the response status should be 200
+    And response contains details with exact lists:
+      """json
+      {
+        "saleLines": [{"identity": {"id": "{{firstLine}}"}, "quantity": 4, "lineTotal": 40.00}],
+        "totals": {"subtotal": 40.00, "receivableTotal": 40.00}
+      }
+      """
+    And StockReservation table should contain exactly these records:
+      """json
+      [
+        {"saleId": "{{saleId}}", "saleLineId": "{{firstLine}}", "storageQuantityReserved": 3}
+      ]
       """
 
   Scenario: An abandoned session disappears from the open sessions

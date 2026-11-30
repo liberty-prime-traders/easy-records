@@ -77,14 +77,15 @@ it so the UI can warn the cashier when a requested quantity exceeds
 availability; the hard reject happens at `saveDraft` / `confirm` via
 `SaleValidator.guardSufficientStockForSale`.
 
-`SaleSessionLineHandler.removeLine` is a partial exception to the buffered
-model: when a removed line is persisted (`identity.id != null`), the handler
+A removal sent to `SaleSessionLineHandler.applyLineChanges` (`removals`, applied after the
+request's additions and updates so edits to the other lines are kept) is a partial exception
+to the buffered model: when a removed line is persisted (`identity.id != null`), the handler
 eagerly calls `StockReserver.clearBySaleLineIds(...)` so the stock hold is
 released immediately rather than waiting for `saveDraft`. This prevents
 phantom reservations from blocking other customers while the cashier hasn't
 yet committed the edit. The `SaleLineEntity` itself stays buffered — it
 gets dropped at `saveDraft` via `SaleLineSync`. Consequence: abandoning a
-session after `removeLine` leaves the line in DB but with no reservation;
+session after a removal leaves the line in DB but with no reservation;
 re-opening the sale will show the line again and `saveDraft` will re-reserve
 fresh (or fail with insufficient stock if another sale claimed it in the
 interim).

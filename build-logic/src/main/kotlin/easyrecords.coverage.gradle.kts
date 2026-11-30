@@ -46,6 +46,12 @@ fun registerCoverageReportTask(taskName: String, executionTasks: List<String>, r
             mustRunAfter(executionTaskName)
             executionData.from(layout.buildDirectory.file("jacoco/$executionTaskName.exec"))
         }
+        // Parallel workers each write their own exec file; a report merges whichever are present.
+        if (executionTasks.contains("cucumberCoverageTest")) {
+            executionData.from(layout.buildDirectory.dir("jacoco").map { jacocoDirectory ->
+                jacocoDirectory.asFileTree.matching { include("cucumberWorker*.exec") }
+            })
+        }
         classDirectories.setFrom(
             sourceSets.main.get().output.classesDirs.asFileTree.matching {
                 if (coveragePackagePath != null) include("$coveragePackagePath/**")

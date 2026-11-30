@@ -16,15 +16,18 @@ import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.`when`
 import org.springframework.context.ApplicationEventPublisher
 import java.math.BigDecimal
+import java.util.Optional
 import java.util.UUID
 
 class SaleCostRestatementHandlerForKafkaTest {
 
     private val eventPublisher = mock(ApplicationEventPublisher::class.java)
+    private val stockRevisionRepository = mock(StockRevisionRepository::class.java)
     private val saleCostRestatementHandlerForKafka = SaleCostRestatementHandlerForKafka(
-        mock(StockRevisionRepository::class.java), mock(StockMovementFetcher::class.java), eventPublisher
+        stockRevisionRepository, mock(StockMovementFetcher::class.java), eventPublisher
     )
     private val stockRevision = StockRevisionEntity(
         sourceType = StockRevisionSourceType.DELIVERY_LINE,
@@ -79,6 +82,15 @@ class SaleCostRestatementHandlerForKafkaTest {
         saleCostRestatementHandlerForKafka.publish(
             stockRevision, listOf(costChange(MovementType.STOCK_ADJUSTMENT_DECREASE, "5.0000", "4.5000"))
         )
+
+        verify(eventPublisher, never()).publishEvent(any(Any::class.java) ?: Any())
+    }
+
+    @Test
+    fun `a reissue of a revision that moved no sale cost publishes nothing`() {
+        `when`(stockRevisionRepository.findById(stockRevision.id!!)).thenReturn(Optional.of(stockRevision))
+
+        saleCostRestatementHandlerForKafka.reissue(stockRevision.id!!)
 
         verify(eventPublisher, never()).publishEvent(any(Any::class.java) ?: Any())
     }

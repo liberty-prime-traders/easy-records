@@ -72,6 +72,27 @@ object StringUtils {
             .replace("\\s+".toRegex(), " ")
     }
 
+    // Free text such as sale notes: spaces collapse within a line, but the line breaks the user typed stay.
+    fun normalizeMultiline(str: String): String {
+        return str.replace("\u00A0", " ")
+            .replace("\r\n", "\n")
+            .replace("\r", "\n")
+            .lines()
+            .joinToString("\n") { line -> line.trim().replace("[ \t]+".toRegex(), " ") }
+            .trim()
+    }
+
+    fun getMultilineValueOrNull(str: String?): String? {
+        return if (hasValue(str)) normalizeMultiline(str!!) else null
+    }
+
+    fun useMultilineIfProvided(optional: Optional<String>?, existing: String?): String? {
+        if (optional == null) {
+            return existing
+        }
+        return optional.map { getMultilineValueOrNull(it) }.orElse(null)
+    }
+
     fun normalizeForComparison(str: String): String {
         return normalize(str)
             .replace("\\s+".toRegex(), "")

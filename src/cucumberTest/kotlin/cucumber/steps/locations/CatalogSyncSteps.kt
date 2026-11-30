@@ -47,6 +47,13 @@ class CatalogSyncSteps(
     }
   }
 
+  @Given("the id of the location named {string} is remembered as {string}")
+  fun rememberLocationId(featureLocationName: String, keyName: String) {
+    val locationName = CucumberWorker.displayName(featureLocationName)
+    val locationId = checkNotNull(findLocationId(locationName)) { "No location named '$locationName'" }
+    injectContext.rememberText(keyName, locationId.toString())
+  }
+
   @Then("the catalog of location {string} should contain a product matching:")
   fun verifyOtherLocationCatalogContainsProduct(featureLocationName: String, expectedJson: String) {
     val locationName = CucumberWorker.displayName(featureLocationName)

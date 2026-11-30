@@ -76,12 +76,6 @@ class SaleSessionEndpoint(
         @RequestBody lineRequestDto: SaleSessionLineRequestDto,
     ): SaleSessionResponseDto = saleSessionLineHandler.applyLineChanges(sessionId, lineRequestDto)
 
-    @DeleteMapping("{sessionId}/lines")
-    fun removeLine(
-        @PathVariable sessionId: UUID,
-        @RequestBody rowIdentityDto: SaleSessionRowIdentityDto,
-    ): SaleSessionResponseDto = saleSessionLineHandler.removeLine(sessionId, rowIdentityDto)
-
     @PostMapping("{sessionId}/lines/restore")
     fun restoreLine(
         @PathVariable sessionId: UUID,

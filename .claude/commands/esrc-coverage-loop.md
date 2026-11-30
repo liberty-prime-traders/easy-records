@@ -15,7 +15,8 @@ covered by it.
    `locations`). A full dotted package works too. `verify.sh` resolves the package and picks the `.feature` files named
    after the domain; it prints both. If it finds no features, grep `src/cucumberTest/resources/features` for the domain's
    endpoints and pass them with `--features`, comma-separated.
-2. Run `./scripts/verify.sh <domain> [tier] [--features <paths>]`. It prints a verdict, failing tests and the overlap
+2. Run `./scripts/verify.sh <domain> [tier] [--features <paths>] [--workers N]` (`--workers` runs the cucumber side as N
+   parallel workers, 1 to 15, and merges their coverage; use it when the features are many or the whole suite runs). It prints a verdict, failing tests and the overlap
    table with uncovered line ranges; the full log is `build/verify.log`. Read the log only when the verdict is not green.
 3. A failing test that needs infrastructure (Postgres, Kafka unreachable) is an environment problem: report it, do not
    "fix" the code, and carry on with the table.

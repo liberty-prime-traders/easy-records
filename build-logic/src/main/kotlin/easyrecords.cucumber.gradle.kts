@@ -117,11 +117,29 @@ check(cucumberWorkerCount in 1..15) {
     "cucumber.workers must be between 1 and 15 (one Redis database per worker), got $cucumberWorkerCount"
 }
 
-val cucumberFeaturePaths: List<String> = file("src/cucumberTest/resources/features").walkTopDown()
+val cucumberFeaturesRoot = file("src/cucumberTest/resources/features")
+
+// -Pcucumber.folder=<path> limits the parallel run to one folder, given relative to the features root
+// (locations/retail/stock_revision) or to the project. The selected files are still split among the workers.
+val cucumberFolderFilter: String? = (findProperty("cucumber.folder") as String?)?.trim()?.trim('/')?.takeIf { it.isNotEmpty() }
+val cucumberFolderRoot: File? = cucumberFolderFilter?.let { folderPath ->
+    listOf(File(cucumberFeaturesRoot, folderPath), File(projectDir, folderPath)).firstOrNull { it.isDirectory }
+        ?: throw GradleException("cucumber.folder '$folderPath' is not a folder under $cucumberFeaturesRoot or the project")
+}
+
+// -Pcucumber.featurePaths=<path,path> limits the parallel run to those files (project-relative), used by verify.sh.
+val cucumberFeatureListFilter: List<String>? = (findProperty("cucumber.featurePaths") as String?)
+    ?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }
+
+val cucumberFeaturePaths: List<String> = (cucumberFolderRoot ?: cucumberFeaturesRoot).walkTopDown()
     .filter { it.isFile && it.name.endsWith(".feature") }
     .map { it.relativeTo(projectDir).path }
+    .filter { cucumberFeatureListFilter == null || it in cucumberFeatureListFilter }
     .sorted()
     .toList()
+    .also { selectedPaths ->
+        check(selectedPaths.isNotEmpty()) { "cucumber.folder '$cucumberFolderFilter' holds no .feature files" }
+    }
 
 // Seconds per feature file, written by the cucumberDurations task from the latest test results. Without the file,
 // every feature counts the same and the split is by count.

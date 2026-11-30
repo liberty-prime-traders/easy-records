@@ -47,3 +47,27 @@ Feature: Fiscal periods
       """json
       {"name": "Trial Period", "closedAt": null}
       """
+
+  @regular-fiscal-period @past-fiscal-periods
+  Scenario: Closing a period that has ended closes it and leaves the current period open
+    Given the past fiscal period is named "Ended Period"
+    And I GET from /secured/fiscal-periods
+    And response contains item with details:
+      """json
+      {"name": "Ended Period", "closable": true, "closedAt": null, "closedBy": null}
+      """
+    When I close the past fiscal period
+    Then the response status should be 200
+    And response contains details:
+      """json
+      [{"name": "Ended Period", "closable": false, "current": false, "closedBy": "Fake Organization User"}]
+      """
+    When I GET from /secured/fiscal-periods
+    Then response contains item with details:
+      """json
+      {"name": "Ended Period", "closable": false, "closedBy": "Fake Organization User"}
+      """
+    And response contains item with details:
+      """json
+      {"current": true, "closedAt": null, "closedBy": null}
+      """

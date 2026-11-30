@@ -342,3 +342,9 @@ Feature: Unit groups
         {"id": "{{unitGroup}}", "name": "Test Unit Group"}
       ]
       """
+    When I DELETE to /secured/unitvalues/{{unitValue}}
+    Then the response status should be 204
+    When I DELETE to /secured/unitgroups/{{unitGroup}}
+    Then the response status should be 204
+    And Unit_Group should not exist in database with id {{unitGroup}}
+    And Unit_Value should not exist in database with id {{unitValue}}
