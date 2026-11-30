@@ -115,7 +115,7 @@ organization user by default.
 ## Request steps
 
 One generic step set sends every request (`RequestSteps`). The method is `GET|POST|PUT|DELETE|PATCH`, the path may carry
-`{{key}}` placeholders and a query string (`/secured/admin-data/sale-activity/backfill?dryRun=true`).
+`{{key}}` placeholders and a query string (`/path?key=value`).
 
 | Intent | Write | Notes |
 |--------|-------|-------|

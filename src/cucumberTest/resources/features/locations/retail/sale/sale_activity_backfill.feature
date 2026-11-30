@@ -45,10 +45,14 @@ Feature: Writing sale history for sales saved before activity was recorded
       """
     And Sale activity table should have no records in database
     When I am authenticated as a platform admin
-    And I POST to /secured/admin-data/sale-activity/backfill?dryRun=true
-    Then the response status should be 204
+    And I POST to /secured/admin-data/sale-activity/backfill/preview
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {"locations": [{"saleCount": 1, "salesWithoutAuditHistoryCount": 0, "activityRowCount": 3}]}
+      """
     And Sale activity table should have no records in database
-    When I POST to /secured/admin-data/sale-activity/backfill?dryRun=false
+    When I POST to /secured/admin-data/sale-activity/backfill
     Then the response status should be 204
     And Sale activity table should contain exactly these records:
       """json
@@ -73,7 +77,7 @@ Feature: Writing sale history for sales saved before activity was recorded
         }
       ]
       """
-    When I POST to /secured/admin-data/sale-activity/backfill?dryRun=false
+    When I POST to /secured/admin-data/sale-activity/backfill
     Then the response status should be 204
     And Sale activity table should have exactly 3 records in database
     And the Sale activity rows of sale "{{saleId}}" should share one session
@@ -114,7 +118,7 @@ Feature: Writing sale history for sales saved before activity was recorded
       """
     And Sale activity table should have no records in database
     When I am authenticated as a platform admin
-    And I POST to /secured/admin-data/sale-activity/backfill?dryRun=false
+    And I POST to /secured/admin-data/sale-activity/backfill
     Then the response status should be 204
     And Sale activity table should contain exactly these records:
       """json
@@ -192,7 +196,7 @@ Feature: Writing sale history for sales saved before activity was recorded
     And I POST to /secured/sale-sessions/{{saleSessionId}}/confirm
     And Sale activity table should have no records in database
     When I am authenticated as a platform admin
-    And I POST to /secured/admin-data/sale-activity/backfill?dryRun=false
+    And I POST to /secured/admin-data/sale-activity/backfill
     Then the response status should be 204
     And Sale activity table should contain exactly these records:
       """json
@@ -270,7 +274,7 @@ Feature: Writing sale history for sales saved before activity was recorded
       """
     And Sale activity table should have no records in database
     When I am authenticated as a platform admin
-    And I POST to /secured/admin-data/sale-activity/backfill?dryRun=false
+    And I POST to /secured/admin-data/sale-activity/backfill
     Then the response status should be 204
     And Sale should exist in database with id {{saleId}} and options:
       """json
@@ -318,7 +322,7 @@ Feature: Writing sale history for sales saved before activity was recorded
       """
     And Sale activity table should have no records in database
     When I am authenticated as a platform admin
-    And I POST to /secured/admin-data/sale-activity/backfill?dryRun=false
+    And I POST to /secured/admin-data/sale-activity/backfill
     Then the response status should be 204
     And Sale should exist in database with id {{saleId}} and options:
       """json
@@ -380,7 +384,7 @@ Feature: Writing sale history for sales saved before activity was recorded
     And Sale table should have exactly 3 records in database
     And Sale activity table should have no records in database
     When I am authenticated as a platform admin
-    And I POST to /secured/admin-data/sale-activity/backfill?dryRun=false
+    And I POST to /secured/admin-data/sale-activity/backfill
     Then the response status should be 204
     And Sale activity table should contain exactly these records:
       """json
@@ -468,7 +472,7 @@ Feature: Writing sale history for sales saved before activity was recorded
     And I POST to /secured/sale-sessions/{{saleSessionId}}/draft
     And Sale activity table should have no records in database
     When I am authenticated as a platform admin
-    And I POST to /secured/admin-data/sale-activity/backfill?dryRun=false
+    And I POST to /secured/admin-data/sale-activity/backfill
     Then the response status should be 204
     And Sale activity table should contain exactly these records:
       """json
@@ -526,7 +530,7 @@ Feature: Writing sale history for sales saved before activity was recorded
     And I POST to /secured/sale-sessions/{{saleSessionId}}/draft
     And Sale activity table should have no records in database
     When I am authenticated as a platform admin
-    And I POST to /secured/admin-data/sale-activity/backfill?dryRun=false
+    And I POST to /secured/admin-data/sale-activity/backfill
     Then the response status should be 204
     And Sale activity table should contain exactly these records:
       """json
@@ -600,7 +604,7 @@ Feature: Writing sale history for sales saved before activity was recorded
     And I POST to /secured/sale-sessions/{{saleSessionId}}/draft
     And Sale activity table should have no records in database
     When I am authenticated as a platform admin
-    And I POST to /secured/admin-data/sale-activity/backfill?dryRun=false
+    And I POST to /secured/admin-data/sale-activity/backfill
     Then the response status should be 204
     And Sale activity table should contain exactly these records:
       """json
@@ -675,7 +679,7 @@ Feature: Writing sale history for sales saved before activity was recorded
       """
     And Sale activity table should have no records in database
     When I am authenticated as a platform admin
-    And I POST to /secured/admin-data/sale-activity/backfill?dryRun=false
+    And I POST to /secured/admin-data/sale-activity/backfill
     Then the response status should be 204
     And Sale activity table should contain exactly these records:
       """json
@@ -741,7 +745,7 @@ Feature: Writing sale history for sales saved before activity was recorded
       """
     And Sale activity table should have no records in database
     When I am authenticated as a platform admin
-    And I POST to /secured/admin-data/sale-activity/backfill?dryRun=false
+    And I POST to /secured/admin-data/sale-activity/backfill
     Then the response status should be 204
     And Sale activity table should contain exactly these records:
       """json
@@ -798,7 +802,7 @@ Feature: Writing sale history for sales saved before activity was recorded
     And I remember the response field "referenceNumber" as "saleReference"
     And Sale activity table should have no records in database
     When I am authenticated as a platform admin
-    And I POST to /secured/admin-data/sale-activity/backfill?dryRun=false
+    And I POST to /secured/admin-data/sale-activity/backfill
     Then the response status should be 204
     And Sale activity table should contain exactly these records:
       """json
@@ -880,7 +884,7 @@ Feature: Writing sale history for sales saved before activity was recorded
     And I remember the response field "saleId" as "saleId"
     And Sale activity table should have exactly 3 records in database
     When I am authenticated as a platform admin
-    And I POST to /secured/admin-data/sale-activity/backfill?dryRun=false
+    And I POST to /secured/admin-data/sale-activity/backfill
     Then the response status should be 204
     And Sale activity table should contain exactly these records:
       """json

@@ -398,8 +398,6 @@ Two distinct mechanisms protect inventory:
   lines included. A partial unique index allows one `ACTIVE` row per `sale_line_id`; `REPLACED` is the status a restated row
   takes, and no flow writes it yet. Drafts keep `cogsTotal = null` and have no cost row; a void leaves both untouched. The cost record
   is what readers use; the `cogs_total` column is still written until it is dropped.
-- `SaleLineCogsBackfillStore` (`sale/api`) is the only way another domain reads lines missing a cost row or inserts
-  backfilled `sale_line_cogs` rows; the one-off copy itself lives in `sale_cogs_backfill/`.
 - A layer stores its totals (`batch_cost`, `cost_remaining`); `StockEntryEntity.unitCost` is a rate per storage unit at
   scale 10 for display and grouping only, and a total is never recovered by multiplying it by a quantity.
 - `SaleConfirmedEvent` and `SaleVoidedEvent` carry `cogsTotal`, summed from the persisted lines by

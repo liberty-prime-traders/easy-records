@@ -23,15 +23,21 @@ class SaleActivityBackfiller(
 
     private val log = LoggerFactory.getLogger(javaClass)
 
-    fun startBackfillAllLocations(dryRun: Boolean) {
+    fun startBackfillAllLocations() {
         asyncExecutor.execute {
             ServiceAccountContext.runWithServiceAccount(ServiceAccount.RECORD_INITIALIZER) {
-                backfillAllLocations(dryRun)
+                backfillAllLocations(dryRun = false)
             }
         }
     }
 
-    private fun backfillAllLocations(dryRun: Boolean) {
+    // Runs on the request thread so the counts can be answered; it reads the sales without activity, writes nothing.
+    fun previewAllLocations(): SaleActivityBackfillOutcome =
+        ServiceAccountContext.runWithServiceAccount<SaleActivityBackfillOutcome>(ServiceAccount.RECORD_INITIALIZER) {
+            backfillAllLocations(dryRun = true)
+        }
+
+    private fun backfillAllLocations(dryRun: Boolean): SaleActivityBackfillOutcome {
         val locations = locationService.getAllLocationDtos()
         log.info("Sale activity backfill started for {} location(s), dryRun={}", locations.size, dryRun)
 
@@ -59,6 +65,7 @@ class SaleActivityBackfiller(
             "Sale activity backfill finished\n{}",
             SaleActivityBackfillLogFormatter.formatSummary(results, failedLocationNames, dryRun)
         )
+        return SaleActivityBackfillOutcome(results, failedLocationNames)
     }
 
     private fun backfillLocation(location: LocationDto, dryRun: Boolean): SaleActivityBackfillResult =

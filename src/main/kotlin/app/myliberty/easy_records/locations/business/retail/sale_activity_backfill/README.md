@@ -5,11 +5,13 @@ Envers audit tables. It owns no tables.
 
 ## Entry point
 
-- `SaleActivityBackfiller.startBackfillAllLocations(dryRun)` (`api/`), reached through
-  `POST secured/admin-data/sale-activity/backfill?dryRun=true|false` (organization admin, no location header needed).
-  The endpoint answers 204 and the work runs asynchronously under the record-initializer service account.
-- Run with `dryRun=true` first: it reads and counts exactly what a real run would write, writes nothing, and reports the
-  sales that have no audit history.
+- `SaleActivityBackfiller.startBackfillAllLocations()` (`api/`), reached through
+  `POST secured/admin-data/sale-activity/backfill` (organization admin, no location header needed). The endpoint
+  answers 204 and the work runs asynchronously under the record-initializer service account.
+- `SaleActivityBackfiller.previewAllLocations()` is `POST secured/admin-data/sale-activity/backfill/preview`. It reads
+  and counts exactly what a real run would write, writes nothing, and answers 200 with one entry per location (sales
+  without activity, sales with no audit history, rows to write) plus the names of locations that failed. It runs on the
+  request thread, so it takes as long as a real run's reads.
 
 ## What is recovered
 
@@ -59,8 +61,9 @@ Envers audit tables. It owns no tables.
 
 ## Reading the result
 
-Completion is read from the application log: one block per location and a final summary listing each location as
-`OK` or `FAILED`, with sales scanned, sales with no audit history and rows written (or to write, for a dry run).
+Completion of a real run is read from the application log: one block per location and a final summary listing each
+location as `OK` or `FAILED`, with sales scanned, sales with no audit history and rows written. A preview returns the
+same counts in its response and logs them too.
 
 ## Lifetime
 
