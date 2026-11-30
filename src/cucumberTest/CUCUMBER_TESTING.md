@@ -43,6 +43,8 @@ the last run), and evenly by count when it is missing.
 
 **`@consumes-from-kafka`** — tests the full event pipeline. The application's listeners are started before the scenario, consumer offsets are reset to latest, and the test asserts the downstream effect (e.g. a product was synced to the location catalog). Slower and heavier than publish tests.
 
+**`@sale-activity-suppressed`** — `SaleActivityRepository` is a Spring spy in the shared context. For this tag `saveAll` is swallowed, so sales are made with no `sale_activity` rows while the Envers audit tables still fill; reads stay real. The spy is reset after the scenario. Used by the sale activity backfill feature.
+
 Other tags: `@ignore` to skip everywhere.
 
 ---
