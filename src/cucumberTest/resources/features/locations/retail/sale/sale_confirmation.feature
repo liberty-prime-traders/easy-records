@@ -87,6 +87,20 @@ Feature: Confirming a sale
         "netBalance": 0
       }
       """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {
+          "action": "PAYMENT_ADDED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId}}",
+          "details": {"paymentMethod": "Till", "amount": "KES 30.00"}
+        },
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"}
+      ]
+      """
 
   Scenario: A sale confirmed with nothing paid leaves the whole amount owed by the customer
     When I POST to /secured/sale-sessions/{{saleSessionId}}/confirm
@@ -140,6 +154,14 @@ Feature: Confirming a sale
         "netBalance": 30
       }
       """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"}
+      ]
+      """
 
   Scenario: Selling more than is on the shelf is refused and nothing is written
     Given I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
@@ -156,3 +178,12 @@ Feature: Confirming a sale
     And Sale table should have exactly 0 records in database
     And LedgerEntryGroup table should have exactly 1 records in database
     And the location product named "Milk" should have "12" on hand
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": null},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": null},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "saleId": null},
+        {"action": "SALE_CONFIRMED", "outcome": "FAILED", "saleId": null, "failureCode": "SAL08"}
+      ]
+      """

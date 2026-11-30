@@ -29,6 +29,7 @@ dependencies {
     implementation(libs.guava)
     implementation(libs.caffeine)
     implementation(libs.spring.boot.starter.cache)
+    implementation(libs.spring.boot.starter.aop)
 
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.security.config)

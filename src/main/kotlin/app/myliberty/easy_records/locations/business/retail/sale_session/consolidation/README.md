@@ -199,6 +199,12 @@ saved, not at the source payment's date (the void of the source payment is dated
 new session. A stock shortage fails the save, which rolls the whole transaction back, so the sources and the pending session
 are as they were.
 
+**Activity rows on generate** (`ConsolidationActivityRecorder.recordGenerated`). Each source line gets one row on its own
+sale: `LINE_CONSOLIDATED` ("moved to" the new sale) when it was carried into a merged line, `LINE_REMOVED` ("left out of")
+when it was not. For a product the cashier reviewed, a source line is carried only if a line from that source sale is still
+on the pending form (`ReviewedProductLines.carriesSourceLine`). So removing one sale's line on the form leaves that line out,
+even when the product survives through another sale's line. Each merged line gets one `LINE_CONSOLIDATED` row on the new sale, with a distribution only across the source lines it carried.
+
 **After the commit only.** `ConsolidationSessionCleanup` deletes the open sessions of the source sales and the pending session,
 then saves the new session to Redis, in a `TransactionSynchronization.afterCommit`, so a rolled-back Generate never leaves
 Redis pointing at a sale that does not exist. A delete that fails is logged only, since the session expires by itself. A save

@@ -2,8 +2,8 @@ package app.myliberty.easy_records.cucumber.steps.organizations.core.contact
 
 import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
+import app.myliberty.easy_records.cucumber.support.context.OrganizationCoreKey
 import app.myliberty.easy_records.cucumber.support.context.ResponseContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.When
 import java.math.BigDecimal
@@ -33,14 +33,14 @@ class ContactLedgerSteps(
   }
 
   private fun declareOpeningBalance(openingBalanceRequest: Map<String, BigDecimal>) {
-    val contactId = injectContext.get(TransientKey.CONTACT)
+    val contactId = injectContext.get(OrganizationCoreKey.CONTACT)
     val response = apiClient.post("/secured/contact-opening-balances/$contactId", openingBalanceRequest)
     check(response.statusCode == 200) {
       "Opening balance fixture failed: ${response.statusCode} ${response.asString()}"
     }
   }
 
-  private fun ledgerPath() = "/secured/contacts/${injectContext.get(TransientKey.CONTACT)}/ledger"
+  private fun ledgerPath() = "/secured/contacts/${injectContext.get(OrganizationCoreKey.CONTACT)}/ledger"
 
   private fun ledgerPageRequest(previousCursor: String, requestedSize: Int) = mapOf(
     "previousCursor" to previousCursor,

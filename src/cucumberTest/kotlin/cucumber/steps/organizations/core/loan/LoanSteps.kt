@@ -7,7 +7,7 @@ import app.myliberty.easy_records.cucumber.support.AuthenticatedRequestFactory
 import app.myliberty.easy_records.cucumber.support.LedgerRowReader
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
 import app.myliberty.easy_records.cucumber.support.context.ResponseContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
+import app.myliberty.easy_records.cucumber.support.context.OrganizationCoreKey
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactInsertDto
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactType
 import app.myliberty.easy_records.organizations.business.core.contact.api.IdentityType
@@ -52,7 +52,7 @@ class LoanSteps(
   @Given("a loan of {string} from the lender exists")
   fun createLoan(amount: String) {
     val loanCreateRequest = mapOf(
-      "lenderContactReference" to injectContext.findString(TransientKey.CONTACT_REFERENCE),
+      "lenderContactReference" to injectContext.findString(OrganizationCoreKey.CONTACT_REFERENCE),
       "assetAccountCode" to cashAccountCode,
       "amount" to BigDecimal(amount),
       "loanDate" to today().toString()
@@ -62,19 +62,19 @@ class LoanSteps(
 
   @Given("a repayment of {string} against the loan exists")
   fun createRepayment(amount: String) {
-    val loanId = injectContext.get(TransientKey.LOAN).toString()
+    val loanId = injectContext.get(OrganizationCoreKey.LOAN).toString()
     rememberLoan(apiClient.post("/secured/loans/repayments", repaymentRequest(loanId, amount)))
   }
 
   @Given("the loan has been voided")
   fun voidLoan() {
-    val loanVoidRequest = mapOf("loanId" to injectContext.get(TransientKey.LOAN).toString())
+    val loanVoidRequest = mapOf("loanId" to injectContext.get(OrganizationCoreKey.LOAN).toString())
     rememberLoan(apiClient.post("/secured/loans/void", loanVoidRequest))
   }
 
   @Given("the repayment has been voided")
   fun voidRepayment() {
-    val repaymentVoidRequest = mapOf("repaymentId" to injectContext.get(TransientKey.REPAYMENT).toString())
+    val repaymentVoidRequest = mapOf("repaymentId" to injectContext.get(OrganizationCoreKey.REPAYMENT).toString())
     rememberLoan(apiClient.post("/secured/loans/repayments/void", repaymentVoidRequest))
   }
 
@@ -89,7 +89,7 @@ class LoanSteps(
   fun raceTwoRepayments(roundCount: Int, repaymentAmount: String, loanAmount: String) {
     concurrentRoundStatusCodes = (1..roundCount).map {
       createLoan(loanAmount)
-      val freshLoanId = injectContext.get(TransientKey.LOAN).toString()
+      val freshLoanId = injectContext.get(OrganizationCoreKey.LOAN).toString()
       val repaymentRequest = repaymentRequest(freshLoanId, repaymentAmount)
       submitSimultaneously(
         { postStatusCode("/secured/loans/repayments", repaymentRequest) },
@@ -102,7 +102,7 @@ class LoanSteps(
   fun raceRepaymentAgainstLoanVoid(roundCount: Int, repaymentAmount: String, loanAmount: String) {
     concurrentRoundStatusCodes = (1..roundCount).map {
       createLoan(loanAmount)
-      val freshLoanId = injectContext.get(TransientKey.LOAN).toString()
+      val freshLoanId = injectContext.get(OrganizationCoreKey.LOAN).toString()
       val repaymentRequest = repaymentRequest(freshLoanId, repaymentAmount)
       val loanVoidRequest = mapOf("loanId" to freshLoanId, "reason" to "race")
       submitSimultaneously(
@@ -152,22 +152,22 @@ class LoanSteps(
     )
     val response = apiClient.post("/secured/contacts", contactInsertDto)
     check(response.statusCode == 200) { "Failed to create contact '$companyName': ${response.asString()}" }
-    injectContext.store(TransientKey.CONTACT, ResponseContext.idFromResponse(response))
-    injectContext.storeText(TransientKey.CONTACT_REFERENCE, response.jsonPath().getString("referenceNumber"))
+    injectContext.store(OrganizationCoreKey.CONTACT, ResponseContext.idFromResponse(response))
+    injectContext.storeText(OrganizationCoreKey.CONTACT_REFERENCE, response.jsonPath().getString("referenceNumber"))
   }
 
   private fun rememberLoan(response: Response) {
     check(response.statusCode == 200) { "Loan fixture failed: ${response.statusCode} ${response.asString()}" }
     val loanJson = response.jsonPath()
-    injectContext.store(TransientKey.LOAN, UUID.fromString(loanJson.getString("id")))
-    injectContext.storeText(TransientKey.LOAN_REFERENCE, loanJson.getString("referenceNumber"))
+    injectContext.store(OrganizationCoreKey.LOAN, UUID.fromString(loanJson.getString("id")))
+    injectContext.storeText(OrganizationCoreKey.LOAN_REFERENCE, loanJson.getString("referenceNumber"))
     val activeRepaymentIds = loanJson.getList<String>("repayments.findAll { it.void == null }.id")
     activeRepaymentIds.lastOrNull()?.let { latestActiveRepaymentId ->
-      injectContext.store(TransientKey.REPAYMENT, UUID.fromString(latestActiveRepaymentId))
+      injectContext.store(OrganizationCoreKey.REPAYMENT, UUID.fromString(latestActiveRepaymentId))
     }
     val activeRepaymentReferences = loanJson.getList<String>("repayments.findAll { it.void == null }.referenceNumber")
     activeRepaymentReferences.lastOrNull()?.let { latestActiveRepaymentReference ->
-      injectContext.storeText(TransientKey.REPAYMENT_REFERENCE, latestActiveRepaymentReference)
+      injectContext.storeText(OrganizationCoreKey.REPAYMENT_REFERENCE, latestActiveRepaymentReference)
     }
   }
 

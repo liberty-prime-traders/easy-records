@@ -13,8 +13,4 @@ import org.junit.platform.suite.api.Suite
   key = Constants.GLUE_PROPERTY_NAME,
   value = "app.myliberty.easy_records.cucumber"
 )
-@ConfigurationParameter(
-  key = Constants.PLUGIN_PROPERTY_NAME,
-  value = "pretty, html:build/reports/cucumber.html, json:build/reports/cucumber.json"
-)
 class RunCucumberTest

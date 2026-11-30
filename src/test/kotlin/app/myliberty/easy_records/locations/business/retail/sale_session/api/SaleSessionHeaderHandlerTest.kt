@@ -2,6 +2,7 @@ package app.myliberty.easy_records.locations.business.retail.sale_session.api
 
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleUpdater
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionStore
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionUpdateFinalizer
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionValidator
@@ -34,6 +35,7 @@ class SaleSessionHeaderHandlerTest {
         contactService = mock(ContactService::class.java),
         saleSessionUpdateFinalizer = saleSessionUpdateFinalizer,
         saleUpdater = saleUpdater,
+        saleActivityRecorder = mock(SaleActivityRecorder::class.java),
     )
 
     private val savedSaleId = UUID.randomUUID()

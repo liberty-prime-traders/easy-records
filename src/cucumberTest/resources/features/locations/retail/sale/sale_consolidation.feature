@@ -68,6 +68,72 @@ Feature: Combining several sales of one customer into one
       """json
       {"status": "VOIDED"}
       """
+    And I remember the response field "saleId" as "saleId"
+    And I remember the response field "referenceNumber" as "saleReference"
+    And Sale activity should match example:
+      """json
+      {
+        "action": "CONSOLIDATION_GENERATED",
+        "outcome": "SUCCEEDED",
+        "saleId": "{{saleId->2}}",
+        "details": {"consolidatedSales": "{{saleReference->0}}, {{saleReference->1}}"}
+      }
+      """
+    And Sale activity should match example:
+      """json
+      {
+        "action": "CONSOLIDATION_STARTED",
+        "outcome": "SUCCEEDED",
+        "saleId": "{{saleId->0}}",
+        "details": {"consolidating": "{{saleReference->0}}, {{saleReference->1}}"}
+      }
+      """
+    And Sale activity should match example:
+      """json
+      {
+        "action": "LINE_CONSOLIDATED",
+        "saleId": "{{saleId->0}}",
+        "details": {
+          "product": "{{locationProductReference:Milk}} - Milk",
+          "quantity": "3 Pieces",
+          "movedTo": "{{saleReference->2}}",
+          "combinedWith": "4 Pieces from {{saleReference->1}}",
+          "total": "7 Pieces"
+        }
+      }
+      """
+    And Sale activity should match example:
+      """json
+      {
+        "action": "LINE_CONSOLIDATED",
+        "saleId": "{{saleId->2}}",
+        "details": {
+          "product": "{{locationProductReference:Milk}} - Milk",
+          "distribution": "3 Pieces ({{saleReference->0}}) + 4 Pieces ({{saleReference->1}}) = 7 Pieces"
+        }
+      }
+      """
+    And I remember the response field "id" as "saleSessionId"
+    When I GET from /secured/sale-sessions/{{saleSessionId}}/activity
+    Then the response status should be 200
+    And response contains no item with details:
+      """json
+      {"details": [{"key": "movedTo", "value": "{{saleReference->2}}"}]}
+      """
+    And response contains item with details:
+      """json
+      {
+        "action": "LINE_CONSOLIDATED",
+        "details": [
+          {"key": "product", "value": "{{locationProductReference:Milk}} - Milk", "layout": "INLINE"},
+          {
+            "key": "distribution",
+            "value": "3 Pieces ({{saleReference->0}}) + 4 Pieces ({{saleReference->1}}) = 7 Pieces",
+            "layout": "BLOCK"
+          }
+        ]
+      }
+      """
     And Sale table should have exactly 3 records in database
     And the location product named "Milk" should have "12" on hand
     And the ledger entries of source type "SALE_VOID" for "{{saleReference->0}}" should be exactly:
@@ -91,6 +157,23 @@ Feature: Combining several sales of one customer into one
       | 002.001         | Accounts Payable   | 48.00   |
       | 002             | Liabilities        | 48.00   |
     And no other account should have a balance
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """
 
   Scenario: Confirming the combined sale takes the stock out once and owes the customer the sum
     Given I POST to /secured/sale-sessions/consolidate with payload:
@@ -98,6 +181,7 @@ Feature: Combining several sales of one customer into one
       {"saleIds": ["{{saleId->0}}", "{{saleId->1}}"]}
       """
     And I remember the response field "id" as "saleSessionId"
+    And I remember the response field "saleId" as "saleId"
     When I POST to /secured/sale-sessions/{{saleSessionId}}/confirm
     Then the response status should be 200
     And response contains details:
@@ -140,6 +224,24 @@ Feature: Combining several sales of one customer into one
         "netBalance": 70
       }
       """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """
 
   Scenario: Sales of different customers cannot be combined and nothing is voided
     Given a sale customer named "Zed Stores" exists
@@ -175,3 +277,31 @@ Feature: Combining several sales of one customer into one
       """
     And the location product named "Milk" should have "4" on hand
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {
+          "action": "CONSOLIDATION_STARTED",
+          "outcome": "FAILED",
+          "saleId": "{{saleId->0}}",
+          "failureCode": "CON02",
+          "failureMessage": "Sales for different customers cannot be consolidated"
+        },
+        {
+          "action": "CONSOLIDATION_STARTED",
+          "outcome": "FAILED",
+          "saleId": "{{saleId->2}}",
+          "failureCode": "CON02",
+          "failureMessage": "Sales for different customers cannot be consolidated"
+        }
+      ]
+      """

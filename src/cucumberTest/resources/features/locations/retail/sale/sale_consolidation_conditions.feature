@@ -77,6 +77,24 @@ Feature: What stops sales from being combined, and what a combination leaves beh
         }
       ]
       """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DATE_SOLD_CHANGED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED"}
+      ]
+      """
 
   Scenario: A voided sale cannot be combined and the other draft is left alone
     And I POST to /secured/sale-sessions with payload:
@@ -158,6 +176,21 @@ Feature: What stops sales from being combined, and what a combination leaves beh
       """
     And the location product named "Milk" should have "12" on hand
     And exactly 1 "SALE_VOID" ledger group should have been posted
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_OPENED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_VOIDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON03", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON03", "saleId": "{{saleId->1}}"}
+      ]
+      """
 
   Scenario: One sale, or more than twenty, is refused before anything is touched
     And a sale session for "{{customerId:Mara Traders}}" has "3" of "{{locationProductId:Milk}}"
@@ -254,6 +287,45 @@ Feature: What stops sales from being combined, and what a combination leaves beh
     And the location product named "Milk" should have "12" on hand
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {
+          "action": "CONSOLIDATION_STARTED",
+          "outcome": "FAILED",
+          "failureCode": "CON01",
+          "saleId": "{{saleId->0}}",
+          "failureMessage": "Select between 2 and 20 sales to consolidate"
+        },
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON01"}
+      ]
+      """
 
   Scenario: A walk-in customer's sale cannot be combined
     Given I GET from /secured/contacts
@@ -340,6 +412,31 @@ Feature: What stops sales from being combined, and what a combination leaves beh
     And the location product named "Milk" should have "12" on hand
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {
+          "action": "CONSOLIDATION_STARTED",
+          "outcome": "FAILED",
+          "failureCode": "CON04",
+          "saleId": "{{saleId->0}}",
+          "failureMessage": "Walk-in sales cannot be consolidated"
+        },
+        {
+          "action": "CONSOLIDATION_STARTED",
+          "outcome": "FAILED",
+          "failureCode": "CON04",
+          "saleId": "{{saleId->1}}",
+          "failureMessage": "Walk-in sales cannot be consolidated"
+        }
+      ]
+      """
 
   Scenario: Stock cannot be lowered below what drafts hold, and the drafts and their stock holds are untouched
     And a sale session for "{{customerId:Mara Traders}}" has "6" of "{{locationProductId:Milk}}"
@@ -412,6 +509,17 @@ Feature: What stops sales from being combined, and what a combination leaves beh
       """
     And the location product named "Milk" should have "12" on hand
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"}
+      ]
+      """
 
   Scenario: A payment added to a source while the issue is open makes generating refuse and changes nothing more
     And I POST to /secured/sale-sessions with payload:
@@ -548,6 +656,37 @@ Feature: What stops sales from being combined, and what a combination leaves beh
     And the location product named "Milk" should have "9" on hand
     And no "SALE_VOID" ledger group should exist
     And exactly 1 "SALE" ledger group should have been posted
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "details": {"changed": false}},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "SALE_OPENED", "outcome": "SUCCEEDED"},
+        {"action": "PAYMENT_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "details": {"changed": false}},
+        {
+          "action": "CONSOLIDATION_GENERATED",
+          "outcome": "FAILED",
+          "failureCode": "CON06",
+          "saleId": "{{saleId->0}}",
+          "sessionId": "{{pendingSessionId}}"
+        },
+        {
+          "action": "CONSOLIDATION_GENERATED",
+          "outcome": "FAILED",
+          "failureCode": "CON06",
+          "saleId": "{{saleId->1}}",
+          "sessionId": "{{pendingSessionId}}"
+        }
+      ]
+      """
 
   Scenario: A confirmed source voided while the issue is open makes generating refuse and changes nothing more
     And I POST to /secured/sale-sessions with payload:
@@ -680,6 +819,37 @@ Feature: What stops sales from being combined, and what a combination leaves beh
       """
     And the location product named "Milk" should have "12" on hand
     And exactly 1 "SALE_VOID" ledger group should have been posted
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "details": {"changed": false}},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "SALE_OPENED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_VOIDED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "details": {"changed": false}},
+        {
+          "action": "CONSOLIDATION_GENERATED",
+          "outcome": "FAILED",
+          "failureCode": "CON06",
+          "saleId": "{{saleId->0}}",
+          "sessionId": "{{pendingSessionId}}"
+        },
+        {
+          "action": "CONSOLIDATION_GENERATED",
+          "outcome": "FAILED",
+          "failureCode": "CON06",
+          "saleId": "{{saleId->1}}",
+          "sessionId": "{{pendingSessionId}}"
+        }
+      ]
+      """
 
   Scenario: A clean product deactivated after the form opened refuses generating and changes nothing
     Given I POST to /secured/sale-sessions with payload:
@@ -817,3 +987,33 @@ Feature: What stops sales from being combined, and what a combination leaves beh
       """
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "details": {"changed": false}},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "details": {"changed": false}},
+        {
+          "action": "CONSOLIDATION_GENERATED",
+          "outcome": "FAILED",
+          "failureCode": "CON05",
+          "saleId": "{{saleId->0}}",
+          "sessionId": "{{pendingSessionId}}"
+        },
+        {
+          "action": "CONSOLIDATION_GENERATED",
+          "outcome": "FAILED",
+          "failureCode": "CON05",
+          "saleId": "{{saleId->1}}",
+          "sessionId": "{{pendingSessionId}}"
+        }
+      ]
+      """

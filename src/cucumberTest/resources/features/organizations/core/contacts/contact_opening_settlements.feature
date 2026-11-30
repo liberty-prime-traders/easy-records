@@ -169,7 +169,7 @@ Feature: Contact opening settlements
     And I void the latest settlement with reason "Entered twice"
     When I void the latest settlement with reason "Entered twice"
     Then the response status should be 400
-    And the settlement error message should be "Contact opening settlement {{settlementReference}} is already voided"
+    And the response error message should be "Contact opening settlement {{openingSettlementReference}} is already voided"
     And Contact_Opening_Settlement_Void table should contain exactly these records:
       """json
       [{"reason": "Entered twice"}]

@@ -89,14 +89,8 @@ registerCucumberLaneTask(
     "Runs cucumber kafka consumer scenarios."
 )
 
-registerCucumberLaneTask(
-    "cucumberRegressionTest",
-    "not @ignore",
-    "Runs the full cucumber regression suite."
-)
-
-// A separate task from cucumberRegressionTest so coverage runs never overwrite regression results, and so the
-// coverage data lands in its own build/jacoco/cucumberCoverageTest.exec.
+// A separate task from the parallel workers so coverage runs never overwrite their results, and so the coverage data
+// lands in its own build/jacoco/cucumberCoverageTest.exec.
 registerCucumberLaneTask(
     "cucumberCoverageTest",
     System.getProperty("cucumber.filter.tags") ?: "not @ignore",
@@ -109,10 +103,11 @@ registerCucumberLaneTask(
 }
 
 // Parallel runs: one Test task per worker, each in its own JVM with its own Redis database, schema set and Kafka
-// topic/consumer-group namespace. Use -Pcucumber.workers=N (1 to 15) and --parallel.
+// topic/consumer-group namespace. Use -Pcucumber.workers=N (1 to 15, default 4). The workers only run at the same time
+// because gradle.properties sets org.gradle.parallel.
 val CUCUMBER_PARALLEL_GROUP = "cucumber parallel"
 
-val cucumberWorkerCount: Int = (findProperty("cucumber.workers") as String?)?.toInt() ?: 2
+val cucumberWorkerCount: Int = (findProperty("cucumber.workers") as String?)?.toInt() ?: 4
 check(cucumberWorkerCount in 1..15) {
     "cucumber.workers must be between 1 and 15 (one Redis database per worker), got $cucumberWorkerCount"
 }
@@ -180,6 +175,8 @@ val cucumberWorkerTaskNames: List<String> = cucumberFeaturesByWorker.mapIndexedN
         ) {
             systemProperty("cucumber.worker", worker.toString())
             systemProperty("cucumber.features", featuresForWorker.joinToString(","))
+            val workerReport = "build/reports/cucumber-worker-$worker"
+            systemProperty("cucumber.plugin", "pretty, html:$workerReport.html, json:$workerReport.json")
         }
         taskName
     }
@@ -220,6 +217,6 @@ tasks.register("cucumberDurations") {
 
 tasks.register("cucumberParallel") {
     group = CUCUMBER_PARALLEL_GROUP
-    description = "Runs the cucumber suite as parallel workers (-Pcucumber.workers=N --parallel)."
+    description = "Runs the cucumber suite as parallel workers (-Pcucumber.workers=N)."
     dependsOn(cucumberWorkerTaskNames)
 }

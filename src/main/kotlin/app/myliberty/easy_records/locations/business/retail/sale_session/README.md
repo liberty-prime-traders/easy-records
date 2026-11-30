@@ -35,6 +35,10 @@ Internal collaborators (do not call from outside `sale_session`):
   `!redis-active`)
 - `SaleSessionBuilder` — stamps session id, location, user and timestamps from the request context; the loader
   composes the rest (sale link, header, lines, adjustments, payments, reservation state) onto it
+- `SaleSessionLineChangeApplier` — builds added lines, applies line updates, reconciles the adjustments tied to them,
+  and removes lines (releasing the stock hold of a saved one); `SaleSessionLineHandler` decides the order
+- `SaleSessionLineActivityRecorder` — diffs the lines before and after a change and writes the line added, quantity
+  changed, unit changed, removed and restored activity rows
 - `SaleSessionLoader` — `loadFromSale` rehydrates an existing `SaleEntity` into
   the session shape via `DomainToSessionMapper`; `newSession` mints a fresh
   empty session
@@ -79,8 +83,8 @@ availability; the hard reject happens at `saveDraft` / `confirm` via
 
 A removal sent to `SaleSessionLineHandler.applyLineChanges` (`removals`, applied after the
 request's additions and updates so edits to the other lines are kept) is a partial exception
-to the buffered model: when a removed line is persisted (`identity.id != null`), the handler
-eagerly calls `StockReserver.clearBySaleLineIds(...)` so the stock hold is
+to the buffered model: when a removed line is persisted (`identity.id != null`),
+`SaleSessionLineChangeApplier.removeLines` eagerly calls `StockReserver.clearBySaleLineIds(...)` so the stock hold is
 released immediately rather than waiting for `saveDraft`. This prevents
 phantom reservations from blocking other customers while the cashier hasn't
 yet committed the edit. The `SaleLineEntity` itself stays buffered — it

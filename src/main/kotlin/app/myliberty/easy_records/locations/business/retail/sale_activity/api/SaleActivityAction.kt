@@ -1,0 +1,33 @@
+package app.myliberty.easy_records.locations.business.retail.sale_activity.api
+
+import app.myliberty.easy_records.util.enums.HasCode
+
+enum class SaleActivityAction(override val code: String) : HasCode {
+    SALE_STARTED("SSTR"),
+    SALE_OPENED("SOPN"),
+    SESSION_ABANDONED("SABN"),
+    CONSOLIDATION_STARTED("CSTR"),
+    CONSOLIDATION_GENERATED("CGEN"),
+    CONSOLIDATION_DISCARDED("CDSC"),
+    SALE_VOIDED("SVOD"),
+    SALE_DISCARDED("SDSC"),
+    DRAFT_SAVED("DRFT"),
+    SALE_CONFIRMED("CNFM"),
+    LINE_ADDED("LADD"),
+    LINE_REMOVED("LRMV"),
+    LINE_QUANTITY_CHANGED("LQTY"),
+    LINE_UNIT_CHANGED("LUNT"),
+    LINE_PRICE_OVERRIDDEN("LPOV"),
+    LINE_PRICE_OVERRIDE_CLEARED("LPOC"),
+    LINE_RESTORED("LRES"),
+    LINE_CONSOLIDATED("LCON"),
+    ADJUSTMENT_ADDED("AADD"),
+    ADJUSTMENT_REMOVED("AREM"),
+    PAYMENT_ADDED("PADD"),
+    PAYMENT_REMOVED("PREM"),
+    PAYMENT_VOIDED("PVOD"),
+    CONTACT_CHANGED("CCHG"),
+    SOLD_BY_CHANGED("SBCH"),
+    DATE_SOLD_CHANGED("DSCH"),
+    NOTES_CHANGED("NCHG"),
+}

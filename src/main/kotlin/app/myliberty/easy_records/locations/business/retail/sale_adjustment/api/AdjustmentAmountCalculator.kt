@@ -3,7 +3,8 @@ package app.myliberty.easy_records.locations.business.retail.sale_adjustment.api
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LinePricing
 import app.myliberty.easy_records.locations.business.retail.location_product.api.ProductLineWithPrice
 import app.myliberty.easy_records.util.business.Decimals
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import java.math.BigDecimal
 
 object AdjustmentAmountCalculator {
@@ -30,5 +31,8 @@ object AdjustmentAmountCalculator {
         saleAdjustmentCreateDto: SaleAdjustmentCreateDto,
         productLinesWithPrice: List<ProductLineWithPrice>,
     ): ProductLineWithPrice = productLinesWithPrice.singleOrNull { it.lineKey == saleAdjustmentCreateDto.saleLineKey }
-        ?: throw LibertyGenericException("Adjustment references a line that is not on the sale")
+        ?: throw SaleFailure(
+            SaleFailureCode.Adjustment.LINE_NOT_ON_SALE,
+            "Adjustment references a line that is not on the sale"
+        )
 }

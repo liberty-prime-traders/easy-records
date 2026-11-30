@@ -40,6 +40,30 @@ Feature: Finding sales
     And a sale session for "{{customerId:Mara Traders}}" has "1" of "{{locationProductId:Milk}}"
     And the sale session is confirmed
     And the sale is voided with reason "Customer cancelled"
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "PAYMENT_ADDED", "outcome": "SUCCEEDED", "details": {"paymentMethod": "Till", "amount": "KES 30.00"}},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "ADJUSTMENT_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_OPENED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_VOIDED", "outcome": "SUCCEEDED", "details": {"reason": "Customer cancelled"}}
+      ]
+      """
 
   Scenario Outline: Sales are found by status, payment, amount, discount and reference
     When I POST to /secured/sales/search with payload:

@@ -8,7 +8,8 @@ import app.myliberty.easy_records.messaging.kafka.transaction.EventReissueHandle
 import app.myliberty.easy_records.messaging.kafka.transaction.events.SaleVoidedEvent
 import app.myliberty.easy_records.util.business.DateTimes
 import app.myliberty.easy_records.util.business.Money
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import java.time.Instant
@@ -28,7 +29,10 @@ class SaleVoidHandlerForKafka(
     override fun reissue(sourceDocumentId: UUID) {
         val sale = saleRepository.getReferenceById(sourceDocumentId)
         val voidEntity = saleVoidRepository.findBySaleId(sourceDocumentId)
-            ?: throw LibertyGenericException("No sale_void record for sale $sourceDocumentId — cannot reissue SaleVoidedEvent")
+            ?: throw SaleFailure(
+                SaleFailureCode.Sale.VOID_RECORD_MISSING,
+                "No sale_void record for sale $sourceDocumentId — cannot reissue SaleVoidedEvent"
+            )
         publishVoids(listOf(VoidedSale(sale, voidEntity)))
     }
 

@@ -2,8 +2,8 @@ package app.myliberty.easy_records.cucumber.steps.organizations.core.manual_jour
 
 import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
+import app.myliberty.easy_records.cucumber.support.context.OrganizationCoreKey
 import app.myliberty.easy_records.cucumber.support.context.ResponseContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
@@ -43,7 +43,7 @@ class ManualJournalSteps(
     check(response.statusCode == 200) { "Manual journal fixture failed: ${response.statusCode} ${response.asString()}" }
     val createdReferenceNumber = response.jsonPath().getString("referenceNumber")
     rememberedReferenceNumber = createdReferenceNumber
-    injectContext.storeText(TransientKey.MANUAL_JOURNAL, createdReferenceNumber)
+    injectContext.storeText(OrganizationCoreKey.MANUAL_JOURNAL, createdReferenceNumber)
   }
 
   @When("I reverse the last manual journal with reason {string}")
@@ -77,7 +77,7 @@ class ManualJournalSteps(
   private fun postReversal(referenceNumber: String, reason: String) {
     val response = apiClient.post("/secured/manual-journals/$referenceNumber/reversal", mapOf("reason" to reason))
     if (response.statusCode == 200) {
-      injectContext.storeText(TransientKey.MANUAL_JOURNAL_REVERSAL, response.jsonPath().getString("referenceNumber"))
+      injectContext.storeText(OrganizationCoreKey.MANUAL_JOURNAL_REVERSAL, response.jsonPath().getString("referenceNumber"))
     }
   }
 }

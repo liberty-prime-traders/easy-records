@@ -12,6 +12,7 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.api.Sal
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionHeader
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLine
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.ConsolidationActivityRecorder
 import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.PendingConsolidationPromoter
 import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.SaleConsolidationGenerator
 import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.SaleConsolidationStarter
@@ -42,6 +43,7 @@ class SaleConsolidationHandlerTest {
             mock(AdjustmentReasonService::class.java), mock(LocationProductService::class.java)
         ),
         pendingConsolidationPromoter = pendingConsolidationPromoter,
+        consolidationActivityRecorder = mock(ConsolidationActivityRecorder::class.java),
     )
 
     @BeforeEach

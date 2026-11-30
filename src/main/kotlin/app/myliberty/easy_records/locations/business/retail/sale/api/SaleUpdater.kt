@@ -1,6 +1,11 @@
 package app.myliberty.easy_records.locations.business.retail.sale.api
 
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityDetail
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityAction
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityContext
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import app.myliberty.easy_records.util.business.StringUtils
 import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocationSchema
 import app.myliberty.easy_records.util.enums.PaymentStatus
@@ -33,6 +38,7 @@ class SaleUpdater(
     private val saleVoidRepository: SaleVoidRepository,
     private val fiscalPeriodService: FiscalPeriodService,
     private val saleTaxFinalizer: SaleTaxFinalizer,
+    private val saleActivityRecorder: SaleActivityRecorder,
 ) {
 
     fun updatePaymentStatus(id: UUID, status: PaymentStatus): Long =
@@ -46,14 +52,17 @@ class SaleUpdater(
 
     fun updateNotes(id: UUID, notes: String?): Long {
         val sale = saleLocker.lockAndGetSale(id)
+        val notesChanged = sale.notes != notes
         sale.notes = notes
-        return saleRepository.saveAndFlush(sale).version
+        val updatedVersion = saleRepository.saveAndFlush(sale).version
+        saleActivityRecorder.recordOutsideSession(id, SaleActivityAction.NOTES_CHANGED, mapOf(SaleActivityDetail.CHANGED to notesChanged))
+        return updatedVersion
     }
 
     fun updateNotesAtVersion(id: UUID, notes: String?, expectedVersion: Long?): Long {
         val sale = saleLocker.lockAndGetSale(id)
         if (expectedVersion == null || sale.version != expectedVersion) {
-            throw LibertyGenericException(
+            throw SaleFailure(SaleFailureCode.Sale.MODIFIED_SINCE_OPENED, 
                 "Sale ${sale.requiredReference()} has been modified since you opened it — please reload and try again"
             )
         }
@@ -66,9 +75,17 @@ class SaleUpdater(
         voidLockedSales(sourceSales, consolidationVoidReason(consolidatedSaleReferenceNumber))
     }
 
-    fun voidSale(saleVoidCreateDto: SaleVoidCreateDto): SaleSummary {
+    fun voidSale(
+        saleVoidCreateDto: SaleVoidCreateDto,
+        saleActivityContext: SaleActivityContext? = null,
+    ): SaleSummary {
         val sale = saleLocker.lockAndGetSale(saleVoidCreateDto.saleId)
+        val wasDraft = sale.status == SaleStatus.DRAFT
         voidLockedSales(listOf(sale), saleVoidCreateDto.reason)
+        saleActivityContext?.let { context ->
+            val action = if (wasDraft) SaleActivityAction.SALE_DISCARDED else SaleActivityAction.SALE_VOIDED
+            saleActivityRecorder.recordSucceeded(context, action, mapOf(SaleActivityDetail.REASON to saleVoidCreateDto.reason))
+        }
         return saleAssembler.buildSummary(sale)
     }
 

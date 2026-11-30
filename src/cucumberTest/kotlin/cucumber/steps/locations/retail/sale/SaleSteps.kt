@@ -4,9 +4,13 @@ import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
 import app.myliberty.easy_records.cucumber.support.database.SchemaScopedRunner
 import app.myliberty.easy_records.cucumber.support.context.ResponseContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
+import app.myliberty.easy_records.cucumber.support.context.LocationRetailKey
+import app.myliberty.easy_records.cucumber.support.context.OrganizationCoreKey
+import app.myliberty.easy_records.cucumber.support.context.OrganizationRetailKey
+import app.myliberty.easy_records.locations.business.retail.sale.SaleEntity
 import app.myliberty.easy_records.locations.business.retail.sale.SaleLineEntity
 import app.myliberty.easy_records.locations.business.retail.sale.SaleLineRepository
+import app.myliberty.easy_records.locations.business.retail.sale.SaleRepository
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactInsertDto
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactType
 import app.myliberty.easy_records.organizations.business.core.contact.api.IdentityType
@@ -22,6 +26,7 @@ class SaleSteps(
   private val injectContext: InjectContext,
   private val adjustmentReasonRepository: AdjustmentReasonRepository,
   private val saleLineRepository: SaleLineRepository,
+  private val saleRepository: SaleRepository,
   private val schemaScopedRunner: SchemaScopedRunner
 ) {
 
@@ -33,7 +38,17 @@ class SaleSteps(
     val reasonId = schemaScopedRunner.run(AdjustmentReasonEntity::class.java) {
       adjustmentReasonRepository.findAll().single { it.name == reasonName }.id!!
     }
-    injectContext.storeNamed(TransientKey.ADJUSTMENT_REASON, reasonName, reasonId)
+    injectContext.storeNamed(OrganizationRetailKey.ADJUSTMENT_REASON, reasonName, reasonId)
+  }
+
+  @Given("the id of the sale with reference {string} is remembered as {string}")
+  fun rememberSaleIdByReference(saleReference: String, keyName: String) {
+    val referenceNumber = injectContext.inject(saleReference)
+    val saleEntity = schemaScopedRunner.run(SaleEntity::class.java) {
+      saleRepository.findByReferenceNumber(referenceNumber)
+    }
+    val saleId = checkNotNull(saleEntity?.id) { "No sale with reference $referenceNumber" }
+    injectContext.rememberText(keyName, saleId.toString())
   }
 
   // Loan features already own "a customer named {string} exists" and keep the contact under CONTACT; sales need named keys.
@@ -48,10 +63,10 @@ class SaleSteps(
     check(response.statusCode == 200) { "Failed to create customer '$companyName': ${response.asString()}" }
     val customerId = ResponseContext.idFromResponse(response)
     val customerReference = response.jsonPath().getString("referenceNumber")
-    injectContext.store(TransientKey.CUSTOMER, customerId)
-    injectContext.storeText(TransientKey.CUSTOMER_REFERENCE, customerReference)
-    injectContext.storeNamed(TransientKey.CUSTOMER, companyName, customerId)
-    injectContext.storeNamedText(TransientKey.CUSTOMER_REFERENCE, companyName, customerReference)
+    injectContext.store(OrganizationCoreKey.CUSTOMER, customerId)
+    injectContext.storeText(OrganizationCoreKey.CUSTOMER_REFERENCE, customerReference)
+    injectContext.storeNamed(OrganizationCoreKey.CUSTOMER, companyName, customerId)
+    injectContext.storeNamedText(OrganizationCoreKey.CUSTOMER_REFERENCE, companyName, customerReference)
   }
 
   @Given("the location product {string} is priced at {string}")
@@ -70,7 +85,7 @@ class SaleSteps(
   fun startSessionWithLine(customerId: String, quantity: String, locationProductId: String) {
     startSession(customerId)
     val lineResponse = apiClient.put(
-      "/secured/sale-sessions/${injectContext.get(TransientKey.SALE_SESSION)}/lines",
+      "/secured/sale-sessions/${injectContext.get(LocationRetailKey.SALE_SESSION)}/lines",
       mapOf(
         "additions" to listOf(
           mapOf(
@@ -93,7 +108,7 @@ class SaleSteps(
       "A sale line cannot be named when a product appears twice in the table"
     }
     startSession(customerId)
-    val sessionLinesPath = "/secured/sale-sessions/${injectContext.get(TransientKey.SALE_SESSION)}/lines"
+    val sessionLinesPath = "/secured/sale-sessions/${injectContext.get(LocationRetailKey.SALE_SESSION)}/lines"
     val additionResponse = apiClient.put(
       sessionLinesPath,
       mapOf(
@@ -109,8 +124,9 @@ class SaleSteps(
     val lineUpdates = saleLineRows.mapIndexedNotNull { index, saleLineRow ->
       val unit = saleLineRow["unit"]
       if (unit.isNullOrBlank()) return@mapIndexedNotNull null
+      val addedLineTransientId = additionResponse.jsonPath().getString("saleLines[$index].identity.transientId")
       mapOf(
-        "identity" to mapOf("transientId" to additionResponse.jsonPath().getString("saleLines[$index].identity.transientId")),
+        "identity" to mapOf("transientId" to addedLineTransientId),
         "quantity" to BigDecimal(saleLineRow.getValue("quantity")),
         "unitId" to injectContext.inject(unit),
         "unitPriceOverride" to null
@@ -128,7 +144,7 @@ class SaleSteps(
   @Given("the sale session has a payment of {string} with {string}")
   fun addSessionPayment(amount: String, paymentMethodId: String) {
     val response = apiClient.post(
-      "/secured/sale-sessions/${injectContext.get(TransientKey.SALE_SESSION)}/payments",
+      "/secured/sale-sessions/${injectContext.get(LocationRetailKey.SALE_SESSION)}/payments",
       mapOf(
         "paymentMethodId" to injectContext.inject(paymentMethodId),
         "amount" to BigDecimal(amount)
@@ -145,7 +161,8 @@ class SaleSteps(
 
   @Given("the sale is voided with reason {string}")
   fun voidSale(reason: String) {
-    val startResponse = apiClient.post("/secured/sale-sessions", mapOf("saleId" to injectContext.get(TransientKey.SALE)))
+    val saleId = injectContext.get(LocationRetailKey.SALE)
+    val startResponse = apiClient.post("/secured/sale-sessions", mapOf("saleId" to saleId))
     check(startResponse.statusCode == 200) { "Failed to open the sale: ${startResponse.asString()}" }
     val voidResponse = apiClient.post(
       "/secured/sale-sessions/${ResponseContext.idFromResponse(startResponse)}/void", mapOf("reason" to reason)
@@ -154,11 +171,11 @@ class SaleSteps(
   }
 
   private fun commitSession(action: String) {
-    val response = apiClient.post("/secured/sale-sessions/${injectContext.get(TransientKey.SALE_SESSION)}/$action")
+    val response = apiClient.post("/secured/sale-sessions/${injectContext.get(LocationRetailKey.SALE_SESSION)}/$action")
     check(response.statusCode == 200) { "Failed to $action the sale session: ${response.asString()}" }
     val saleId = UUID.fromString(response.jsonPath().getString("saleId"))
-    injectContext.store(TransientKey.SALE, saleId)
-    injectContext.storeText(TransientKey.SALE_REFERENCE, response.jsonPath().getString("referenceNumber"))
+    injectContext.store(LocationRetailKey.SALE, saleId)
+    injectContext.storeText(LocationRetailKey.SALE_REFERENCE, response.jsonPath().getString("referenceNumber"))
     rememberSaleLineReferences(saleId)
   }
 
@@ -167,7 +184,7 @@ class SaleSteps(
       "/secured/sale-sessions", mapOf("contactId" to injectContext.injectId(customerId))
     )
     check(startResponse.statusCode == 200) { "Failed to start a sale session: ${startResponse.asString()}" }
-    injectContext.store(TransientKey.SALE_SESSION, ResponseContext.idFromResponse(startResponse))
+    injectContext.store(LocationRetailKey.SALE_SESSION, ResponseContext.idFromResponse(startResponse))
   }
 
   // No response carries a sale line's id or reference, but reservations, stock movements and preview rows quote them.
@@ -177,11 +194,11 @@ class SaleSteps(
         .map { saleLine -> RememberedSaleLine(saleLine.id!!, saleLine.requiredReference(), saleLine.locationProductId) }
     }
     saleLines.forEach { saleLine ->
-      injectContext.store(TransientKey.SALE_LINE, saleLine.saleLineId)
-      injectContext.storeText(TransientKey.SALE_LINE_REFERENCE, saleLine.saleLineReference)
+      injectContext.store(LocationRetailKey.SALE_LINE, saleLine.saleLineId)
+      injectContext.storeText(LocationRetailKey.SALE_LINE_REFERENCE, saleLine.saleLineReference)
       lineNameByLocationProductId[saleLine.locationProductId]?.let { lineName ->
-        injectContext.storeNamed(TransientKey.SALE_LINE, lineName, saleLine.saleLineId)
-        injectContext.storeNamedText(TransientKey.SALE_LINE_REFERENCE, lineName, saleLine.saleLineReference)
+        injectContext.storeNamed(LocationRetailKey.SALE_LINE, lineName, saleLine.saleLineId)
+        injectContext.storeNamedText(LocationRetailKey.SALE_LINE_REFERENCE, lineName, saleLine.saleLineReference)
       }
     }
     lineNameByLocationProductId = emptyMap()

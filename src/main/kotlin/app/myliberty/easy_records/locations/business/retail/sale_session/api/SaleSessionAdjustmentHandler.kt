@@ -7,7 +7,12 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSes
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionStore
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionValidator
 import app.myliberty.easy_records.locations.business.retail.sale_adjustment.api.PriceAdjustmentMethod
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityDetail
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityAction
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
+import app.myliberty.easy_records.locations.business.retail.sale_session.activityContextOrNull
 import org.springframework.stereotype.Service
 
 @Service
@@ -15,9 +20,10 @@ class SaleSessionAdjustmentHandler(
     private val saleSessionStore: SaleSessionStore,
     private val saleSessionValidator: SaleSessionValidator,
     private val saleSessionUpdateFinalizer: SaleSessionUpdateFinalizer,
+    private val saleActivityRecorder: SaleActivityRecorder,
 ) {
 
-    @TransactionalOnLocationSchema(readOnly = true)
+    @TransactionalOnLocationSchema
     fun add(sessionId: UUID, adjustmentAddDto: SaleSessionAdjustmentAddDto): SaleSessionResponseDto {
         val saleSession = saleSessionStore.load(sessionId)
         saleSessionValidator.guardAllowed(saleSession, addAction(adjustmentAddDto))
@@ -25,7 +31,10 @@ class SaleSessionAdjustmentHandler(
         if (adjustmentAddDto.relatedSaleLineIdentity != null) {
             val targetLineKey = adjustmentAddDto.relatedSaleLineIdentity.key()
             if (saleSession.saleLines.none { it.identity.key() == targetLineKey }) {
-                throw LibertyGenericException("Adjustment references a line that is not on the sale")
+                throw SaleFailure(
+                    SaleFailureCode.Adjustment.LINE_NOT_ON_SALE,
+                    "Adjustment references a line that is not on the sale"
+                )
             }
         }
         val newSaleSessionAdjustment = SaleSessionAdjustment(
@@ -39,6 +48,16 @@ class SaleSessionAdjustmentHandler(
             approvedById = adjustmentAddDto.approvedById,
         )
         val updatedSaleSession = saleSession.copy(saleAdjustments = saleSession.saleAdjustments + newSaleSessionAdjustment)
+        saleSession.activityContextOrNull()?.let { saleActivityContext ->
+            saleActivityRecorder.recordSucceeded(
+                saleActivityContext,
+                SaleActivityAction.ADJUSTMENT_ADDED,
+                mapOf(
+                    SaleActivityDetail.ADJUSTMENT_REASON_ID to adjustmentAddDto.adjustmentReasonId.toString(),
+                    SaleActivityDetail.LINE_SCOPED to (adjustmentAddDto.relatedSaleLineIdentity != null),
+                ),
+            )
+        }
         return saleSessionUpdateFinalizer.finalize(updatedSaleSession)
     }
 
@@ -49,15 +68,25 @@ class SaleSessionAdjustmentHandler(
             SaleSessionAction.ADD_ORDER_LEVEL_ADJUSTMENT
         }
 
+    @TransactionalOnLocationSchema
     fun remove(sessionId: UUID, rowIdentityDto: SaleSessionRowIdentityDto): SaleSessionResponseDto {
         val saleSession = saleSessionStore.load(sessionId)
         saleSessionValidator.guardAllowed(saleSession, SaleSessionAction.REMOVE_ADJUSTMENT)
         val targetAdjustmentKey = rowIdentityDto.identity.key()
+        val removedSaleAdjustment = saleSession.saleAdjustments.firstOrNull { it.identity.key() == targetAdjustmentKey }
+            ?: throw SaleFailure(SaleFailureCode.Adjustment.NOT_ON_SESSION, "Adjustment not found on session")
         val survivingSaleAdjustments = saleSession.saleAdjustments.filter { it.identity.key() != targetAdjustmentKey }
-        if (survivingSaleAdjustments.size == saleSession.saleAdjustments.size) {
-            throw LibertyGenericException("Adjustment not found on session")
-        }
         val updatedSaleSession = saleSession.copy(saleAdjustments = survivingSaleAdjustments)
+        saleSession.activityContextOrNull()?.let { saleActivityContext ->
+            saleActivityRecorder.recordSucceeded(
+                saleActivityContext,
+                SaleActivityAction.ADJUSTMENT_REMOVED,
+                mapOf(
+                    SaleActivityDetail.ADJUSTMENT_REASON_ID to removedSaleAdjustment.adjustmentReasonId.toString(),
+                    SaleActivityDetail.LINE_SCOPED to (removedSaleAdjustment.relatedSaleLineIdentity != null),
+                ),
+            )
+        }
         return saleSessionUpdateFinalizer.finalize(updatedSaleSession)
     }
 

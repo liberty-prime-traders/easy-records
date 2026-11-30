@@ -4,7 +4,7 @@ import app.myliberty.easy_records.cucumber.fixtures.FixtureBuilder
 import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.cucumber.support.DtoConverter
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
+import app.myliberty.easy_records.cucumber.support.context.OrganizationRetailKey
 import app.myliberty.easy_records.organizations.business.retail.product.api.OrganizationProductInsertDto
 import org.springframework.stereotype.Component
 import java.util.UUID
@@ -20,8 +20,8 @@ class ProductFixtureBuilder(
 
   override fun defaultDto() = OrganizationProductInsertDto(
     productName = "Test Product",
-    productGroupId = injectContext.get(TransientKey.PRODUCT_GROUP),
-    baseUnitId = injectContext.get(TransientKey.UNIT_VALUE),
+    productGroupId = injectContext.get(OrganizationRetailKey.PRODUCT_GROUP),
+    baseUnitId = injectContext.get(OrganizationRetailKey.UNIT_VALUE),
   )
 
   fun createNamed(name: String): UUID = create(defaultDto().copy(productName = name))

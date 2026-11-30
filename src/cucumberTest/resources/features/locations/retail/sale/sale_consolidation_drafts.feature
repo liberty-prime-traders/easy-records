@@ -120,6 +120,23 @@ Feature: Combining draft sales, and drafts with confirmed sales, into one
     And the location product named "Milk" should have "12" on hand
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """
 
   Scenario: A confirmed sale with a part payment and a draft become one draft that carries the payment
     Given I POST to /secured/sale-sessions with payload:
@@ -258,6 +275,25 @@ Feature: Combining draft sales, and drafts with confirmed sales, into one
       | 005.001.001     | Cost of Goods Sold | credit | 12.00  |
     And exactly 1 "SALE_VOID" ledger group should have been posted
     And exactly 1 "SALE" ledger group should have been posted
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_OPENED", "outcome": "SUCCEEDED"},
+        {"action": "PAYMENT_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """
 
   Scenario: A combined draft can be combined again and every earlier draft ends discarded
     And a sale session for "{{customerId:Mara Traders}}" has "2" of "{{locationProductId:Milk}}"
@@ -388,6 +424,32 @@ Feature: Combining draft sales, and drafts with confirmed sales, into one
     And the location product named "Milk" should have "12" on hand
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->3}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->3}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->3}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->4}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->3}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->4}}"}
+      ]
+      """
 
   Scenario: A source discarded after it was listed stops the consolidation and leaves the other draft alone
     And a sale session for "{{customerId:Mara Traders}}" has "3" of "{{locationProductId:Milk}}"
@@ -463,6 +525,20 @@ Feature: Combining draft sales, and drafts with confirmed sales, into one
     And the location product named "Milk" should have "12" on hand
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_DISCARDED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON03", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON03", "saleId": "{{saleId->1}}"}
+      ]
+      """
 
   Scenario: A part payment larger than the shrunken combined total is refused and nothing stored changes
     Given I POST to /secured/sale-sessions with payload:
@@ -604,6 +680,39 @@ Feature: Combining draft sales, and drafts with confirmed sales, into one
     And the location product named "Milk" should have "12" on hand
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "PAYMENT_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED", "details": {"changed": false}},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED"},
+        {
+          "action": "CONSOLIDATION_GENERATED",
+          "outcome": "FAILED",
+          "failureCode": "PAY05",
+          "saleId": "{{saleId->0}}",
+          "sessionId": "{{pendingSessionId}}",
+          "failureMessage": "Payments of KES 50.00 exceed sale total of KES 16.00"
+        },
+        {
+          "action": "CONSOLIDATION_GENERATED",
+          "outcome": "FAILED",
+          "failureCode": "PAY05",
+          "saleId": "{{saleId->1}}",
+          "sessionId": "{{pendingSessionId}}",
+          "failureMessage": "Payments of KES 50.00 exceed sale total of KES 16.00"
+        }
+      ]
+      """
 
   Scenario: Consolidating the same sales twice makes one draft and discards each source once
     And a sale session for "{{customerId:Mara Traders}}" has "3" of "{{locationProductId:Milk}}"
@@ -693,6 +802,25 @@ Feature: Combining draft sales, and drafts with confirmed sales, into one
     And the location product named "Milk" should have "12" on hand
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON03", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "FAILED", "failureCode": "CON03", "saleId": "{{saleId->1}}"}
+      ]
+      """
 
   Scenario: Notes are carried with their sale reference, and sold by and date sold are left empty
     Given a user "sam.seller@example.com" named "Sam Seller" who is an active organization member
@@ -819,6 +947,29 @@ Feature: Combining draft sales, and drafts with confirmed sales, into one
     And the location product named "Milk" should have "12" on hand
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SOLD_BY_CHANGED", "outcome": "SUCCEEDED"},
+        {"action": "DATE_SOLD_CHANGED", "outcome": "SUCCEEDED"},
+        {"action": "NOTES_CHANGED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SOLD_BY_CHANGED", "outcome": "SUCCEEDED"},
+        {"action": "DATE_SOLD_CHANGED", "outcome": "SUCCEEDED"},
+        {"action": "NOTES_CHANGED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """
 
   Scenario: Two part payments of different methods on a draft both move to the combined draft
     Given I POST to /secured/sale-sessions with payload:
@@ -943,6 +1094,25 @@ Feature: Combining draft sales, and drafts with confirmed sales, into one
     And the location product named "Milk" should have "12" on hand
     And no "SALE" ledger group should exist
     And no "SALE_VOID" ledger group should exist
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "PAYMENT_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "PAYMENT_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """
 
   Scenario: A payment voided before the consolidation is not carried to the combined draft
     Given I POST to /secured/sale-sessions with payload:
@@ -1063,3 +1233,23 @@ Feature: Combining draft sales, and drafts with confirmed sales, into one
       ]
       """
     And the location product named "Milk" should have "12" on hand
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_OPENED", "outcome": "SUCCEEDED"},
+        {"action": "PAYMENT_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "PAYMENT_VOIDED", "outcome": "SUCCEEDED"},
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "CONSOLIDATION_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "CONSOLIDATION_GENERATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->0}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->1}}"},
+        {"action": "LINE_CONSOLIDATED", "outcome": "SUCCEEDED", "saleId": "{{saleId->2}}"}
+      ]
+      """

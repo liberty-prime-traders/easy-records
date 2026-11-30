@@ -5,7 +5,8 @@ import app.myliberty.easy_records.organizations.business.retail.adjustment_reaso
 import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.business.Percentage
 import app.myliberty.easy_records.util.business.PositiveMoney
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
 import java.time.OffsetDateTime
 import java.util.Optional
@@ -19,13 +20,16 @@ data class SaleSessionStartDto(
     init {
         val nothingProvided = contactId == null && saleId == null && copyFromSaleId == null
         if (nothingProvided) {
-            throw LibertyGenericException(
+            throw SaleFailure(SaleFailureCode.Session.START_WITHOUT_SOURCE, 
                 "Either contactId, saleId or copyFromSaleId must be provided when starting a new Sale Session"
             )
         }
         val editAndCopyRequested = saleId != null && copyFromSaleId != null
         if (editAndCopyRequested) {
-            throw LibertyGenericException("A Sale Session cannot both edit a sale and copy from a sale")
+            throw SaleFailure(
+                SaleFailureCode.Session.EDIT_AND_COPY,
+                "A Sale Session cannot both edit a sale and copy from a sale"
+            )
         }
     }
 }
@@ -64,7 +68,10 @@ data class SaleSessionAdjustmentAddDto(
 ) {
     init {
         if (direction == AdjustmentDirection.BOTH) {
-            throw LibertyGenericException("An adjustment is applied as a DISCOUNT or a SURCHARGE, never BOTH")
+            throw SaleFailure(
+                SaleFailureCode.Adjustment.BOTH_DIRECTIONS,
+                "An adjustment is applied as a DISCOUNT or a SURCHARGE, never BOTH"
+            )
         }
     }
 }

@@ -1,6 +1,11 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.api
 
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityAction
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityContext
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
+import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.ConsolidationActivityRecorder
 import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.PendingConsolidationPromoter
+import app.myliberty.easy_records.locations.business.retail.sale_session.activityContextOrNull
 import com.google.common.base.Predicate
 import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocationSchema
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
@@ -20,13 +25,15 @@ class SaleSessionHandler(
     private val saleSessionAssembler: SaleSessionAssembler,
     private val saleSessionUpdateFinalizer: SaleSessionUpdateFinalizer,
     private val pendingConsolidationPromoter: PendingConsolidationPromoter,
+    private val saleActivityRecorder: SaleActivityRecorder,
+    private val consolidationActivityRecorder: ConsolidationActivityRecorder,
 ) {
 
-    @TransactionalOnLocationSchema(readOnly = true)
+    @TransactionalOnLocationSchema
     fun start(sessionStartDto: SaleSessionStartDto): SaleSessionResponseDto {
         sessionStartDto.copyFromSaleId?.let { sourceSaleId ->
             val copiedSession = saleSessionCopier.copyFromSale(UUID.randomUUID(), sourceSaleId)
-            return saleSessionUpdateFinalizer.finalize(copiedSession)
+            return openNewSession(copiedSession, SaleActivityAction.SALE_STARTED)
         }
         sessionStartDto.saleId?.let { saleId ->
             saleSessionStore.findOpenSessionForSale(saleId)?.let { existingSession ->
@@ -34,16 +41,39 @@ class SaleSessionHandler(
             }
         }
         val sessionId = UUID.randomUUID()
-        val session = if (sessionStartDto.saleId != null) {
-            saleSessionLoader.loadFromSale(sessionId, sessionStartDto.saleId)
-        } else {
-            saleSessionLoader.newSession(sessionId, sessionStartDto.contactId!!)
+        if (sessionStartDto.saleId != null) {
+            val loadedSession = saleSessionLoader.loadFromSale(sessionId, sessionStartDto.saleId)
+            return openNewSession(loadedSession, SaleActivityAction.SALE_OPENED)
         }
-        return saleSessionUpdateFinalizer.finalize(session)
+        val newSession = saleSessionLoader.newSession(sessionId, sessionStartDto.contactId!!)
+        return openNewSession(newSession, SaleActivityAction.SALE_STARTED)
     }
 
+    private fun openNewSession(session: SaleSession, saleActivityAction: SaleActivityAction): SaleSessionResponseDto {
+        val sessionRef = saleActivityRecorder.allocateSessionRef()
+        val sessionWithRef = session.copy(sessionRef = sessionRef)
+        saleActivityRecorder.recordSucceeded(
+            saleActivityContext = SaleActivityContext(
+                sessionId = sessionWithRef.sessionId,
+                sessionRef = sessionRef,
+                saleIds = listOfNotNull(sessionWithRef.saleId).toSet(),
+            ),
+            saleActivityAction = saleActivityAction,
+        )
+        return saleSessionUpdateFinalizer.finalize(sessionWithRef)
+    }
+
+    @TransactionalOnLocationSchema
     fun abandon(sessionId: UUID) {
+        val abandonedSession = saleSessionStore.loadOrNull(sessionId)
         saleSessionStore.delete(sessionId)
+        if (abandonedSession == null) return
+        val abandonedContext = abandonedSession.activityContextOrNull() ?: return
+        if (abandonedSession.kind == SaleSessionKind.PENDING_CONSOLIDATION) {
+            consolidationActivityRecorder.recordDiscarded(abandonedContext)
+        } else {
+            saleActivityRecorder.recordSucceeded(abandonedContext, SaleActivityAction.SESSION_ABANDONED)
+        }
     }
 
     fun getSessionsForUnsavedSales(mineOnly: Boolean): List<SaleSessionSummaryDto> {

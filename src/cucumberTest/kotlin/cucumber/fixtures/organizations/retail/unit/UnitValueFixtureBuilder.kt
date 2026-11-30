@@ -3,7 +3,7 @@ package app.myliberty.easy_records.cucumber.fixtures.organizations.retail.unit
 import app.myliberty.easy_records.cucumber.fixtures.FixtureBuilder
 import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
+import app.myliberty.easy_records.cucumber.support.context.OrganizationRetailKey
 import app.myliberty.easy_records.organizations.business.retail.unitvalue.api.UnitValueInsertDto
 import org.springframework.stereotype.Component
 import java.util.UUID
@@ -20,8 +20,8 @@ class UnitValueFixtureBuilder(
   override fun defaultDto() = UnitValueInsertDto(
     name = "Test Unit",
     code = "TU",
-    unitGroupId = injectContext.get(TransientKey.UNIT_GROUP),
-    baseUnit = injectContext.get(TransientKey.ROOT_UNIT),
+    unitGroupId = injectContext.get(OrganizationRetailKey.UNIT_GROUP),
+    baseUnit = injectContext.get(OrganizationRetailKey.ROOT_UNIT),
     unitsOfBasePerUnit = 12
   )
 

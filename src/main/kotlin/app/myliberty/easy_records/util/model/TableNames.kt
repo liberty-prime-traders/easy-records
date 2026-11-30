@@ -91,6 +91,7 @@ object TableNames {
     const val SALE = "sale"
     const val SALE_ADJUSTMENT = "sale_adjustment"
     const val SALE_LINE = "sale_line"
+    const val SALE_ACTIVITY = "sale_activity"
     const val SALE_LINE_COGS = "sale_line_cogs"
     const val SALE_LINE_STOCK_RESERVATION = "sale_line_stock_reservation"
     const val SALE_PAYMENT = "sale_payment"

@@ -1,6 +1,9 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.api
 
+import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineChangeApplier
+import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineActivityRecorder
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionInMemoryStore
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineAdjustmentReconciler
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineChangeContextBuilder
@@ -9,6 +12,7 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSes
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionValidator
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
 import app.myliberty.easy_records.locations.business.retail.stock_reservation.api.StockReserver
+import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.QuantityBreakdownFactory
 import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.api.AdjustmentReasonService
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
@@ -33,10 +37,16 @@ class SaleSessionLineHandlerPendingTest {
             sessionHandedToFinalizer = invocation.getArgument(0)
             null
         },
-        saleSessionLineChangeContextBuilder = mock(SaleSessionLineChangeContextBuilder::class.java),
         saleSessionStockOverlay = mock(SaleSessionStockOverlay::class.java) { invocation -> invocation.getArgument(0) },
-        stockReserver = mock(StockReserver::class.java),
-        saleSessionLineAdjustmentReconciler = mock(SaleSessionLineAdjustmentReconciler::class.java),
+        saleSessionLineChangeApplier = SaleSessionLineChangeApplier(
+            saleSessionLineChangeContextBuilder = mock(SaleSessionLineChangeContextBuilder::class.java),
+            saleSessionLineAdjustmentReconciler = mock(SaleSessionLineAdjustmentReconciler::class.java),
+            stockReserver = mock(StockReserver::class.java),
+        ),
+        saleSessionLineActivityRecorder = SaleSessionLineActivityRecorder(
+            saleActivityRecorder = mock(SaleActivityRecorder::class.java),
+            quantityBreakdownFactory = mock(QuantityBreakdownFactory::class.java),
+        ),
     )
 
     private val heldLine = SaleSessionLine(

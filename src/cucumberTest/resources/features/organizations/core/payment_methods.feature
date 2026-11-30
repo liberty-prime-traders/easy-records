@@ -84,9 +84,9 @@ Feature: Payment methods
 
   Scenario: A payment method can be renamed to another case of its own name
     Given a payment method named "Till" exists
-    When I PUT the payment method with payload:
+    When I PUT to /secured/payment-methods with payload:
       """json
-      {"id": "{{paymentMethod}}", "name": "TILL", "accountCode": "001.001.001"}
+      {"id": "{{paymentMethodId}}", "name": "TILL", "accountCode": "001.001.001"}
       """
     Then the response status should be 200
     And Payment_Method table should contain exactly these records:
@@ -96,9 +96,9 @@ Feature: Payment methods
 
   Scenario: Renaming a payment method frees its old name
     Given a payment method named "Till" exists
-    When I PUT the payment method with payload:
+    When I PUT to /secured/payment-methods with payload:
       """json
-      {"id": "{{paymentMethod}}", "name": "Counter", "accountCode": "001.001.001"}
+      {"id": "{{paymentMethodId}}", "name": "Counter", "accountCode": "001.001.001"}
       """
     Then the response status should be 200
     When I POST to /secured/payment-methods with payload:
@@ -114,9 +114,9 @@ Feature: Payment methods
   Scenario: A payment method cannot take the name of another payment method
     Given a payment method named "Card" exists
     And a payment method named "Till" exists
-    When I PUT the payment method with payload:
+    When I PUT to /secured/payment-methods with payload:
       """json
-      {"id": "{{paymentMethod}}", "name": "card", "accountCode": "001.001.001"}
+      {"id": "{{paymentMethodId}}", "name": "card", "accountCode": "001.001.001"}
       """
     Then the response status should be 400
     And the response error message should be "A Payment Method using the name 'card' already exists"
@@ -127,9 +127,9 @@ Feature: Payment methods
 
   Scenario: Renaming without an account keeps the linked account
     Given a payment method named "Till" exists
-    When I PUT the payment method with payload:
+    When I PUT to /secured/payment-methods with payload:
       """json
-      {"id": "{{paymentMethod}}", "name": "Counter"}
+      {"id": "{{paymentMethodId}}", "name": "Counter"}
       """
     Then the response status should be 200
     And response contains details:
@@ -143,13 +143,13 @@ Feature: Payment methods
 
   Scenario: A null description clears the payment method's description
     Given a payment method named "Till" exists
-    And I PUT the payment method with payload:
+    And I PUT to /secured/payment-methods with payload:
       """json
-      {"id": "{{paymentMethod}}", "name": "Till", "description": "Temporary"}
+      {"id": "{{paymentMethodId}}", "name": "Till", "description": "Temporary"}
       """
-    When I PUT the payment method with payload:
+    When I PUT to /secured/payment-methods with payload:
       """json
-      {"id": "{{paymentMethod}}", "name": "Till", "description": null}
+      {"id": "{{paymentMethodId}}", "name": "Till", "description": null}
       """
     Then the response status should be 200
     And Payment_Method table should contain exactly these records:
@@ -159,9 +159,9 @@ Feature: Payment methods
 
   Scenario: An update cannot point the payment method at an account that does not exist
     Given a payment method named "Till" exists
-    When I PUT the payment method with payload:
+    When I PUT to /secured/payment-methods with payload:
       """json
-      {"id": "{{paymentMethod}}", "name": "Till", "accountCode": "999.999"}
+      {"id": "{{paymentMethodId}}", "name": "Till", "accountCode": "999.999"}
       """
     Then the response status should be 400
     And the response error message should be "Payment method account not found: 999.999"
@@ -172,9 +172,9 @@ Feature: Payment methods
 
   Scenario: An update cannot clear the account
     Given a payment method named "Till" exists
-    When I PUT the payment method with payload:
+    When I PUT to /secured/payment-methods with payload:
       """json
-      {"id": "{{paymentMethod}}", "name": "Till", "accountCode": ""}
+      {"id": "{{paymentMethodId}}", "name": "Till", "accountCode": ""}
       """
     Then the response status should be 400
     And the response error message should be "A Payment Method must have an account"
@@ -208,7 +208,7 @@ Feature: Payment methods
   Scenario: Deleting a payment method removes it and keeps the others
     Given a payment method named "Card" exists
     And a payment method named "Till" exists
-    When I DELETE the payment method
+    When I DELETE to /secured/payment-methods/{{paymentMethodId}}
     Then the response status should be 204
     When I GET from /secured/payment-methods
     Then response list size is 1
@@ -234,9 +234,9 @@ Feature: Payment methods
 
   Scenario: An update may leave the name out and keeps the stored name
     Given a payment method named "Till" exists
-    When I PUT the payment method with payload:
+    When I PUT to /secured/payment-methods with payload:
       """json
-      {"id": "{{paymentMethod}}", "description": "Cash drawer"}
+      {"id": "{{paymentMethodId}}", "description": "Cash drawer"}
       """
     Then the response status should be 200
     And Payment_Method should match example:
@@ -246,9 +246,9 @@ Feature: Payment methods
 
   Scenario: An update may not null the name
     Given a payment method named "Till" exists
-    When I PUT the payment method with payload:
+    When I PUT to /secured/payment-methods with payload:
       """json
-      {"id": "{{paymentMethod}}", "name": null}
+      {"id": "{{paymentMethodId}}", "name": null}
       """
     Then the response status should be 400
     And the response error message should be "A Payment Method must have a name"

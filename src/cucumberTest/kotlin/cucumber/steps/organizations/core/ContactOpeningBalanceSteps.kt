@@ -5,7 +5,7 @@ import app.myliberty.easy_records.cucumber.support.rest.JsonSubsetMatcher
 import app.myliberty.easy_records.cucumber.support.rest.SubsetOptions
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
 import app.myliberty.easy_records.cucumber.support.context.ResponseContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
+import app.myliberty.easy_records.cucumber.support.context.OrganizationCoreKey
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactInsertDto
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactStatus
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactType
@@ -83,7 +83,7 @@ class ContactOpeningBalanceSteps(
 
   @Then("the contact's opening balance history should be:")
   fun verifyOpeningBalanceHistory(expectedRevisions: DataTable) {
-    val contactReferenceNumber = checkNotNull(injectContext.findString(TransientKey.CONTACT_REFERENCE)) {
+    val contactReferenceNumber = checkNotNull(injectContext.findString(OrganizationCoreKey.CONTACT_REFERENCE)) {
       "No contact reference stored for the history check"
     }
     val historyResponse = apiClient.get(
@@ -108,12 +108,12 @@ class ContactOpeningBalanceSteps(
     )
     val contactResponse = apiClient.post("/secured/contacts", contactInsertDto)
     check(contactResponse.statusCode == 200) { "Failed to create contact: ${contactResponse.asString()}" }
-    injectContext.store(TransientKey.CONTACT, ResponseContext.idFromResponse(contactResponse))
-    injectContext.storeText(TransientKey.CONTACT_REFERENCE, contactResponse.jsonPath().getString("referenceNumber"))
+    injectContext.store(OrganizationCoreKey.CONTACT, ResponseContext.idFromResponse(contactResponse))
+    injectContext.storeText(OrganizationCoreKey.CONTACT_REFERENCE, contactResponse.jsonPath().getString("referenceNumber"))
   }
 
   private fun postOpeningBalances(payable: String, receivable: String): Response {
-    val contactId = injectContext.get(TransientKey.CONTACT)
+    val contactId = injectContext.get(OrganizationCoreKey.CONTACT)
     return apiClient.post(
       "/secured/contact-opening-balances/$contactId",
       mapOf("payable" to BigDecimal(payable), "receivable" to BigDecimal(receivable))
@@ -121,7 +121,7 @@ class ContactOpeningBalanceSteps(
   }
 
   private fun listedContactValue(fieldName: String): String {
-    val contactId = injectContext.get(TransientKey.CONTACT)
+    val contactId = injectContext.get(OrganizationCoreKey.CONTACT)
     val listResponse = apiClient.get("/secured/contacts")
     return listResponse.jsonPath().getString("find { it.id == '$contactId' }.$fieldName")
   }

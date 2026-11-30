@@ -16,7 +16,8 @@ import app.myliberty.easy_records.organizations.business.retail.adjustment_reaso
 import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.api.SystemAdjustmentReason
 import app.myliberty.easy_records.util.business.Decimals
 import app.myliberty.easy_records.util.business.DisplayFormatters
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import org.springframework.stereotype.Component
 import java.util.UUID
 
@@ -44,7 +45,10 @@ class SaleSessionValidator(
     private fun guardOrderLevelAdjustmentsAllowed(saleSession: SaleSession) {
         val refusal = SaleSessionRules.refusalOrNull(saleSession.kind, SaleSessionAction.ADD_ORDER_LEVEL_ADJUSTMENT)
             ?: return
-        if (saleSession.saleAdjustments.any { it.relatedSaleLineIdentity == null }) throw LibertyGenericException(refusal)
+        if (saleSession.saleAdjustments.any { it.relatedSaleLineIdentity == null }) throw SaleFailure(
+            SaleFailureCode.Adjustment.ORDER_LEVEL_NOT_ALLOWED,
+            refusal
+        )
     }
 
     private fun guardAmountsWithinMaximum(saleSession: SaleSession, totals: SaleSessionTotals) {
@@ -71,7 +75,7 @@ class SaleSessionValidator(
             if (saleSessionAdjustment.adjustmentReasonId == priceOverrideReasonId) return@forEach
             if (targetLineKey !in lineKeysWithOverride) return@forEach
             val productLabel = saleSessionLinesByKey[targetLineKey]?.productLabel ?: "this line"
-            throw LibertyGenericException(
+            throw SaleFailure(SaleFailureCode.Adjustment.OVERRIDE_WITH_OTHER_ADJUSTMENT, 
                 "$productLabel has both a price override and another adjustment — " +
                 " Remove the override and use adjustments to update price"
             )
@@ -80,13 +84,16 @@ class SaleSessionValidator(
 
     fun guardReasonIsNotPriceOverride(adjustmentReasonId: UUID) {
         if (adjustmentReasonId == adjustmentReasonService.getSystemReasonId(SystemAdjustmentReason.PRICE_OVERRIDE)) {
-            throw LibertyGenericException("The Price Override reason is applied by changing a line's price, not by adding an adjustment")
+            throw SaleFailure(
+                SaleFailureCode.Adjustment.PRICE_OVERRIDE_REASON,
+                "The Price Override reason is applied by changing a line's price, not by adding an adjustment"
+            )
         }
     }
 
     fun guardAllowed(saleSession: SaleSession, action: SaleSessionAction) {
         if (saleSession.allows(action)) return
-        throw LibertyGenericException(
+        throw SaleFailure(SaleFailureCode.Session.ACTION_NOT_ALLOWED, 
             SaleSessionRules.refusalOrNull(saleSession.kind, action)
                 ?: "Sale session is read-only because the underlying sale is ${saleSession.originalStatus}"
         )
@@ -95,7 +102,7 @@ class SaleSessionValidator(
     fun canAddPayments(saleSession: SaleSession) {
         guardAllowed(saleSession, SaleSessionAction.ADD_PAYMENT)
         if (!saleSession.canAddPayments()) {
-            throw LibertyGenericException(
+            throw SaleFailure(SaleFailureCode.Payment.SALE_NOT_PAYABLE, 
                 "Cannot add a payment because the sale is ${saleSession.originalStatus}"
             )
         }
@@ -103,13 +110,13 @@ class SaleSessionValidator(
 
     fun guardSourceSaleCopyable(sourceSaleStatus: SaleStatus) {
         if (!SaleSessionRules.isCopyable(sourceSaleStatus)) {
-            throw LibertyGenericException("A confirmed sale cannot be copied")
+            throw SaleFailure(SaleFailureCode.Sale.CONFIRMED_NOT_COPYABLE, "A confirmed sale cannot be copied")
         }
     }
 
     fun guardConsolidationSelectionSize(selectedSaleCount: Int) {
         if (selectedSaleCount !in MINIMUM_SALES_TO_CONSOLIDATE..MAXIMUM_SALES_TO_CONSOLIDATE) {
-            throw LibertyGenericException(
+            throw SaleFailure(SaleFailureCode.Consolidation.SELECTION_SIZE, 
                 "Select between $MINIMUM_SALES_TO_CONSOLIDATE and $MAXIMUM_SALES_TO_CONSOLIDATE sales to consolidate"
             )
         }
@@ -118,20 +125,23 @@ class SaleSessionValidator(
     fun guardSingleContactAcrossSales(sourceSaleHeaders: List<SaleHeaderDto>) {
         val distinctContactIds = sourceSaleHeaders.map { it.contactId }.toSet()
         if (distinctContactIds.size > 1) {
-            throw LibertyGenericException("Sales for different customers cannot be consolidated")
+            throw SaleFailure(
+                SaleFailureCode.Consolidation.MIXED_CONTACTS,
+                "Sales for different customers cannot be consolidated"
+            )
         }
     }
 
     fun guardSourceSalesConsolidatable(sourceSaleHeaders: List<SaleHeaderDto>) {
         sourceSaleHeaders.firstOrNull { !SaleSessionRules.isConsolidatable(it.status) }
             ?.let { saleHeader ->
-                throw LibertyGenericException(
+                throw SaleFailure(SaleFailureCode.Consolidation.SALE_NOT_CONSOLIDATABLE, 
                     "Sale ${saleHeader.referenceNumber} is ${saleHeader.status.name.lowercase()}; " +
                         "only draft and confirmed sales can be consolidated"
                 )
             }
         if (sourceSaleHeaders.any { SaleConsolidationEligibility.isWalkInSale(it.contactId) }) {
-            throw LibertyGenericException("Walk-in sales cannot be consolidated")
+            throw SaleFailure(SaleFailureCode.Consolidation.WALK_IN_SALE, "Walk-in sales cannot be consolidated")
         }
     }
 
@@ -141,13 +151,16 @@ class SaleSessionValidator(
 
     fun guardNonEmptyLines(saleSession: SaleSession) {
         if (saleSession.saleLines.isEmpty()) {
-            throw LibertyGenericException("Sale must have at least one line")
+            throw SaleFailure(SaleFailureCode.Sale.NO_LINES, "Sale must have at least one line")
         }
     }
 
     fun guardWalkInFullyCovered(saleSession: SaleSession) {
         if (saleSession.walkInIsNotFullyCovered()) {
-            throw LibertyGenericException("Walk-in sales require full payment coverage")
+            throw SaleFailure(
+                SaleFailureCode.Payment.WALK_IN_NOT_COVERED,
+                "Walk-in sales require full payment coverage"
+            )
         }
     }
 
@@ -162,7 +175,7 @@ class SaleSessionValidator(
     private fun guardNoDuplicateProducts(saleSessionLines: List<SaleSessionLine>) {
         val locationProductIds = saleSessionLines.map { it.locationProductId }
         if (locationProductIds.size != locationProductIds.toSet().size) {
-            throw LibertyGenericException("Duplicate products are not allowed in a sale")
+            throw SaleFailure(SaleFailureCode.Line.DUPLICATE_PRODUCT, "Duplicate products are not allowed in a sale")
         }
     }
 
@@ -171,7 +184,10 @@ class SaleSessionValidator(
         saleSession.saleAdjustments.forEach { saleSessionAdjustment ->
             val targetLineKey = saleSessionAdjustment.relatedSaleLineIdentity?.key() ?: return@forEach
             if (targetLineKey !in saleSessionLineKeys) {
-                throw LibertyGenericException("Adjustment references a line that is not on the sale")
+                throw SaleFailure(
+                    SaleFailureCode.Adjustment.LINE_NOT_ON_SALE,
+                    "Adjustment references a line that is not on the sale"
+                )
             }
         }
     }
@@ -189,7 +205,7 @@ class SaleSessionValidator(
         guardLineDiscountCeilings(saleSession)
         val remainingSubtotalAfterLineDiscounts = totals.subtotal - totals.lineLevelDiscountTotal
         if (totals.orderLevelDiscountTotal > remainingSubtotalAfterLineDiscounts) {
-            throw LibertyGenericException(
+            throw SaleFailure(SaleFailureCode.Adjustment.ORDER_LEVEL_EXCEEDS_SUBTOTAL, 
                 "Order-level discount total of ${DisplayFormatters.formatCurrency(totals.orderLevelDiscountTotal)} exceeds " +
                         "remaining subtotal ${DisplayFormatters.formatCurrency(remainingSubtotalAfterLineDiscounts)} " +
                         "(subtotal ${DisplayFormatters.formatCurrency(totals.subtotal)} " +
@@ -205,13 +221,16 @@ class SaleSessionValidator(
             .groupBy { it.requiredRelatedSaleLineKey() }
         lineDiscountsByLineKey.forEach { (targetLineKey, lineDiscounts) ->
             val targetSaleSessionLine = saleSessionLinesByKey[targetLineKey]
-                ?: throw LibertyGenericException("Adjustment references a line that is not on the sale")
+                ?: throw SaleFailure(
+                    SaleFailureCode.Adjustment.LINE_NOT_ON_SALE,
+                    "Adjustment references a line that is not on the sale"
+                )
             val totalDiscountAmount = lineDiscounts.sumOf {
                 SaleSessionTotalsCalculator.calculateAdjustmentAmount(it, saleSession.saleLines)
             }
             val lineTotal = targetSaleSessionLine.lineTotal
             if (totalDiscountAmount > lineTotal) {
-                throw LibertyGenericException(
+                throw SaleFailure(SaleFailureCode.Adjustment.LINE_DISCOUNTS_EXCEED_TOTAL, 
                     "On ${targetSaleSessionLine.productLabel}, total discounts of " +
                             "${DisplayFormatters.formatCurrency(totalDiscountAmount)} exceed " +
                             "line total of ${DisplayFormatters.formatCurrency(lineTotal)}."

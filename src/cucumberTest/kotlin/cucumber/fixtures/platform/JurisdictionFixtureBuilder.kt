@@ -3,7 +3,7 @@ package app.myliberty.easy_records.cucumber.fixtures.platform
 import app.myliberty.easy_records.cucumber.fixtures.FixtureBuilder
 import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
+import app.myliberty.easy_records.cucumber.support.context.PlatformKey
 import app.myliberty.easy_records.platform.business.jurisdiction.api.JurisdictionInsertDto
 import org.springframework.stereotype.Component
 import java.util.UUID
@@ -18,7 +18,7 @@ class JurisdictionFixtureBuilder(
 
   override fun defaultDto() = JurisdictionInsertDto(
     name = "Jurisdiction",
-    jurisdictionTypeId = injectContext.get(TransientKey.JURISDICTION_TYPE),
+    jurisdictionTypeId = injectContext.get(PlatformKey.JURISDICTION_TYPE),
   )
 
   fun createNamed(name: String, parentJurisdictionId: UUID? = null): UUID =

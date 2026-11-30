@@ -4,7 +4,7 @@ import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.cucumber.support.AsyncPosting
 import app.myliberty.easy_records.cucumber.support.PurchaseRequests
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
+import app.myliberty.easy_records.cucumber.support.context.LocationRetailKey
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.cucumber.datatable.DataTable
 import io.cucumber.java.en.Given
@@ -63,9 +63,9 @@ class DeliveredStockSteps(
     val deliveryResponse = apiClient.post("/secured/deliveries", deliveryRequest)
     check(deliveryResponse.statusCode == 200) { "Failed to deliver stock: ${deliveryResponse.asString()}" }
     val deliveryReference = deliveryResponse.jsonPath().getList<String>("deliveries.referenceNumber").last()
-    injectContext.store(TransientKey.PURCHASE, orderedPurchase.purchaseId)
-    injectContext.storeText(TransientKey.PURCHASE_REFERENCE, orderedPurchase.purchaseReference)
-    injectContext.storeText(TransientKey.DELIVERY_REFERENCE, deliveryReference)
+    injectContext.store(LocationRetailKey.PURCHASE, orderedPurchase.purchaseId)
+    injectContext.storeText(LocationRetailKey.PURCHASE_REFERENCE, orderedPurchase.purchaseReference)
+    injectContext.storeText(LocationRetailKey.DELIVERY_REFERENCE, deliveryReference)
     awaitReceived(orderedPurchase.purchaseReference, deliveryReference)
   }
 

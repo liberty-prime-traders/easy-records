@@ -4,7 +4,7 @@ import io.cucumber.datatable.DataTable
 import io.cucumber.java.en.Given
 import app.myliberty.easy_records.cucumber.fixtures.organizations.retail.ProductFixtureBuilder
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
-import app.myliberty.easy_records.cucumber.support.context.TransientKey
+import app.myliberty.easy_records.cucumber.support.context.OrganizationRetailKey
 
 class ProductSteps(
   private val injectContext: InjectContext,
@@ -14,18 +14,18 @@ class ProductSteps(
   @Given("the following products exist:")
   fun createProducts(dataTable: DataTable) {
     dataTable.asMaps().forEach { row ->
-      injectContext.store(TransientKey.PRODUCT, productFixtureBuilder.createFromRow(row))
+      injectContext.store(OrganizationRetailKey.PRODUCT, productFixtureBuilder.createFromRow(row))
     }
   }
 
   @Given("a product named {string} with base unit {string} exists")
   fun createNamedProductWithBaseUnit(name: String, baseUnitToken: String) {
     val baseUnitId = injectContext.injectId(baseUnitToken)
-    injectContext.store(TransientKey.PRODUCT, productFixtureBuilder.createNamedWithBaseUnit(name, baseUnitId))
+    injectContext.store(OrganizationRetailKey.PRODUCT, productFixtureBuilder.createNamedWithBaseUnit(name, baseUnitId))
   }
 
   @Given("a product named {string} exists")
   fun createNamedProduct(name: String) {
-    injectContext.store(TransientKey.PRODUCT, productFixtureBuilder.createNamed(name))
+    injectContext.store(OrganizationRetailKey.PRODUCT, productFixtureBuilder.createNamed(name))
   }
 }

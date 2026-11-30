@@ -63,6 +63,7 @@ class SaleConsolidationStarterTest {
         saleConsolidationGenerator,
         saleSessionStockOverlay,
         saleSessionUpdateFinalizer,
+        mock(ConsolidationActivityRecorder::class.java),
     )
 
     private val contactId = UUID.randomUUID()
@@ -86,7 +87,8 @@ class SaleConsolidationStarterTest {
         val consolidationCopy = stubCopyAndMerge(sources, mergeResult)
         `when`(
             saleConsolidationGenerator.generateFromMerged(
-                eqNonNull(sources), eqNonNull(consolidationCopy), eqNonNull(mergeResult), isNull(), eqNonNull(true)
+                eqNonNull(sources), eqNonNull(consolidationCopy), eqNonNull(mergeResult), isNull(), eqNonNull(true),
+                eqNonNull(ReviewedProductLines.NONE),
             )
         ).thenReturn(responseDto)
 

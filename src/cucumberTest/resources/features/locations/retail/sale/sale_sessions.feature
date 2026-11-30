@@ -40,6 +40,12 @@ Feature: Building a sale in a session
       """json
       {"id": "{{saleSessionId}}", "contactLabel": "Mara Traders", "saleStatus": "DRAFT"}
       """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "sessionId": "{{saleSessionId}}", "saleId": null}
+      ]
+      """
 
   Scenario: Adding a line prices it from the product and shows what is in stock
     Given I POST to /secured/sale-sessions with payload:
@@ -73,6 +79,17 @@ Feature: Building a sale in a session
     Then response contains details:
       """json
       {"saleLines": [{"quantity": 3, "lineTotal": 30.00}], "totals": {"subtotal": 30.00}}
+      """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {
+          "action": "LINE_ADDED",
+          "outcome": "SUCCEEDED",
+          "details": {"product": "{{locationProductReference:Milk}} - Milk", "quantity": "3 Pieces"}
+        }
+      ]
       """
 
   Scenario: Changing a line quantity reprices it and removing the line empties the sale
@@ -115,6 +132,23 @@ Feature: Building a sale in a session
     Then response contains details:
       """json
       {"saleLines": [], "totals": {"subtotal": 0}}
+      """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {
+          "action": "LINE_QUANTITY_CHANGED",
+          "outcome": "SUCCEEDED",
+          "details": {"product": "{{locationProductReference:Milk}} - Milk", "before": "3 Pieces", "after": "5 Pieces"}
+        },
+        {
+          "action": "LINE_REMOVED",
+          "outcome": "SUCCEEDED",
+          "details": {"product": "{{locationProductReference:Milk}} - Milk"}
+        }
+      ]
       """
 
   Scenario: A saved line edited and removed in one request is only removed, releasing its own stock hold
@@ -173,6 +207,27 @@ Feature: Building a sale in a session
         {"saleId": "{{saleId}}", "saleLineId": "{{firstLine}}", "storageQuantityReserved": 3}
       ]
       """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {
+          "action": "LINE_QUANTITY_CHANGED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId}}",
+          "details": {"product": "{{locationProductReference:Milk}} - Milk", "before": "3 Pieces", "after": "4 Pieces"}
+        },
+        {
+          "action": "LINE_REMOVED",
+          "outcome": "SUCCEEDED",
+          "saleId": "{{saleId}}",
+          "details": {"product": "{{locationProductReference:Tea}} - Tea"}
+        }
+      ]
+      """
 
   Scenario: An abandoned session disappears from the open sessions
     Given I POST to /secured/sale-sessions with payload:
@@ -193,3 +248,10 @@ Feature: Building a sale in a session
       {"id": "{{saleSessionId}}"}
       """
     And Sale table should have exactly 0 records in database
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "sessionId": "{{saleSessionId}}", "saleId": null},
+        {"action": "SESSION_ABANDONED", "outcome": "SUCCEEDED", "sessionId": "{{saleSessionId}}", "saleId": null}
+      ]
+      """

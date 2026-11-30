@@ -10,6 +10,7 @@ class InjectContext {
 
   private val multiStore = mutableMapOf<String, MutableList<String>>()
   private val persistentStore = mutableMapOf<String, MutableList<String>>()
+  private val scenarioVariables = mutableMapOf<String, MutableList<String>>()
 
   fun store(key: ContextKey, value: UUID) {
     storeText(key, value.toString())
@@ -27,6 +28,9 @@ class InjectContext {
 
   fun get(key: ContextKey, index: Int? = null): UUID =
     checkNotNull(find(key, index)) { "No value found in context for key '${key.key}'" }
+
+  fun getText(key: ContextKey, index: Int? = null): String =
+    checkNotNull(findString(key, index)) { "No value found in context for key '${key.key}'" }
 
   fun storeNamed(kind: TransientKey, name: String, value: UUID) {
     storeNamedText(kind, name, value.toString())
@@ -48,13 +52,22 @@ class InjectContext {
       is PersistentKey -> persistentStore
       is TransientKey -> multiStore
     }
-    return store[key.key]?.let { if (index == null) it.lastOrNull() else it.getOrNull(index) }
+    return pickValue(store[key.key], index)
+  }
+
+  private fun pickValue(storedValues: List<String>?, index: Int?): String? {
+    if (storedValues == null) return null
+    if (index == null) return storedValues.lastOrNull()
+    return storedValues.getOrNull(index)
   }
 
   fun injectId(text: String): UUID = UUID.fromString(inject(text))
 
   fun inject(text: String): String =
-    PLACEHOLDER_PATTERN.replace(text) { match -> resolvePlaceholder(match.groupValues[1]) ?: match.value }
+    PLACEHOLDER_PATTERN.replace(text) { match ->
+      val token = match.groupValues[1]
+      resolvePlaceholder(token) ?: error("Nothing was stored for placeholder '${match.value}' in this scenario")
+    }
 
   private fun resolvePlaceholder(token: String): String? {
     if (token == LOCATION_NAME) return testLocationName()
@@ -74,18 +87,26 @@ class InjectContext {
       return getNamedText(kind, token.substringAfter(':'))
     }
     val parts = token.split("->")
-    val key = KEY_LOOKUP[parts[0]] ?: return null
-    return findString(key, parts.getOrNull(1)?.toIntOrNull())
+    val keyName = parts[0]
+    val index = parts.getOrNull(1)?.toIntOrNull()
+    val declaredKey = KEY_LOOKUP[keyName] ?: return pickValue(scenarioVariables[keyName], index)
+    return findString(declaredKey, index)
   }
 
   private fun testLocationName(): String = CucumberWorker.displayName(TEST_LOCATION_NAME)
 
   fun rememberText(keyName: String, value: String) {
-    val key = KEY_LOOKUP[keyName] as? TransientKey ?: error("Unknown fixture key '$keyName'")
-    storeText(key, value)
+    when (val declaredKey = KEY_LOOKUP[keyName]) {
+      is TransientKey -> storeText(declaredKey, value)
+      is PersistentKey -> error("'$keyName' is a persistent key and cannot be remembered from a scenario")
+      null -> scenarioVariables.getOrPut(keyName) { mutableListOf() }.add(value)
+    }
   }
 
-  fun clear() = multiStore.clear()
+  fun clear() {
+    multiStore.clear()
+    scenarioVariables.clear()
+  }
 
   private fun namedKey(kind: TransientKey, name: String): String = "${kind.key}:$name"
 
@@ -103,9 +124,17 @@ class InjectContext {
     private const val TWO_DAYS_AGO = "twoDaysAgo"
     private const val DAY_AHEAD = "dayAhead"
     private val PLACEHOLDER_PATTERN = Regex("\\{\\{([^{}]+)}}")
-    private val KEY_LOOKUP: Map<String, ContextKey> = buildMap {
-      PersistentKey.entries.forEach { put(it.key, it) }
-      TransientKey.entries.forEach { put(it.key, it) }
+    private val KEY_LOOKUP: Map<String, ContextKey> = buildKeyLookupRejectingDuplicateKeyStrings()
+
+    private fun buildKeyLookupRejectingDuplicateKeyStrings(): Map<String, ContextKey> {
+      val transientKeys = TransientKey::class.sealedSubclasses.flatMap { transientKeyClass ->
+        val enumConstants = transientKeyClass.java.enumConstants
+        checkNotNull(enumConstants) { "${transientKeyClass.simpleName} must be an enum" }.toList()
+      }
+      val allKeys: List<ContextKey> = PersistentKey.entries + transientKeys
+      val duplicateKeyStrings = allKeys.groupBy { it.key }.filterValues { it.size > 1 }.keys
+      check(duplicateKeyStrings.isEmpty()) { "Context key strings declared more than once: $duplicateKeyStrings" }
+      return allKeys.associateBy { it.key }
     }
   }
 }

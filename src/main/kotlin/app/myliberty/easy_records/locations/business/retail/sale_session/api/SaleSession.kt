@@ -3,7 +3,8 @@ package app.myliberty.easy_records.locations.business.retail.sale_session.api
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
 import app.myliberty.easy_records.util.business.DateTimes
 import app.myliberty.easy_records.util.enums.SystemContact
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -27,17 +28,18 @@ data class SaleSession(
     val totals: SaleSessionTotals,
     val kind: SaleSessionKind = SaleSessionKind.SALE,
     val pendingConsolidation: PendingConsolidation? = null,
+    val sessionRef: Long? = null,
 ) {
 
     init {
         val isPendingConsolidation = kind == SaleSessionKind.PENDING_CONSOLIDATION
         if (isPendingConsolidation != (pendingConsolidation != null)) {
-            throw LibertyGenericException(
+            throw SaleFailure(SaleFailureCode.Session.INCONSISTENT_CONSOLIDATION_DATA, 
                 "SaleSession $sessionId of kind $kind has inconsistent pending consolidation data"
             )
         }
         if (isPendingConsolidation && (saleId != null || saleVersion != null || salePayments.isNotEmpty())) {
-            throw LibertyGenericException(
+            throw SaleFailure(SaleFailureCode.Session.CONSOLIDATION_HAS_SALE_DATA, 
                 "SaleSession $sessionId is a pending consolidation, so it has no sale id, sale version or payments"
             )
         }
@@ -50,10 +52,16 @@ data class SaleSession(
         originalStatus == SaleStatus.DRAFT
 
     fun requiredPendingConsolidation(): PendingConsolidation = pendingConsolidation
-        ?: throw LibertyGenericException("SaleSession $sessionId is not a pending consolidation")
+        ?: throw SaleFailure(
+            SaleFailureCode.Session.NOT_PENDING_CONSOLIDATION,
+            "SaleSession $sessionId is not a pending consolidation"
+        )
 
     fun requiredSaleId(): UUID = saleId
-        ?: throw LibertyGenericException("SaleSession $sessionId with status $originalStatus is missing its saleId")
+        ?: throw SaleFailure(
+            SaleFailureCode.Session.MISSING_SALE_ID,
+            "SaleSession $sessionId with status $originalStatus is missing its saleId"
+        )
 
     fun totalPaid() =
         salePayments.filter { it.voidedReason == null }.sumOf { it.amount }
@@ -74,7 +82,10 @@ data class SaleSession(
     }
 
     fun withoutLine(targetLineKey: UUID): SaleSession {
-        if (saleLines.none { it.lineKey == targetLineKey }) throw LibertyGenericException("Line not found on session")
+        if (saleLines.none { it.lineKey == targetLineKey }) throw SaleFailure(
+            SaleFailureCode.Line.NOT_ON_SESSION,
+            "Line not found on session"
+        )
         return copy(
             saleLines = saleLines.filter { it.lineKey != targetLineKey },
             saleAdjustments = saleAdjustments.filter { it.relatedSaleLineIdentity?.key() != targetLineKey },

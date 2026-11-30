@@ -19,6 +19,7 @@ import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.
 import app.myliberty.easy_records.support.WithDefaultOrganizationSession
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
 import org.mockito.ArgumentMatchers.anyList
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
@@ -52,6 +53,7 @@ class SaleUpdaterConsolidationVoidTest {
         saleVoidRepository = saleVoidRepository,
         fiscalPeriodService = mock(FiscalPeriodService::class.java),
         saleTaxFinalizer = saleTaxFinalizer,
+        saleActivityRecorder = mock(SaleActivityRecorder::class.java),
     )
 
     private fun sourceSale(
