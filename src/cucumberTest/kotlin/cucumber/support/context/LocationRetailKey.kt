@@ -18,5 +18,7 @@ enum class LocationRetailKey(override val key: String) : TransientKey {
   SALE("saleId"),
   SALE_REFERENCE("saleReference"),
   SALE_LINE("saleLineId"),
-  SALE_LINE_REFERENCE("saleLineReference")
+  SALE_LINE_REFERENCE("saleLineReference"),
+  STOCK_TRANSFER_LINE_REFERENCE("stockTransferLineReference"),
+  LOCATION_NAME("locationName")
 }

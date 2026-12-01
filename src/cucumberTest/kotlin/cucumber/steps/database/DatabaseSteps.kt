@@ -8,6 +8,7 @@ import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import io.cucumber.java.ParameterType
 import io.cucumber.java.en.Then
+import app.myliberty.easy_records.cucumber.support.AsyncPosting
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
 import app.myliberty.easy_records.cucumber.support.database.DataAccessHelper
 import app.myliberty.easy_records.cucumber.support.database.DataSourcePackage
@@ -61,18 +62,44 @@ class DatabaseSteps(
     }
   }
 
+  // Array records claim distinct rows, so a duplicate needs a second row; arrays are polled for async writes
   @Then("{dataSourcePackage} {should} match example:")
-  fun checkMatchExample(pkg: DataSourcePackage, should: Boolean, detail: String) = inSchema(pkg) {
+  fun checkMatchExample(pkg: DataSourcePackage, should: Boolean, detail: String) {
     val expected = readTree(detail)
-    val matched = pkg.repository.findAll().any { entity ->
-      JsonSubsetMatcher.isJsonSubset(expected, objectMapper.valueToTree(entity))
-    }
-    if (should) {
-      assertTrue(matched, "No ${pkg.displayName} row in database matches:\n$expected")
+    if (expected.isArray) {
+      assertTrue(should, "${pkg.displayName} array example takes only 'should'; use a single object for 'should not'")
+      AsyncPosting.untilAsserted("${pkg.displayName} match example") {
+        inSchema(pkg) {
+          val actualRows = pkg.repository.findAll().map { objectMapper.valueToTree<JsonNode>(it) }
+          assertNoUnmatchedRecords(pkg, expected, actualRows)
+        }
+      }
     } else {
-      assertTrue(!matched, "A ${pkg.displayName} row in database unexpectedly matches:\n$expected")
+      inSchema(pkg) {
+        val matched = pkg.repository.findAll().any { entity ->
+          JsonSubsetMatcher.isJsonSubset(expected, objectMapper.valueToTree(entity))
+        }
+        if (should) {
+          assertTrue(matched, "No ${pkg.displayName} row in database matches:\n$expected")
+        } else {
+          assertTrue(!matched, "A ${pkg.displayName} row in database unexpectedly matches:\n$expected")
+        }
+      }
     }
   }
+
+  // Polled: an async consumer may not have committed the row yet
+  @Then("{dataSourcePackage} matching criteria is remembered as {string}")
+  fun rememberMatchingReference(pkg: DataSourcePackage, keyName: String, criteria: String) =
+    AsyncPosting.untilAsserted("${pkg.displayName} matching criteria remembered as $keyName") {
+      inSchema(pkg) {
+        val expected = readTree(criteria)
+        val matches = pkg.repository.findAll().map { objectMapper.valueToTree<JsonNode>(it) }
+          .filter { JsonSubsetMatcher.isJsonSubset(expected, it) }
+        assertEquals(1, matches.size, "Expected exactly one ${pkg.displayName} matching:\n$expected")
+        injectContext.rememberText(keyName, matches.single()["referenceNumber"].asText())
+      }
+    }
 
   @Then("{dataSourcePackage} table should have exactly {int} records in database")
   fun checkRecordCount(pkg: DataSourcePackage, expectedCount: Int) = inSchema(pkg) {
@@ -84,14 +111,16 @@ class DatabaseSteps(
     checkRecordCount(pkg, 0)
   }
 
-  // Each expected record must claim its own row, so two identical expectations cannot both pass on one row
   @Then("{dataSourcePackage} table should contain exactly these records:")
   fun checkExactRecords(pkg: DataSourcePackage, detail: String) = inSchema(pkg) {
     val expected = readTree(detail)
     assertTrue(expected.isArray, "${pkg.displayName} exact list must be a JSON array")
     val actualRows = pkg.repository.findAll().map { objectMapper.valueToTree<JsonNode>(it) }
     assertEquals(expected.size(), actualRows.size, "${pkg.displayName} record count mismatch")
+    assertNoUnmatchedRecords(pkg, expected, actualRows)
+  }
 
+  private fun assertNoUnmatchedRecords(pkg: DataSourcePackage, expected: JsonNode, actualRows: List<JsonNode>) {
     val rowClaimedBy = arrayOfNulls<Int>(actualRows.size)
     fun claimRow(expectedIndex: Int, visited: BooleanArray): Boolean {
       for (rowIndex in actualRows.indices) {
