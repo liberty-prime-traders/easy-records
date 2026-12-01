@@ -251,8 +251,9 @@ stale before posting. The service-layer guard should be shared by sale, purchase
 transfer entry points and should acquire the same product/location locks used by stock writes.
 A count cannot enter `OPEN` while any counted product has an active reservation; callers must
 resolve or release those reservations first. Approval rechecks reservations under the stock
-write locks before consuming FIFO. The partial unique index is still required because the
-service check alone is race-prone.
+write locks before consuming FIFO. The freeze guard is bypassed only for that count's own
+approval postings while those locks are held. The partial unique index is still required
+because the service check alone is race-prone.
 
 ## Mockup mapping
 
