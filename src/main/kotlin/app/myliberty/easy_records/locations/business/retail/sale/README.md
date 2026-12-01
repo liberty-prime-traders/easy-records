@@ -101,12 +101,14 @@ Rules:
 - A sale is always tied to **exactly one contact**. Walk-in sales use
   `SystemContact.WALK_IN.id`.
 - A draft can be reassigned via `SaleSessionHeaderHandler.update`, which calls
-  `ContactService.guardExists` for any non-walk-in contact. There is no
+  `ContactService.requireActiveCustomer` for any non-walk-in contact. There is no
   hard reassignment rule against walk-in for drafts, but **a walk-in must be
   fully paid at confirm time** (`SaleSessionPersister.confirm` calls
   `SaleSessionValidator.guardWalkInFullyCovered`).
-- For any non-walk-in sale, `ContactService.guardExists` must succeed before
-  persistence. The check is skipped entirely for walk-in (no DB lookup),
+- For any non-walk-in sale, `ContactService.requireActiveCustomer` must succeed before
+  persistence, both when the session starts (`SaleSessionHandler.start`) and when the contact is
+  changed: the contact must exist, be `ACTIVE` and hold `ContactType.CUSTOMER`. The check is
+  skipped entirely for walk-in (no DB lookup),
   which is why `SystemContact.WALK_IN.id` is not required to exist as a
   regular contact row.
 

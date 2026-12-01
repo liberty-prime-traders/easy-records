@@ -16,6 +16,9 @@ class ContactValidator(
         if(types.isEmpty()) {
             throw LibertyGenericException("At least one contact type required")
         }
+        if (ContactType.SYSTEM in types) {
+            throw LibertyGenericException("SYSTEM is reserved for system-defined contacts")
+        }
         if (ContactType.OTHER in types) {
             if(types.size > 1) {
                 throw LibertyGenericException("OTHER cannot be combined with other contact types")

@@ -11,6 +11,7 @@ import app.myliberty.easy_records.locations.business.retail.purchase.PurchaseLin
 import app.myliberty.easy_records.locations.business.retail.purchase.PurchaseMapper
 import app.myliberty.easy_records.locations.business.retail.purchase.PurchaseRepository
 import app.myliberty.easy_records.locations.business.retail.purchase.PurchaseValidator
+import app.myliberty.easy_records.organizations.business.core.contact.api.ContactService
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -24,9 +25,11 @@ class PurchaseService(
   private val purchaseAssembler: PurchaseAssembler,
   private val purchaseLinesResolver: PurchaseLinesResolver,
   private val purchaseDataFetcher: PurchaseDataFetcher,
+  private val contactService: ContactService,
 ) {
 
   fun createDraft(purchaseCreateDto: PurchaseCreateDto): PurchaseResponseDto {
+    guardActiveSupplier(purchaseCreateDto.supplierId)
     PurchaseValidator.guardNoDuplicateProducts(purchaseCreateDto.linesToAdd)
     locationProductService.guardAllActive(purchaseCreateDto.linesToAdd.map { it.locationProductId })
     val purchase = PurchaseMapper.toDraftEntity(purchaseCreateDto).also { purchaseRepository.save(it) }
@@ -45,6 +48,7 @@ class PurchaseService(
   }
 
   fun updateDraft(purchaseUpdateDto: PurchaseUpdateDto): PurchaseResponseDto {
+    purchaseUpdateDto.supplierId?.let { guardActiveSupplier(it) }
     val purchase = purchaseDataFetcher.lockAndGetPurchase(purchaseUpdateDto.id)
     PurchaseValidator.guardIsDraft(purchase)
     PurchaseMapper.applyDraftUpdate(purchase, purchaseUpdateDto)
@@ -56,6 +60,7 @@ class PurchaseService(
   }
 
   fun createOrder(purchaseCreateDto: PurchaseCreateDto): PurchaseResponseDto {
+    guardActiveSupplier(purchaseCreateDto.supplierId)
     PurchaseValidator.guardHasLines(purchaseCreateDto.linesToAdd)
     PurchaseValidator.guardNoDuplicateProducts(purchaseCreateDto.linesToAdd)
     PurchaseValidator.guardPositiveUnitCosts(purchaseCreateDto.linesToAdd.map { it.unitCost.toBigDecimal() })
@@ -71,6 +76,7 @@ class PurchaseService(
   }
 
   fun convertDraftToOrder(purchaseUpdateDto: PurchaseUpdateDto): PurchaseResponseDto {
+    purchaseUpdateDto.supplierId?.let { guardActiveSupplier(it) }
     val purchase = purchaseDataFetcher.lockAndGetPurchase(purchaseUpdateDto.id)
     PurchaseValidator.guardIsDraft(purchase)
     PurchaseMapper.convertDraftToOrder(purchase, purchaseUpdateDto)
@@ -81,6 +87,10 @@ class PurchaseService(
     purchaseRepository.save(purchase)
     persistLineUpdates(lineUpdates)
     return purchaseAssembler.buildResponse(purchase, lineUpdates.resultingLines)
+  }
+
+  private fun guardActiveSupplier(supplierId: UUID) {
+    contactService.requireActiveSupplier(supplierId)
   }
 
   private fun persistLineUpdates(result: LineUpdateResult) {

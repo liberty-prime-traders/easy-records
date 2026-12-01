@@ -1,5 +1,6 @@
 package app.myliberty.easy_records.locations.business.retail.purchase.api.bulk_payment
 
+import app.myliberty.easy_records.organizations.business.core.contact.api.ContactService
 import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocationSchema
 import app.myliberty.easy_records.locations.business.retail.purchase.PayablePurchaseFinder
 import app.myliberty.easy_records.locations.business.retail.purchase.PurchaseBulkPaymentAssembler
@@ -22,7 +23,8 @@ class PurchaseBulkPaymentService(
   private val purchaseBulkPaymentPlanner: PurchaseBulkPaymentPlanner,
   private val supplierPaymentService: SupplierPaymentService,
   private val supplierPaymentDataFetcher: SupplierPaymentDataFetcher,
-  private val purchasePaymentCeilingService: PurchasePaymentCeilingService
+  private val purchasePaymentCeilingService: PurchasePaymentCeilingService,
+  private val contactService: ContactService
 ) {
 
   companion object {
@@ -48,6 +50,7 @@ class PurchaseBulkPaymentService(
       throw LibertyGenericException("At most $MAX_PAID_PURCHASES purchases can be paid in one batch")
     }
 
+    contactService.requireActiveSupplier(purchaseBulkPaymentCreateDto.supplierId)
     purchaseIds.sorted().forEach { purchaseDataFetcher.lockPurchase(it) }
     val purchaseBulkPaymentPlan = purchaseBulkPaymentPlanner.plan(purchaseBulkPaymentCreateDto)
     val supplierPaymentResponseDtos = supplierPaymentService.recordPaymentsForLockedPurchases(
