@@ -18,5 +18,5 @@ data class OrganizationResponseDto(
     val creationPassReferenceNumber: String?,
     val subdomain: String?,
     val referenceNumber: String?,
-    val businessType: OrganizationBusinessType = OrganizationBusinessType.RETAIL
+    val businessType: OrganizationBusinessType
 ) : Serializable

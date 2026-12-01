@@ -2,6 +2,7 @@ package app.myliberty.easy_records.organizations.business.core.contact
 
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactService
+import app.myliberty.easy_records.platform.business.organization.api.OrganizationBusinessType
 import app.myliberty.easy_records.platform.business.organization.api.OrganizationDto
 import app.myliberty.easy_records.platform.business.organization.api.OrganizationService
 import org.junit.jupiter.api.AfterEach
@@ -53,6 +54,7 @@ class SubledgerBalanceReconciliationJobTest {
         referenceNumber = "OR000001",
         name = "Org ${schemaName ?: "pending"}",
         schemaName = schemaName,
-        timezone = "UTC"
+        timezone = "UTC",
+        businessType = OrganizationBusinessType.RETAIL
     )
 }
