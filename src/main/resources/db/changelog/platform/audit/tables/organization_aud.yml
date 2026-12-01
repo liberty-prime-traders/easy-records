@@ -62,7 +62,7 @@ databaseChangeLog:
 
   - changeSet:
       id: add-business-type-to-organization-aud
-      author: ezra
+      author: adongo
       labels: 2.0.0
       preConditions:
         - onFail: MARK_RAN

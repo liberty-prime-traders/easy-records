@@ -92,7 +92,7 @@ databaseChangeLog:
 
   - changeSet:
       id: add-business-type-to-organization
-      author: ezra
+      author: adongo
       labels: 2.0.0
       preConditions:
         - onFail: MARK_RAN
