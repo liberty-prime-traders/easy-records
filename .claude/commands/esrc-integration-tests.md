@@ -58,6 +58,16 @@ Feature names describe business behavior, not endpoints.
   existing row, a derived key) also asserts the stored value, so "reused" means the stored name is unchanged and no
   second row exists. Outlines and bulk imports follow the same rule.
 - Open every JSON doc string as `"""json` so the IDE colors it.
+- JSON that wraps across lines (payloads, expected records, doc strings) puts each `{`, `}`, `[` and `]` on its own line,
+  with the children indented one level. A one-line object stays on one line:
+
+  ```
+  {
+    "additions": [
+      {"locationProductId": "{{locationProductId:Milk}}", "quantityDispatched": 5}
+    ]
+  }
+  ```
 - Business data in the feature, never IDs. Reference created rows with `{{key}}` (latest) or `{{key->0}}`.
 - Named fixture values use the same braces with a kind and a name: `{{taxType:VAT}}`, `{{jurisdiction:Province}}`. The
   kind is a key, so a new kind is one entry in `TransientKey`.
@@ -108,6 +118,11 @@ organization user by default.
   fixture by name (`a product named "Milk" exists`) is not a lookup and stays as it is.
 - To refer to a line created by a table step, name the row in an optional `line` column (`{{deliveryLineId:D1}}`,
   `{{deliveryLineReference:D1}}`); do not add a second step that fetches it back.
+- A line that a raw request creates is named by a step that adds it, with the placeholder of the product as its input:
+  `I add "{{locationProductId:Milk}}" to the draft transfer "{{transferReference}}" as line "M1" with quantity 5` names
+  the one new line, and later requests write `{{stockTransferLineReference:M1}}`. A step that finds a line by a product
+  name is a bare-name lookup: do not add one. Use a database match on `locationProductId` when a check only needs the
+  product, and `response contains details:` when it needs the line.
 - Pair two lists by key (`associateBy`, `getValue`), never `zip`; `.claude/instructions.md` forbids it.
 - A feature's name and comments describe its fixture and what it proves. They never cite a session, a manual script or
   a test number.
@@ -221,7 +236,7 @@ anything under 8/10 before it runs, and write the score in the final message
 | 5 | Business data in the feature, named fixtures, no ids, no SQL setup | `grep -n 'INSERT\|UPDATE' <feature>` finds SQL setup. |
 | 6 | Tables hold only varying values; outline rows differ in kind, none repeat a branch | Read each Examples table. |
 | 7 | Nothing a unit test already covers; no unauthenticated-403 scenario | `find src/test -ipath '*<domain>*'`; `grep -n 403 <feature>` finds the unauthenticated case. |
-| 8 | Formatting: `"""json` doc strings, no line over 125 columns | The two commands below. |
+| 8 | Formatting: `"""json` doc strings, wrapped JSON with each brace on its own line, no line over 125 columns | The two commands below, then read each wrapped doc string. |
 | 9 | Harness assumptions hold (see Gotchas) | Read the list and tick each that applies. |
 | 10 | Asynchronous scenarios poll state the consumer wrote and name what could race | Awaitility on the written state, with the three timeout suspects in Gotchas in mind. |
 

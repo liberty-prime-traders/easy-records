@@ -47,13 +47,6 @@ class StockTransferEndpoint(
     ): StockTransferResponse =
         stockTransferDraftService.applyLineChanges(orderReferenceNumber, lineRequestDto)
 
-    @PostMapping("{orderReferenceNumber}/lines/remove/{lineRef}")
-    fun removeLine(
-        @PathVariable orderReferenceNumber: String,
-        @PathVariable lineRef: String
-    ): StockTransferResponse =
-        stockTransferDraftService.removeLine(orderReferenceNumber, lineRef)
-
     @PostMapping("{orderReferenceNumber}/lines/confirm/{dispatchLineReferenceNumber}")
     fun confirmLine(
         @PathVariable orderReferenceNumber: String,

@@ -9,6 +9,7 @@ import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.cucumber.support.CucumberWorker
 import app.myliberty.easy_records.cucumber.support.context.AuthContext
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
+import app.myliberty.easy_records.cucumber.support.context.LocationRetailKey
 import app.myliberty.easy_records.cucumber.support.cleanup.TestDatabaseCleaner
 import app.myliberty.easy_records.cucumber.support.context.PersistentKey
 import app.myliberty.easy_records.cucumber.support.rest.JsonSubsetMatcher
@@ -36,6 +37,7 @@ class CatalogSyncSteps(
   @Given("a location named {string} exists")
   fun ensureLocationExists(featureLocationName: String) {
     val locationName = CucumberWorker.displayName(featureLocationName)
+    injectContext.storeNamedText(LocationRetailKey.LOCATION_NAME, featureLocationName, locationName)
     if (findLocationId(locationName) != null) return
     authContext.authenticateAsPlatformAdmin()
     try {

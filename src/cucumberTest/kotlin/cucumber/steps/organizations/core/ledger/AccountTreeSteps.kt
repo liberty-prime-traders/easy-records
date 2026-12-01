@@ -37,6 +37,16 @@ class AccountTreeSteps(
     }
   }
 
+  @Then("the account {string} balance should be {string}")
+  fun verifyAccountBalance(accountCode: String, expectedBalance: String) {
+    accountCodesAssertedInScenario.add(accountCode)
+    AsyncPosting.untilAsserted("balance of account $accountCode should be $expectedBalance") {
+      val actualBalance = accountBalanceReader.balanceOf(accountCode)
+      val mismatchMessage = "balance of $accountCode: expected $expectedBalance but was $actualBalance"
+      assertEquals(0, BigDecimal(expectedBalance).compareTo(actualBalance), mismatchMessage)
+    }
+  }
+
   @Then("no other account should have a balance")
   fun verifyNoOtherAccountHasBalance() {
     AsyncPosting.untilAsserted("no account outside $accountCodesAssertedInScenario has a balance") {
