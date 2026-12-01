@@ -16,6 +16,7 @@ import app.myliberty.easy_records.organizations.business.core.location.api.Locat
 import app.myliberty.easy_records.platform.business.authorization_pass.api.AuthorizationPassInsertDto
 import app.myliberty.easy_records.platform.business.authorization_pass.api.PassType
 import app.myliberty.easy_records.platform.business.organization.OrganizationCache
+import app.myliberty.easy_records.platform.business.organization.api.OrganizationBusinessType
 import app.myliberty.easy_records.platform.business.organization.api.OrganizationDto
 import app.myliberty.easy_records.platform.business.organization.api.OrganizationInsertDto
 import app.myliberty.easy_records.platform.business.role_assignment.api.PlatformRoleAssignmentService
@@ -160,7 +161,12 @@ class BoilerPlateDataInitializer(
 
     val response = apiClient.post(
       "/secured/organizations",
-      OrganizationInsertDto(name = "Test Organization", subdomain = SUBDOMAIN, passCode = secretCode)
+      OrganizationInsertDto(
+        name = "Test Organization",
+        subdomain = SUBDOMAIN,
+        passCode = secretCode,
+        businessType = OrganizationBusinessType.RETAIL
+      )
     )
     check(response.statusCode() == 200) { "Failed to create organization: ${response.asString()}" }
     injectContext.persist(PersistentKey.ORGANIZATION, ResponseContext.idFromResponse(response))

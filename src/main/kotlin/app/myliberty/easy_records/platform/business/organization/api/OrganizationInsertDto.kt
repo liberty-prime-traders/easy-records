@@ -10,5 +10,5 @@ data class OrganizationInsertDto(
     val description: String? = null,
     val hidden: Boolean = false,
     val timezone: String = "Africa/Addis_Ababa",
-    val businessType: OrganizationBusinessType = OrganizationBusinessType.RETAIL
+    val businessType: OrganizationBusinessType
 ) : Serializable

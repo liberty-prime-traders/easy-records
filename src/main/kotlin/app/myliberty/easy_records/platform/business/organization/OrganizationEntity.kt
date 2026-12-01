@@ -24,7 +24,7 @@ class OrganizationEntity(
 
     @Convert(converter = OrganizationBusinessTypeConverter::class)
     @Column(name = "business_type", length = 5, nullable = false)
-    var businessType: OrganizationBusinessType = OrganizationBusinessType.RETAIL,
+    var businessType: OrganizationBusinessType,
 
     @Column(name = "description")
     var description: String? = null,
