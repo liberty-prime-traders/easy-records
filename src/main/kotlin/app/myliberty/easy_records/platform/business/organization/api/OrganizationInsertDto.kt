@@ -9,5 +9,6 @@ data class OrganizationInsertDto(
     val passCode: UUID,
     val description: String? = null,
     val hidden: Boolean = false,
-    val timezone: String = "Africa/Addis_Ababa"
+    val timezone: String = "Africa/Addis_Ababa",
+    val businessType: OrganizationBusinessType
 ) : Serializable

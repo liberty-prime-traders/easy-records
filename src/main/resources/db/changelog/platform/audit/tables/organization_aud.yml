@@ -59,3 +59,25 @@ databaseChangeLog:
       rollback:
         - dropTable:
             tableName: organization_aud
+
+  - changeSet:
+      id: add-business-type-to-organization-aud
+      author: adongo
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: organization_aud
+                columnName: business_type
+      changes:
+        - addColumn:
+            tableName: organization_aud
+            columns:
+              - column:
+                  name: business_type
+                  type: varchar(5)
+      rollback:
+        - dropColumn:
+            tableName: organization_aud
+            columnName: business_type
