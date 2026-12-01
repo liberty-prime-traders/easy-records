@@ -85,7 +85,7 @@ class SaleSessionHeaderHandler(
             notes = StringUtils.useMultilineIfProvided(headerUpdateDto.notes, saleSession.header.notes),
         )
         if (updatedHeader.contactId != SystemContact.WALK_IN.id) {
-            contactService.guardExists(updatedHeader.contactId)
+            contactService.requireActiveCustomer(updatedHeader.contactId)
         }
         val updatedSaleVersion = persistNotesOfSavedSale(saleSession, headerUpdateDto, updatedHeader.notes)
         recordHeaderChanges(saleSession, updatedHeader)

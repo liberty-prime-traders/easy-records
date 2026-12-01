@@ -1,5 +1,7 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.api
 
+import org.mockito.Mockito.doThrow
+import app.myliberty.easy_records.util.enums.SystemContact
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleUpdater
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
@@ -27,12 +29,13 @@ class SaleSessionHeaderHandlerTest {
     private val saleSessionStore = mock(SaleSessionStore::class.java)
     private val saleSessionUpdateFinalizer = mock(SaleSessionUpdateFinalizer::class.java)
     private val saleUpdater = mock(SaleUpdater::class.java)
+    private val contactService = mock(ContactService::class.java)
     private val saleSessionHeaderHandler = SaleSessionHeaderHandler(
         saleSessionStore = saleSessionStore,
         saleSessionValidator = SaleSessionValidator(
             mock(AdjustmentReasonService::class.java), mock(LocationProductService::class.java)
         ),
-        contactService = mock(ContactService::class.java),
+        contactService = contactService,
         saleSessionUpdateFinalizer = saleSessionUpdateFinalizer,
         saleUpdater = saleUpdater,
         saleActivityRecorder = mock(SaleActivityRecorder::class.java),
@@ -107,6 +110,43 @@ class SaleSessionHeaderHandlerTest {
         saleSessionHeaderHandler.update(
             sessionId, SaleSessionHeaderUpdateDto(contactId = Optional.of(UUID.randomUUID()))
         )
+    }
+
+    @Test
+    fun `a contact change requires an active customer`() {
+        session(SaleSessionKind.SALE)
+        val newContactId = UUID.randomUUID()
+
+        saleSessionHeaderHandler.update(sessionId, SaleSessionHeaderUpdateDto(contactId = Optional.of(newContactId)))
+
+        verify(contactService).requireActiveCustomer(newContactId)
+    }
+
+    @Test
+    fun `a contact change to a contact that is not a customer is rejected before the session is finalized`() {
+        session(SaleSessionKind.SALE)
+        val supplierOnlyContactId = UUID.randomUUID()
+        doThrow(LibertyGenericException("Contact Ada is not a customer"))
+            .`when`(contactService).requireActiveCustomer(supplierOnlyContactId)
+
+        assertThrows(LibertyGenericException::class.java) {
+            saleSessionHeaderHandler.update(
+                sessionId, SaleSessionHeaderUpdateDto(contactId = Optional.of(supplierOnlyContactId))
+            )
+        }
+
+        verifyNoInteractions(saleSessionUpdateFinalizer)
+    }
+
+    @Test
+    fun `a contact change to the walk-in customer needs no contact lookup`() {
+        session(SaleSessionKind.SALE)
+
+        saleSessionHeaderHandler.update(
+            sessionId, SaleSessionHeaderUpdateDto(contactId = Optional.of(SystemContact.WALK_IN.id))
+        )
+
+        verifyNoInteractions(contactService)
     }
 
     @Test
