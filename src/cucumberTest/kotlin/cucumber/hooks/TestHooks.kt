@@ -41,6 +41,8 @@ class TestHooks(
     // Open sale sessions live outside the database, so a leftover one points at contacts the reset just removed.
     saleSessionStore.listOpenSessions().forEach { saleSessionStore.delete(it.sessionId) }
     injectContext.clear()
+    // A scenario can switch organization or location; the next one must start at the defaults.
+    injectContext.resetPersistentToInitial()
     kafkaContext.reset()
     authContext.initialize()
     responseContext.reset()

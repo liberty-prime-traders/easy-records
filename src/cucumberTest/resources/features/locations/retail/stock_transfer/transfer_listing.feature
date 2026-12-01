@@ -6,7 +6,6 @@ Feature: Listing stock transfers for a location and across the organization
 
   Background:
     Given a location named "Branch" exists
-    And the id of the location named "Branch" is remembered as "branchLocationId"
     And a category named "Grocery" exists
     And a product group named "Dairy" exists
     And the system unit "pc" is selected
@@ -18,7 +17,7 @@ Feature: Listing stock transfers for a location and across the organization
     And the location product named "Rice 1kg" is available
     And I POST to /secured/stock-transfers/draft with payload:
       """json
-      {"destinationLocationId": "{{branchLocationId}}", "notes": "Listing test"}
+      {"destinationLocationId": "{{otherLocationId:Branch}}", "notes": "Listing test"}
       """
     And I remember the response field "summary.referenceNumber" as "transferReference"
 

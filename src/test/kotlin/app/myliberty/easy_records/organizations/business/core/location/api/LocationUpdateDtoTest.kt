@@ -44,7 +44,7 @@ class LocationUpdateDtoTest {
     @Test
     fun `a provided type and timezone replace the stored values and the schema is never changed`() {
         val locationUpdateDto = LocationUpdateDto(
-            locationType = Optional.of(LocationType.STORE),
+            locationType = LocationType.STORE,
             timezone = Optional.of("Europe/London")
         )
 

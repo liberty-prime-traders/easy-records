@@ -20,5 +20,6 @@ enum class OrganizationCoreKey(override val key: String) : TransientKey {
   EXPENSE_REFERENCE("expenseReference"),
   OPENING_SETTLEMENT("openingSettlementId"),
   OPENING_SETTLEMENT_REFERENCE("openingSettlementReference"),
-  PAYMENT_METHOD("paymentMethodId")
+  PAYMENT_METHOD("paymentMethodId"),
+  OTHER_LOCATION("otherLocationId")
 }

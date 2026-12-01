@@ -3,12 +3,12 @@ Feature: Locations
   I want to see the organization's locations and keep their names and timezones valid
   So that every location can be told apart and runs on its own timezone
 
-  Scenario: Members can list the organization's locations
+  Scenario: Members can list the organization's locations with what each can do
     When I GET from /secured/locations
     Then the response status should be 200
     And response contains details:
       """json
-      [{"name": "{{locationName}}"}]
+      [{"name": "{{locationName}}", "locationType": "SHOP", "modules": ["RETAIL", "SELLING"]}]
       """
 
   Scenario: A regular organization user cannot create a location (403)
@@ -66,6 +66,20 @@ Feature: Locations
       [{"name": "Remote Depot"}]
       """
 
+  Scenario: A location needs a type
+    Given I am authenticated as a platform admin
+    When I POST to /secured/locations with payload:
+      """json
+      {"name": "Remote Depot", "description": "Not stored"}
+      """
+    Then the response status should be 400
+    And the response error message should be "A location must have a type"
+    When I GET from /secured/locations
+    Then response contains no item with details:
+      """json
+      [{"name": "Remote Depot"}]
+      """
+
   Scenario Outline: Location names are unique ignoring case and spaces
     Given I am authenticated as a platform admin
     When I POST to /secured/locations with payload:
@@ -90,7 +104,7 @@ Feature: Locations
     Given I am authenticated as a platform admin
     When I POST to /secured/locations with payload:
       """json
-      {"name": "Remote Depot", "timezone": "Mars/Olympus", "description": "Not stored"}
+      {"name": "Remote Depot", "locationType": "SHOP", "timezone": "Mars/Olympus", "description": "Not stored"}
       """
     Then the response status should be 400
     And the response error message should be "'Mars/Olympus' is not a valid timezone"

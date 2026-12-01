@@ -24,6 +24,11 @@ class InjectContext {
     persistentStore.getOrPut(key.key) { mutableListOf() }.add(value.toString())
   }
 
+  /** Undoes switches made during a scenario: the first persisted value of each key is what the worker started with. */
+  fun resetPersistentToInitial() {
+    persistentStore.values.forEach { values -> if (values.size > 1) values.subList(1, values.size).clear() }
+  }
+
   fun find(key: ContextKey, index: Int? = null): UUID? = findString(key, index)?.let { UUID.fromString(it) }
 
   fun get(key: ContextKey, index: Int? = null): UUID =

@@ -3,6 +3,7 @@ package app.myliberty.easy_records.locations.rest.endpoints.retail
 import app.myliberty.easy_records.cross_tier.retail.product.search.common.ProductSearchParameters
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductForPurchaseDto
+import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductForSale
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductResponseDto
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductUpdateDto
@@ -10,6 +11,8 @@ import app.myliberty.easy_records.locations.business.retail.location_product.api
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductWithAvailability
 import app.myliberty.easy_records.locations.business.retail.stock.api.read.StockMovementHistoryBuilder
 import app.myliberty.easy_records.locations.business.retail.stock.api.read.StockMovementResponse
+import app.myliberty.easy_records.organizations.business.core.location.api.LocationCapability
+import app.myliberty.easy_records.util.annotations.RequiresLocationCapability
 import app.myliberty.easy_records.util.paging.PageRequest
 import app.myliberty.easy_records.util.paging.PageResponse
 import org.springframework.web.bind.annotation.GetMapping
@@ -41,6 +44,13 @@ class LocationProductEndpoint(
     @RequestBody pageRequest: PageRequest<LocationProductSearchParameters, String>
   ): PageResponse<LocationProductWithAvailability, String> =
     locationProductDataFetcher.searchAvailable(pageRequest)
+
+  @RequiresLocationCapability(LocationCapability.SELLING)
+  @PostMapping("search-for-sale")
+  fun searchForSale(
+    @RequestBody pageRequest: PageRequest<LocationProductSearchParameters, String>
+  ): PageResponse<LocationProductForSale, String> =
+    locationProductDataFetcher.searchForSale(pageRequest)
 
   @PostMapping("search-for-purchase")
   fun searchForPurchase(

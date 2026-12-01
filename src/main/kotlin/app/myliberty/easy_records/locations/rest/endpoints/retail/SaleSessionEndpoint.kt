@@ -22,6 +22,8 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.api.Sal
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionStartDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionSummaryDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionVoidDto
+import app.myliberty.easy_records.organizations.business.core.location.api.LocationCapability
+import app.myliberty.easy_records.util.annotations.RequiresLocationCapability
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -35,6 +37,7 @@ import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
 @RestController
+@RequiresLocationCapability(LocationCapability.SELLING)
 @RequestMapping("secured/sale-sessions")
 class SaleSessionEndpoint(
     private val saleSessionHandler: SaleSessionHandler,

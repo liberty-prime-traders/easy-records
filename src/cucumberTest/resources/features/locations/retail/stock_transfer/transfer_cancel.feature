@@ -9,7 +9,6 @@ Feature: Cancelling a stock transfer after dispatch returns its stock and clears
   # Cancelling returns the 5 units to 13 and reverses the 40.00 that was in transit.
   Background:
     Given a location named "Branch" exists
-    And the id of the location named "Branch" is remembered as "branchLocationId"
     And the current location is remembered as "sourceLocationId"
     And a category named "Grocery" exists
     And a product group named "Dairy" exists
@@ -40,7 +39,7 @@ Feature: Cancelling a stock transfer after dispatch returns its stock and clears
     And the location product named "Rice 1kg" should have "13" on hand
     And I POST to /secured/stock-transfers/draft with payload:
       """json
-      {"destinationLocationId": "{{branchLocationId}}", "notes": "Cancel test"}
+      {"destinationLocationId": "{{otherLocationId:Branch}}", "notes": "Cancel test"}
       """
     And I remember the response field "summary.referenceNumber" as "transferReference"
     And I remember the response field "dispatch.referenceNumber" as "dispatchReference"
@@ -130,12 +129,12 @@ Feature: Cancelling a stock transfer after dispatch returns its stock and clears
   Scenario: Cancelling a completed transfer is refused and both locations keep their stock
     Given I POST to /secured/stock-transfers/{{transferReference}}/dispatch
     And the response status should be 200
-    And the transfer "{{transferReference}}" is received at the location "{{branchLocationId}}"
+    And the transfer "{{transferReference}}" is received at the location "{{otherLocationId:Branch}}"
     When I POST to /secured/stock-transfers/{{transferReference}}/cancel
     Then the response status should be 400
     And the response error message should be "Cannot cancel a transfer in status COMPLETED"
     And the location product named "Rice 1kg" should have "8" on hand
-    And the location product named "Rice 1kg" should have "5" on hand at the location "{{branchLocationId}}"
+    And the location product named "Rice 1kg" should have "5" on hand at the location "{{otherLocationId:Branch}}"
     And StockTransferOrder should match example:
       """json
       {"referenceNumber": "{{transferReference}}", "status": "COMPLETED"}

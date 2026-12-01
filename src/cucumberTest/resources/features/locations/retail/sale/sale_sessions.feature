@@ -92,6 +92,38 @@ Feature: Building a sale in a session
       ]
       """
 
+  Scenario: A product without a default sale price cannot be added as a line
+    Given a product named "Butter" exists
+    And the location product named "Butter" is available
+    And I POST to /secured/sale-sessions with payload:
+      """json
+      {"contactId": "{{customerId:Mara Traders}}"}
+      """
+    And I remember the response field "id" as "saleSessionId"
+    When I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
+      """json
+      {"additions": [{"locationProductId": "{{locationProductId:Butter}}", "quantity": 1}]}
+      """
+    Then the response status should be 400
+    When I GET from /secured/sale-sessions/{{saleSessionId}}
+    Then response contains details:
+      """json
+      {"saleLines": [], "totals": {"subtotal": 0}}
+      """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "sessionId": "{{saleSessionId}}", "saleId": null},
+        {
+          "action": "LINE_QUANTITY_CHANGED",
+          "outcome": "FAILED",
+          "sessionId": "{{saleSessionId}}",
+          "failureCode": "LIN08",
+          "failureMessage": "Product {{locationProductReference:Butter}} - Dairy - Butter has no default sale price"
+        }
+      ]
+      """
+
   Scenario: Changing a line quantity reprices it and removing the line empties the sale
     Given I POST to /secured/sale-sessions with payload:
       """json

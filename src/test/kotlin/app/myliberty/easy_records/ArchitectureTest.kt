@@ -9,6 +9,10 @@ import com.tngtech.archunit.lang.ArchRule
 import com.tngtech.archunit.lang.ConditionEvents
 import com.tngtech.archunit.lang.SimpleConditionEvent
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
+import app.myliberty.easy_records.platform.business.organization.api.OrganizationBusinessType
+import app.myliberty.easy_records.util.annotations.interceptors.EndpointBusinessTypes
+import app.myliberty.easy_records.util.annotations.RequiresLocationCapability
+import org.springframework.web.bind.annotation.RestController
 
 @AnalyzeClasses(packages = ["app.myliberty.easy_records"])
 class ArchitectureTest {
@@ -19,6 +23,19 @@ class ArchitectureTest {
     val domainsShouldBeSelfContained: ArchRule = classes()
         .that(areNonServiceDomainClasses())
         .should(onlyBeAccessedFromOwnDomainOrOutsideBusiness())
+
+    // EndpointAccessInterceptor gates by package: a controller elsewhere in these tiers would be served ungated.
+    @ArchTest
+    val everyControllerShouldSitInACoreOrBusinessTypeEndpointPackage: ArchRule = classes()
+        .that().areAnnotatedWith(RestController::class.java)
+        .and().resideInAnyPackage("app.myliberty.easy_records.locations..", "app.myliberty.easy_records.organizations..")
+        .should().resideInAnyPackage(*gatedEndpointPackages())
+
+    // A capability refines a business: the package gate supplies the business, so a capability elsewhere would stand alone.
+    @ArchTest
+    val locationCapabilitiesShouldOnlyBeRequiredInBusinessEndpointPackages: ArchRule = classes()
+        .that(requireALocationCapability())
+        .should().resideInAnyPackage(*businessEndpointPackages())
 
     @ArchTest
     val everyDomainShouldBeInExactlyOneProductTag: ArchRule = classes()
@@ -73,6 +90,12 @@ class ArchitectureTest {
                     events.add(SimpleConditionEvent.violated(call, "${call.description} rounds directly; use a Decimals scale"))
                 }
         }
+    }
+
+    private fun requireALocationCapability() = object : DescribedPredicate<JavaClass>("require a location capability") {
+        override fun test(javaClass: JavaClass) =
+            javaClass.isAnnotatedWith(RequiresLocationCapability::class.java) ||
+                javaClass.methods.any { it.isAnnotatedWith(RequiresLocationCapability::class.java) }
     }
 
     private fun areOutsideTheQuantityAndBusinessUtilPackages() = object : DescribedPredicate<JavaClass>("are outside util.quantity and util.business") {
@@ -176,3 +199,11 @@ class ArchitectureTest {
     private fun domainOf(packageName: String): String? =
         ProductTags.domainOf(packageName)?.takeUnless { domain -> domain.startsWith("cross_tier.") }
 }
+
+private fun gatedEndpointPackages(): Array<String> =
+    (EndpointBusinessTypes.CORE_ENDPOINT_PACKAGES + OrganizationBusinessType.entries.flatMap { it.endpointPackages })
+        .map { "$it.." }
+        .toTypedArray()
+
+private fun businessEndpointPackages(): Array<String> =
+    OrganizationBusinessType.entries.flatMap { it.endpointPackages }.map { "$it.." }.toTypedArray()

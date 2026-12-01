@@ -8,7 +8,7 @@ data class LocationDto(
     val createdById: UUID,
     val createdOn: OffsetDateTime,
     val referenceNumber: String,
-    val locationType: LocationType? = null,
+    val locationType: LocationType,
     val name: String? = null,
     val description: String? = null,
     val schemaName: String? = null,

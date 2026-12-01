@@ -22,6 +22,9 @@ databaseChangeLog:
               - column:
                   name: location_type
                   type: nvarchar2(5)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: location_location_type_notnull
 
               - column:
                   name: name

@@ -6,7 +6,10 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # The JaCoCo agent appends to an existing exec file and the coverage reports merge every cucumberWorker*.exec, so a
 # parallel run starts without the files of earlier runs, including workers a larger earlier run had and this one lacks.
+# The JUnit XML is cleared too: each worker task cleans its own results folder, but a run with fewer workers leaves the
+# folders of the workers it does not start, and their old failures read as current ones.
 clear_previous_worker_output() {
+  rm -rf "$PROJECT_ROOT"/build/test-results/cucumberWorker*
   rm -f "$PROJECT_ROOT"/build/jacoco/cucumberWorker*.exec "$PROJECT_ROOT"/build/reports/cucumber-worker-*.html \
     "$PROJECT_ROOT"/build/reports/cucumber-worker-*.json
 }

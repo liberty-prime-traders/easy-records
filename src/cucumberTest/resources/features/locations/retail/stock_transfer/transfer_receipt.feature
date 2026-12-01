@@ -9,7 +9,6 @@ Feature: Receiving a dispatched stock transfer credits the destination and clear
   # The 5 units cost 40.00. Dispatch moves it into transit, and receipt moves it out of transit into Branch's inventory.
   Background:
     Given a location named "Branch" exists
-    And the id of the location named "Branch" is remembered as "branchLocationId"
     And the current location is remembered as "sourceLocationId"
     And a category named "Grocery" exists
     And a product group named "Dairy" exists
@@ -40,7 +39,7 @@ Feature: Receiving a dispatched stock transfer credits the destination and clear
     And the location product named "Rice 1kg" should have "13" on hand
     And I POST to /secured/stock-transfers/draft with payload:
       """json
-      {"destinationLocationId": "{{branchLocationId}}", "notes": "Receipt test"}
+      {"destinationLocationId": "{{otherLocationId:Branch}}", "notes": "Receipt test"}
       """
     And I remember the response field "summary.referenceNumber" as "transferReference"
     And I remember the response field "dispatch.referenceNumber" as "dispatchReference"
@@ -57,14 +56,14 @@ Feature: Receiving a dispatched stock transfer credits the destination and clear
     And I remember the response field "dispatch.lines[0].dispatchLineReferenceNumber" as "riceDispatchLine"
     And the account "001.001.006" balance should be "40"
     And the account "001.001.003" balance should be "224"
-    When requests and database checks run at the location "{{branchLocationId}}"
+    When requests and database checks run at the location "{{otherLocationId:Branch}}"
     And I POST to /secured/stock-transfers/{{transferReference}}/lines/confirm/{{riceDispatchLine}}
     Then the response status should be 200
     And I remember the response field "receipt.referenceNumber" as "receiptReference"
     When I POST to /secured/stock-transfers/{{receiptReference}}/complete
     Then the response status should be 200
     When requests and database checks run at the location "{{sourceLocationId}}"
-    Then the location product named "Rice 1kg" should have "5" on hand at the location "{{branchLocationId}}"
+    Then the location product named "Rice 1kg" should have "5" on hand at the location "{{otherLocationId:Branch}}"
     And the location product named "Rice 1kg" should have "8" on hand
     And StockTransferOrder should match example:
       """json
@@ -81,7 +80,7 @@ Feature: Receiving a dispatched stock transfer credits the destination and clear
       """json
       {"summary": {"status": "COMPLETED"}, "perspective": "OUTGOING", "receipt": {"status": "COMPLETED"}}
       """
-    When requests and database checks run at the location "{{branchLocationId}}"
+    When requests and database checks run at the location "{{otherLocationId:Branch}}"
     And I GET from /secured/stock-transfers/{{transferReference}}
     Then the response status should be 200
     And response contains details:
@@ -190,7 +189,7 @@ Feature: Receiving a dispatched stock transfer credits the destination and clear
     Given I POST to /secured/stock-transfers/{{transferReference}}/dispatch
     And the response status should be 200
     And I remember the response field "dispatch.lines[0].dispatchLineReferenceNumber" as "riceDispatchLine"
-    And requests and database checks run at the location "{{branchLocationId}}"
+    And requests and database checks run at the location "{{otherLocationId:Branch}}"
     And I POST to /secured/stock-transfers/{{transferReference}}/lines/confirm/{{riceDispatchLine}}
     And the response status should be 200
     When I DELETE from /secured/stock-transfers/{{transferReference}}/lines/unconfirm/{{riceDispatchLine}}
@@ -206,7 +205,7 @@ Feature: Receiving a dispatched stock transfer credits the destination and clear
     Given I POST to /secured/stock-transfers/{{transferReference}}/dispatch
     And the response status should be 200
     And I remember the response field "dispatch.lines[0].dispatchLineReferenceNumber" as "riceDispatchLine"
-    And requests and database checks run at the location "{{branchLocationId}}"
+    And requests and database checks run at the location "{{otherLocationId:Branch}}"
     And I POST to /secured/stock-transfers/{{transferReference}}/lines/confirm/{{riceDispatchLine}}
     And the response status should be 200
     And I remember the response field "receipt.referenceNumber" as "receiptReference"
@@ -216,7 +215,7 @@ Feature: Receiving a dispatched stock transfer credits the destination and clear
     Then the response status should be 400
     And the response error message should be "Cannot unconfirm lines on a completed receipt"
     And StockTransferReceiptLine table should have exactly 1 records in database
-    And the location product named "Rice 1kg" should have "5" on hand at the location "{{branchLocationId}}"
+    And the location product named "Rice 1kg" should have "5" on hand at the location "{{otherLocationId:Branch}}"
     When requests and database checks run at the location "{{sourceLocationId}}"
 
   Scenario: Each line of a two-line transfer is confirmed and both products are credited at the destination
@@ -231,7 +230,7 @@ Feature: Receiving a dispatched stock transfer credits the destination and clear
       """json
       {"locationProductId": "{{locationProductId:Sugar 1kg}}"}
       """
-    When requests and database checks run at the location "{{branchLocationId}}"
+    When requests and database checks run at the location "{{otherLocationId:Branch}}"
     And I POST to /secured/stock-transfers/{{transferReference}}/lines/confirm/{{riceDispatchLine}}
     And the response status should be 200
     And I POST to /secured/stock-transfers/{{transferReference}}/lines/confirm/{{sugarDispatchLine}}
@@ -243,8 +242,8 @@ Feature: Receiving a dispatched stock transfer credits the destination and clear
     When requests and database checks run at the location "{{sourceLocationId}}"
     Then the location product named "Rice 1kg" should have "8" on hand
     And the location product named "Sugar 1kg" should have "18" on hand
-    And the location product named "Rice 1kg" should have "5" on hand at the location "{{branchLocationId}}"
-    And the location product named "Sugar 1kg" should have "2" on hand at the location "{{branchLocationId}}"
+    And the location product named "Rice 1kg" should have "5" on hand at the location "{{otherLocationId:Branch}}"
+    And the location product named "Sugar 1kg" should have "2" on hand at the location "{{otherLocationId:Branch}}"
     And StockTransferOrder should match example:
       """json
       {"referenceNumber": "{{transferReference}}", "status": "COMPLETED", "lineCount": 2}

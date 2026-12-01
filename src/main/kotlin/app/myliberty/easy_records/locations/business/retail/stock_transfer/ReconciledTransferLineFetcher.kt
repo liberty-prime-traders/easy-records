@@ -45,7 +45,7 @@ class ReconciledTransferLineFetcher(
                 conversionFactor = BaseUnitDisplay.conversionFactor(line.storageUnitsPerUserProvidedUnit, storageUnitsPerBaseUnit),
                 unitCost = null,
                 totalCost = null,
-                quantityReceived = null,
+                confirmed = false,
                 quantityAvailable = BaseUnitDisplay.storageQuantityInBaseUnit(availability.quantityAvailable, storageUnitsPerBaseUnit, RoundingMode.DOWN),
                 storageQuantity = storageQuantity.toStorageQuantity(),
                 storageBreakdownText = breakdownByLocationProductId.getValue(line.locationProductId).render(storageQuantity)
@@ -70,13 +70,13 @@ class ReconciledTransferLineFetcher(
             ReconciledTransferLine(
                 dispatchLineReferenceNumber = line.requiredReference(),
                 productLabel = summary.label,
-                quantity = line.wholeLineUserProvidedQuantity,
+                quantity = null,
                 unitId = line.unitId,
                 baseUnitId = summary.baseUnitId,
                 conversionFactor = BaseUnitDisplay.conversionFactor(line.storageUnitsPerUserProvidedUnit, storageUnitsPerBaseUnit),
                 unitCost = line.unitCost,
                 totalCost = line.costDispatched,
-                quantityReceived = if (line.requiredReference() in confirmedDispatchLineReferenceNumbers) line.wholeLineUserProvidedQuantity else null,
+                confirmed = line.requiredReference() in confirmedDispatchLineReferenceNumbers,
                 storageQuantity = line.storageQuantityDispatched,
                 storageBreakdownText = breakdownByLocationProductId.getValue(line.locationProductId)
                     .render(ExactQuantity.ofStorage(line.storageQuantityDispatched))
