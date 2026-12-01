@@ -57,9 +57,10 @@ Named constraints: `stock_count_reference_number_notnull`,
 `stock_count_status_notnull`, `stock_count_count_date_notnull`,
 `stock_count_blind_notnull`, and `stock_count_created_by_id_notnull`.
 
-The partial unique index `uq_stock_count_open_location` covers `location_id` where
-`status = 'OPN'`. The service still checks for an existing open count and the index is the
-concurrency backstop.
+The partial unique index `uq_stock_count_pending_location` covers `location_id` where
+`status in ('OPN', 'REV')`. The start-time service check uses the same predicate, and the
+index is the concurrency backstop. A count remains pending while in `REVIEW`; approval or
+cancellation must complete before another count can open.
 
 ### `stock_count_line`
 
@@ -103,15 +104,17 @@ decision while the count is `OPEN`; approval reads the final decision.
 ### `stock_count_line_reason`
 
 One or more reason splits for a counted variance. The sum of `storage_quantity` for all rows
-on a line must equal the line variance before approval. `stock_movement_reason_id` points to
-the existing stock-movement reasons; the service maps the mockup labels to `Count Discrepancy`,
+on a line must equal the absolute line variance before approval; the variance sign determines
+whether the adjustment is an increase or decrease. `stock_movement_reason_id` is an
+organization-scoped UUID without a database FK across schemas. The service validates it with
+`StockMovementReasonService.guardReason` and maps the mockup labels to `Count Discrepancy`,
 `Damaged`, and `Theft` only when those existing reasons are present.
 
 | Column | Type | Nullability and meaning |
 |---|---|---|
 | `id` | `uuid` | primary key |
 | `stock_count_line_id` | `uuid` | required FK |
-| `stock_movement_reason_id` | `uuid` | required FK |
+| `stock_movement_reason_id` | `uuid` | required organization-scoped UUID; no cross-schema FK |
 | `user_provided_quantity` | `numeric(19,4)` | required positive split in the selected unit |
 | `unit_id` | `uuid` | required |
 | `storage_units_per_user_provided_unit` | `bigint` | required >= 1 |
@@ -155,23 +158,26 @@ table.
 | `created_on` | `timestamptz` | required |
 
 Constraint `uq_stock_count_expense_count_expense` prevents attaching one expense twice to a
-count. Payees remain on `expense`; the inferred counter is the payee of expenses whose seeded
-expense type has code `CL` (Count Labour).
+count. Payees remain on `expense`; until a dedicated Count Labour system expense type is approved,
+the inferred counter is the payee of expenses using the existing `WGS` (Wages) system expense
+type. No unsupported `CL` seed is assumed.
 
 ## Keys, sequences, and references
 
 - Add `seq_stock_count_reference_number` under `locations/sequences/`.
-- Register `stock_count` with `default_prefix = 'SC'` in the location registry; the registry
-  column remains `varchar(5)` and the generated reference is padded to `SC0042`.
+- Register `stock_count` with `default_prefix = 'SC'` through the platform
+  `seeded_tables/registry_entries/` changelog with `schema_level = LOC`; the registry column
+  remains `varchar(5)` and the generated reference is padded to `SC0042`.
 - Add `stock_count_line`, `stock_count_line_review`, `stock_count_line_reason`,
   `stock_count_line_surplus_cost`, and `stock_count_expense` to `TableNames` and `TableName`
   in the sorted location section.
-- Register every new table in the location registry, including each audit table that is
-  created. Registry entries must be sorted according to the existing location registry files.
-- Add foreign keys in the separate `locations/foreign_keys/` tree and indexes in the separate
-  `locations/indexes/` tree. Use `fk_<table>_<column>`, `uq_<table>_<column>`, and
-  `<table>_<column>_notnull` names, shortening with the registry code only when PostgreSQL's
-  identifier limit requires it.
+- Register every new table in the platform seeded-table registry, including each audit table
+  that is created. Registry entries must be sorted according to the existing registry files.
+- Add local foreign keys in the separate `locations/foreign_keys/` tree; the organization-
+  scoped stock-movement reason ID is deliberately not a cross-schema FK and is guarded by the
+  service. Add indexes in the separate `locations/indexes/` tree. Use `fk_<table>_<column>`,
+  `uq_<table>_<column>`, and `<table>_<column>_notnull` names, shortening with the registry
+  code only when PostgreSQL's identifier limit requires it.
 
 ## Audit model
 
@@ -200,8 +206,8 @@ Location load order:
 5. `locations/tables/stock_count_line_surplus_cost.yml`
 6. `locations/tables/stock_count_expense.yml`
 7. `locations/sequences/stock_count.yml`
-8. `locations/foreign_keys/stock_count*.yml`
-9. `locations/indexes/stock_count*.yml`, including the partial open-location index
+8. `locations/foreign_keys/stock_count*.yml` for same-schema references only
+9. `locations/indexes/stock_count*.yml`, including the partial pending-location index
 10. `locations/audit/tables/stock_count*.yml`
 11. `locations/audit/foreign_keys/stock_count*.yml`
 12. `locations/audit/indexes/stock_count*.yml`
@@ -214,15 +220,19 @@ changeset with a precondition, data migration when applicable, and rollback.
 
 ## Approval and stock posting
 
-Approval validates that every counted variance has reason splits whose exact storage quantities
-sum to the variance. An uncounted line must have exactly one review decision. A `ZERO` decision
-posts a decrease to zero; `IGNORE` posts nothing. Surplus creates an `OTHER` increase with the
-editable unit cost. Shortage creates an `OTHER` decrease and consumes FIFO; no cost is stored on
-the shortage split.
+Approval validates that every non-zero counted variance has reason splits whose exact storage
+quantities sum to the absolute variance. The variance is `counted - expected`; its sign selects
+increase versus decrease. An uncounted line must have exactly one review decision. A `ZERO`
+decision posts a decrease to zero only when the expected quantity is positive; zero-quantity
+lines record the decision without creating an adjustment. `IGNORE` posts nothing. Surplus
+creates an `OTHER` increase with the editable unit cost. Shortage creates an `OTHER` decrease
+and consumes FIFO; no cost is stored on the shortage split.
 
 Each posted adjustment is created through `StockAdjustmentService` / its public API, with
-category `OTHER`, the existing stock-movement reason, the count reference as the document
-context, and append-only adjustment semantics. The design assumes the existing
+category `OTHER`, the existing stock-movement reason, and append-only adjustment semantics. The
+existing adjustment `notes` field stores the deterministic context `Stock count <reference>`;
+approval also keeps the count-to-adjustment IDs in its audit/event record if a later link table
+is introduced. The design assumes the existing
 `StockAdjustmentHandlerForKafka` and `StockAdjustmentAccountingProcessor` remain the posting
 boundary: the approval transaction records adjustments and publishes the existing event, while
 the processor remains idempotent according to the stock-adjustment rules. Implementation must
@@ -237,9 +247,12 @@ separate routes with static `@PreAuthorize` expressions; the service remains val
 
 The recommended freeze covers both `OPEN` and `REVIEW`. A count can be sent back from review,
 but stock remains frozen until approval closes it; otherwise the expected snapshot could become
-stale before posting. The service-layer guard should be shared by sale, purchase, and stock
-adjustment entry points and should acquire the same product/location locks used by stock writes.
-The partial unique index is still required because the service check alone is race-prone.
+stale before posting. The service-layer guard should be shared by sale, purchase, stock adjustment, and stock
+transfer entry points and should acquire the same product/location locks used by stock writes.
+A count cannot enter `OPEN` while any counted product has an active reservation; callers must
+resolve or release those reservations first. Approval rechecks reservations under the stock
+write locks before consuming FIFO. The partial unique index is still required because the
+service check alone is race-prone.
 
 ## Mockup mapping
 
@@ -247,7 +260,7 @@ The partial unique index is still required because the service check alone is ra
 |---|---|
 | Count list | `stock_count` header, status, date, `count_type`; derived counted/variance totals from lines and review rows |
 | New count | `count_date`, `blind`; create header as `DRAFT`, start creates line snapshots and changes to `OPEN` |
-| Count expenses | Existing `expense` plus `stock_count_expense`; payee comes from expense, Count Labour code `CL` identifies inferred counters |
+| Count expenses | Existing `expense` plus `stock_count_expense`; payee comes from expense, existing Wages code `WGS` identifies inferred counters until a dedicated type is approved |
 | Count sheet (blind) | `stock_count_line` counted fields; expected quantity stays server-side and is hidden |
 | Count sheet (manager/mobile) | Same line data with expected quantity and variance shown according to authority and blind setting |
 | Review variances | `stock_count_line_reason` and optional `stock_count_line_surplus_cost` rows; exact split sum is validated |
@@ -261,15 +274,18 @@ The partial unique index is still required because the service check alone is ra
 
 1. **Where is count type recorded?** Recommend nullable `stock_count.count_type`, derived at
    review completion (`FULL` unless any line is ignored, otherwise `PART`).
-2. **Does freeze include REVIEW?** Recommend yes, through approval, to protect the start snapshot.
+2. **Does freeze include REVIEW?** Yes, through approval, to protect the start snapshot and
+   prevent a second pending count. `OPEN` and `REVIEW` both participate in the pending-count
+   uniqueness predicate.
 3. **Are Count Discrepancy, Damaged, and Theft already seeded stock-movement reasons?** Verify
    the organization seed. Recommend mapping only existing reasons and failing configuration
    validation for a missing label rather than inserting an implicit reason.
-4. **Where is Count Labour seeded?** Verify the system expense-type seed and code. Recommend
-   requiring the existing `CL` type and not creating a count-specific expense type.
+4. **Which expense type identifies Count Labour?** The current seed has no `CL` entry.
+   Use the existing `WGS` (Wages) type for the first implementation, or add a separately
+   approved system type with its account and eligibility rules before changing this mapping.
 5. **Is adjustment posting synchronous or Kafka-driven?** Confirm the current event processor
-   boundary before implementation. Recommend using the existing stock-adjustment event path,
-   preserving idempotency and avoiding a second posting mechanism.
+   boundary before implementation. Use the existing stock-adjustment event path, preserving
+   idempotency and the `Stock count <reference>` notes convention.
 6. **What is the final permission code and role bundle?** Recommend adding location-scoped
    `APPROVE_STOCK_COUNT` with code `APSC`, then assigning it to the manager role through the
    existing authority catalog.
