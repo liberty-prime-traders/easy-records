@@ -12,6 +12,4 @@ interface StockAdjustmentCostRepository : JpaRepository<StockAdjustmentCostEntit
         stockAdjustmentIds: Collection<UUID>,
         status: StockAdjustmentCostStatus
     ): List<StockAdjustmentCostEntity>
-
-    fun countByStatus(status: StockAdjustmentCostStatus): Long
 }

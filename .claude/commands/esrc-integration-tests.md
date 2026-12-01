@@ -112,6 +112,25 @@ organization user by default.
 - A feature's name and comments describe its fixture and what it proves. They never cite a session, a manual script or
   a test number.
 
+## Request steps
+
+One generic step set sends every request (`RequestSteps`). The method is `GET|POST|PUT|DELETE|PATCH`, the path may carry
+`{{key}}` placeholders and a query string (`/path?key=value`).
+
+| Intent | Write | Notes |
+|--------|-------|-------|
+| Read | `I GET from /path` | Any method accepts `to`, `from` and `into`; the table gives the wording to use. |
+| Create or act | `I POST to /path` or `I POST to /path with payload:` | No payload for actions such as `/confirm`. |
+| Replace or update | `I PUT into /path with payload:` | |
+| Remove | `I DELETE from /path` or `I DELETE from /path with payload:` | A body is allowed when the endpoint takes one (`{"identity": ..., "voidReason": ...}`). |
+| Query parameters | `I GET from /path with query parameters:` plus a two-column table | `with matrix parameters:` appends `;key=value`. |
+| Race | `I POST to /path twice at the same time with payload:` | For concurrency and idempotency rules. |
+
+- Wording: GET from, POST to, PUT into, DELETE from.
+- The request under test is a raw step like these; setup uses the named fixture steps.
+- Read the status and body in the following `Then` steps; an `And I remember the response field "x" as "key"` right
+  after a request keeps a value for later placeholders.
+
 ## Sweep, don't patch
 
 When the user (or a review) finds a defect, fix its whole class in the same change, not the one place it was seen:

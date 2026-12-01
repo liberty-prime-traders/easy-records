@@ -78,7 +78,6 @@ creation time.
   own difference.
 - `stock_adjustment_cost` is a separate table from `sale_line_cogs`: each has its own parent key and foreign key, its own
   partial unique index on active rows and its own readers, and a shared table would trade those for a type column.
-- Adjustments that predate `stock_adjustment_cost` are given their cost row by the stock adjustment backfill (`../stock_adjustment_backfill/README.md`).
 
 ## Ledger posting
 
