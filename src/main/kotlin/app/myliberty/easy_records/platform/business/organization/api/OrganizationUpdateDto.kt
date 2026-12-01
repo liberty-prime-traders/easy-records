@@ -2,7 +2,6 @@ package app.myliberty.easy_records.platform.business.organization.api
 
 import java.io.Serializable
 import java.util.Optional
-import app.myliberty.easy_records.platform.business.organization.OrganizationBusinessType
 
 data class OrganizationUpdateDto(
     val name: Optional<String>? = null,

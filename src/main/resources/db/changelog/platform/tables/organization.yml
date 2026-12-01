@@ -1,30 +1,5 @@
 databaseChangeLog:
   - changeSet:
-      id: add-business-type-to-organization
-      author: ezra
-      labels: 2.0.0
-      preConditions:
-        - onFail: MARK_RAN
-        - not:
-            - columnExists:
-                tableName: organization
-                columnName: business_type
-      changes:
-        - addColumn:
-            tableName: organization
-            columns:
-              - column:
-                  name: business_type
-                  type: varchar(5)
-                  defaultValue: RETL
-                  constraints:
-                    nullable: false
-                    notNullConstraintName: organization_business_type_notnull
-      rollback:
-        - dropColumn:
-            tableName: organization
-            columnName: business_type
-  - changeSet:
       id: 'create-organization-table'
       author: ezra
       preConditions:
@@ -114,3 +89,29 @@ databaseChangeLog:
                     uniqueConstraintName: uq_organization_reference_number
                     nullable: false
                     notNullConstraintName: organization_reference_number_not_null
+
+  - changeSet:
+      id: add-business-type-to-organization
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: organization
+                columnName: business_type
+      changes:
+        - addColumn:
+            tableName: organization
+            columns:
+              - column:
+                  name: business_type
+                  type: varchar(5)
+                  defaultValue: RETL
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: organization_business_type_notnull
+      rollback:
+        - dropColumn:
+            tableName: organization
+            columnName: business_type

@@ -2,7 +2,6 @@ package app.myliberty.easy_records.platform.business.organization.api
 
 import java.time.OffsetDateTime
 import java.util.UUID
-import app.myliberty.easy_records.platform.business.organization.OrganizationBusinessType
 
 data class OrganizationDto(
     val id: UUID,

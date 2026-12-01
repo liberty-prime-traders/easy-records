@@ -3,6 +3,7 @@ package app.myliberty.easy_records.platform.business.organization
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Table
+import app.myliberty.easy_records.platform.business.organization.api.OrganizationBusinessType
 import jakarta.persistence.Convert
 import app.myliberty.easy_records.util.annotations.HasReference
 import app.myliberty.easy_records.util.model.HasReferenceEntity

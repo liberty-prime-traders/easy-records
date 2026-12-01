@@ -1,4 +1,4 @@
-package app.myliberty.easy_records.platform.business.organization
+package app.myliberty.easy_records.platform.business.organization.api
 
 import app.myliberty.easy_records.util.enums.HasCode
 
