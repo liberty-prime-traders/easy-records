@@ -27,6 +27,7 @@ import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import java.math.BigDecimal
 import java.time.LocalDate
+import app.myliberty.easy_records.platform.business.module.api.ModuleResolver
 import java.time.ZoneOffset
 import java.util.UUID
 
@@ -41,6 +42,7 @@ class SaleTaxFinalizerVoidTest {
         jurisdictionTaxTypeFetcher = mock(JurisdictionTaxTypeFetcher::class.java),
         taxRateService = mock(TaxRateService::class.java),
         fiscalPeriodService = fiscalPeriodService,
+        moduleResolver = mock(ModuleResolver::class.java),
     )
     private val firstVoidDate = LocalDate.of(2026, 11, 2)
     private val secondVoidDate = LocalDate.of(2026, 11, 3)

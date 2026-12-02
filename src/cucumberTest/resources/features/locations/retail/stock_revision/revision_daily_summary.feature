@@ -26,8 +26,10 @@ Feature: What a revision does to the daily business summary
       | 50       | 9.00      |
     And a sale session for "{{customerId:Mara Traders}}" has "4" of "{{locationProductId:Milk}}"
     And the sale session is confirmed
+    And the ledger group for "{{saleReference}}" should have source type "SALE"
     And a sale session for "{{customerId:Mara Traders}}" has "3" of "{{locationProductId:Milk}}"
     And the sale session is confirmed
+    And the ledger group for "{{saleReference}}" should have source type "SALE"
 
   Scenario: Before the revision the summary shows the original cost of goods sold
     When I POST to /secured/daily-business-summary/performance with payload:

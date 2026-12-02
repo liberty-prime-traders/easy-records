@@ -65,7 +65,7 @@ the original was already checked when it was posted.
 
 ## REST
 
-`ManualJournalEndpoint` (`secured/manual-journals`). Gated by `Feature.CHART_OF_ACCOUNTS`.
+`ManualJournalEndpoint` (`secured/manual-journals`). Gated by `Module.ACCOUNTING`.
 
 - `POST`: create. Requires `CREATE_MANUAL_JOURNAL`. Body: `summary`, `details?`, `postingDate?` (defaults to today in the
   organization's zone), `lines[]` (`accountCode`, `entryType` `DEBIT`/`CREDIT`, `amount`, `lineMemo?`).

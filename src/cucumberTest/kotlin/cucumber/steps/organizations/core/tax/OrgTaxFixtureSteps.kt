@@ -3,24 +3,17 @@ package app.myliberty.easy_records.cucumber.steps.organizations.core.tax
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.cucumber.java.en.Given
-import app.myliberty.easy_records.configuration.session.ServiceAccountContext
-import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.cucumber.fixtures.platform.TaxTypeFixtureBuilder
 import app.myliberty.easy_records.cucumber.support.ApiClient
-import app.myliberty.easy_records.cucumber.support.TestUserRegistry
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
 import app.myliberty.easy_records.organizations.business.core.account.api.AccountChildCreateRequest
 import app.myliberty.easy_records.organizations.business.core.account.api.SystemAccount
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeInsertDto
-import app.myliberty.easy_records.organizations.business.core.organization_admin.api.OrganizationAdminService
-import app.myliberty.easy_records.platform.business.feature.api.Feature
-import app.myliberty.easy_records.platform.business.organization.OrganizationCache
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxApplicationLevel
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationMethod
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxRecoveryType
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxTrigger
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxTypeInsertDto
-import app.myliberty.easy_records.util.enums.ServiceAccount
 import java.util.UUID
 import app.myliberty.easy_records.cucumber.support.context.OrganizationCoreKey
 import app.myliberty.easy_records.cucumber.support.context.PlatformKey
@@ -28,36 +21,10 @@ import app.myliberty.easy_records.cucumber.support.context.PlatformKey
 class OrgTaxFixtureSteps(
   private val apiClient: ApiClient,
   private val injectContext: InjectContext,
-  private val organizationCache: OrganizationCache,
-  private val organizationAdminService: OrganizationAdminService,
   private val taxTypeFixtureBuilder: TaxTypeFixtureBuilder,
 ) {
 
   private val objectMapper = jacksonObjectMapper()
-
-  @Given("tax configuration is active")
-  fun activateTaxConfiguration() {
-    val response = apiClient.post("/secured/org-features/activate", setOf(Feature.TAX_CONFIGURATION))
-    check(response.statusCode == 200) { "Failed to activate tax configuration: ${response.asString()}" }
-  }
-
-  // Organization admin history is not a protected table, so the founder row is gone after each reset.
-  @Given("the platform admin is an organization admin")
-  fun makePlatformAdminOrganizationAdmin() {
-    val platformAdminUserId = checkNotNull(TestUserRegistry.platformAdminUserId) {
-      "Platform admin was not registered"
-    }
-    val organizationId = UUID.fromString(injectContext.inject("{{organization}}"))
-    val organization = organizationCache.getAllOrganizations().first { it.id == organizationId }
-    ServiceAccountContext.runWithServiceAccount<Unit>(ServiceAccount.RECORD_INITIALIZER) {
-      SessionContextProvider.initOrganization(organization)
-      try {
-        organizationAdminService.registerFounder(platformAdminUserId)
-      } finally {
-        SessionContextProvider.clear()
-      }
-    }
-  }
 
   @Given("a non-recoverable tax type named {string} exists")
   fun createNonRecoverableTaxType(taxTypeName: String) {

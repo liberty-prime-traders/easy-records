@@ -65,7 +65,7 @@ sale/         → knows nothing about sale_session (convention)
 three per-line storage quantities (`storageQuantityOnHand`, `storageQuantityReserved`,
 `storageQuantityAvailable`), held exact and unrounded; the response derives its `quantityOnHand` / `quantityReserved` /
 `quantityAvailable` (product base unit) from them. It calls `StockAvailabilityFetcher.fetch` (shared with
-`LocationProductForSaleAssembler` and `stock_transfer`'s
+`LocationProductWithAvailabilityAssembler` and `stock_transfer`'s
 `ReconciledTransferLineFetcher.draftLines`) for the sale-agnostic baseline —
 on-hand balance netted against the **total** of live reservations, no
 exclusion — then separately calls `StockReserver.loadReservationBreakdown`
@@ -266,6 +266,8 @@ the timestamp. This is what drives `SaleSessionSummaryDto.activeUser`.
 
 | When           | Who                      | What                                                                                                                                                                                                                                                                                                                |
 |----------------|--------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Every request  | `ModuleGateInterceptor` | The location holds the `SALES` module. `SaleSessionEndpoint` carries `@RequiresModule(Module.SALES)`, so a `STORE` location cannot start, edit, consolidate or void a session. |
+| Line addition  | `SaleSessionLineChangeApplier` | The product is active and has a default sale price (`SaleFailureCode.Line.NO_DEFAULT_PRICE`). `search-for-sale` hides unpriced products, but a client can send any location product id, so the line itself is checked. |
 | Every mutation | `SaleSessionValidator`   | Positive quantities, no duplicate products, valid adjustment line refs, adjustment reason + direction valid, positive payments, every line total, adjustment amount, the subtotal and the sale total within `Decimals.MAXIMUM_TRANSACTION_AMOUNT`, line + order discount ceilings                                                                                                                                                      |
 | Save Draft     | `DraftSalePersister`     | If any payments in the input, future-date guard + fiscal period open; stock availability for requested quantities (`SaleValidator.guardSufficientStockForSale`); optimistic `@Version` check on `SaleEntity` (existing sales only). Note: drafts do NOT enforce a payments-within-payable-total ceiling.              |
 | Confirm        | `ConfirmedSalePersister` | At least one line (enforced upstream by `SaleSessionValidator.guardNonEmptyLines`); future-date guard; fiscal period open; walk-in full coverage (enforced upstream); payments within payable total (enforced upstream); stock availability for requested quantities (`SaleValidator.guardSufficientStockForSale`); FIFO stock consumption; optimistic `@Version` check on `SaleEntity` (existing sales only). |

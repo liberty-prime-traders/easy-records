@@ -43,7 +43,7 @@ class StockTransferResponseAssembler(
                 receivedById = header.receivedById,
                 receivedAt = header.receivedAt,
                 notes = header.notes,
-                lines = dispatchWithLines.lines.filter { it.quantityReceived != null }
+                lines = dispatchWithLines.lines.filter { it.confirmed }
             )
         }
 
@@ -114,7 +114,7 @@ class StockTransferResponseAssembler(
                 receivedById = receiptEntity.receivedById,
                 receivedAt = receiptEntity.receivedAt,
                 notes = receiptEntity.notes,
-                lines = dispatchWithLines.lines.filter { it.quantityReceived != null }
+                lines = dispatchWithLines.lines.filter { it.confirmed }
             )
         )
     }

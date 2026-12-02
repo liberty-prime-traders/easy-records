@@ -1,0 +1,33 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-entry-for-organization-signup-template-in-table-registry
+      author: ezra
+      labels: 2.0.0
+      changes:
+        - insert:
+            tableName: table_registry
+            columns:
+              - column:
+                  name: id
+                  valueComputed: ${uuid_function}
+              - column:
+                  name: table_name
+                  value: organization_signup_template
+              - column:
+                  name: default_prefix
+                  value: OSTPL
+              - column:
+                  name: minimum_version_id
+                  valueComputed: ${version_2_id}
+              - column:
+                  name: schema_level
+                  value: PLT
+              - column:
+                  name: display_name
+                  value: Organization Signup Template
+              - column:
+                  name: description
+                  value: The sign-up template an organization was created from, kept for information only
+              - column:
+                  name: reference_number
+                  valueComputed: ${table_registry_ref}

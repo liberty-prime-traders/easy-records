@@ -1,7 +1,7 @@
 # fund_movement
 
 Money moved between the organization's own ledger accounts, and owner capital and draws. Organization schema; every
-endpoint requires the `CHART_OF_ACCOUNTS` feature (`secured/fund-movements`).
+endpoint requires the `ACCOUNTING` module (`secured/fund-movements`).
 
 ## Types (`api/FundMovementType`)
 

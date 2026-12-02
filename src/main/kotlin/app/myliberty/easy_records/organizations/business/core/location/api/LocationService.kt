@@ -7,6 +7,7 @@ import app.myliberty.easy_records.organizations.business.core.location.LocationC
 import app.myliberty.easy_records.organizations.business.core.location.LocationMapper
 import app.myliberty.easy_records.organizations.business.core.location.LocationSchemaService
 import app.myliberty.easy_records.organizations.business.core.location.LocationValidator
+import app.myliberty.easy_records.platform.business.module.api.ModuleGrantService
 import app.myliberty.easy_records.util.business.SchemaNameGenerator
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import app.myliberty.easy_records.util.exceptions.UpdatingNonExistingRecordException
@@ -22,6 +23,7 @@ class LocationService(
     private val locationValidator: LocationValidator,
     private val locationSchemaService: LocationSchemaService,
     private val locationUserService: LocationUserService,
+    private val moduleGrantService: ModuleGrantService,
 ) {
 
     @TransactionalOnOrganizationSchema(readOnly = true)
@@ -54,6 +56,12 @@ class LocationService(
             val locationDto = locationCache.create(locationInsertDto, schemaName)
             SessionContextProvider.initLocation(locationDto)
             locationUserService.registerFounder(locationDto.createdById)
+            moduleGrantService.grantLocationDefaults(
+                SessionContextProvider.getOrganizationId(),
+                locationDto.id,
+                locationDto.locationType.defaultModules,
+                locationDto.locationType.allowedModules
+            )
             return locationMapper.toResponseDto(locationDto)
         } catch (e: Exception) {
             locationSchemaService.dropSchema(schemaName)

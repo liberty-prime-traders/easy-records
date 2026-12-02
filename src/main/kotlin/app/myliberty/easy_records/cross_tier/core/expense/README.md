@@ -2,7 +2,7 @@
 
 Money spent that is not the cost of goods: wages, rent, utilities, freight,
 repairs. Pure P&L; nothing here changes FIFO batch cost. Every expense endpoint
-requires the `CHART_OF_ACCOUNTS` feature.
+is a core endpoint; its ledger posting needs `ACCOUNTING`.
 
 Expenses live in two schemas with identical rules: `locations/business/core/expense/`
 (per location) and `organizations/business/core/org_expense/` (stock-transfer

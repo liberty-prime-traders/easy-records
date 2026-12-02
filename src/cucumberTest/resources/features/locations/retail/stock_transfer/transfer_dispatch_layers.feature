@@ -10,7 +10,6 @@ Feature: Dispatching a stock transfer takes each product from its oldest layers 
   # Inventory: 148.00 received less 102.00 dispatched leaves 46.00; the in-transit account holds 102.00.
   Background:
     Given a location named "Branch" exists
-    And the id of the location named "Branch" is remembered as "branchLocationId"
     And the current location is remembered as "sourceLocationId"
     And a category named "Grocery" exists
     And a product group named "Dairy" exists
@@ -57,7 +56,7 @@ Feature: Dispatching a stock transfer takes each product from its oldest layers 
     And the location product named "Oil 1l" should have "12" on hand
     And I POST to /secured/stock-transfers/draft with payload:
       """json
-      {"destinationLocationId": "{{branchLocationId}}", "notes": "Layer dispatch test"}
+      {"destinationLocationId": "{{otherLocationId:Branch}}", "notes": "Layer dispatch test"}
       """
     And I remember the response field "summary.referenceNumber" as "transferReference"
     And I remember the response field "dispatch.referenceNumber" as "dispatchReference"

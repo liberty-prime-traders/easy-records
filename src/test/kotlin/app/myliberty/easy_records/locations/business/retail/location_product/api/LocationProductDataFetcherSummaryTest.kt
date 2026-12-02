@@ -1,10 +1,10 @@
 package app.myliberty.easy_records.locations.business.retail.location_product.api
 
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductEnricher
-import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductForSaleAssembler
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductPagedSearch
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductSummaryView
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductRepository
+import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductWithAvailabilityAssembler
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.UnitConversionGraphFacade
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -30,7 +30,7 @@ class LocationProductDataFetcherSummaryTest {
     mock(UnitConversionGraphFacade::class.java),
     mock(LocationProductPagedSearch::class.java),
     mock(LocationProductEnricher::class.java),
-    mock(LocationProductForSaleAssembler::class.java)
+    mock(LocationProductWithAvailabilityAssembler::class.java)
   )
 
   @Test

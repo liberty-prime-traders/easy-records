@@ -18,7 +18,9 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
+import app.myliberty.easy_records.util.annotations.CoreEndpoint
 
+@CoreEndpoint
 @RestController
 @RequestMapping("secured/contacts")
 class ContactEndpoint(

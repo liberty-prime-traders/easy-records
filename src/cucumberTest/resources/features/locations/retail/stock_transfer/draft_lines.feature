@@ -6,7 +6,6 @@ Feature: Editing the lines of a draft stock transfer
 
   Background:
     Given a location named "Branch" exists
-    And the id of the location named "Branch" is remembered as "branchLocationId"
     And a category named "Grocery" exists
     And a product group named "Dairy" exists
     And the system unit "pc" is selected
@@ -20,7 +19,7 @@ Feature: Editing the lines of a draft stock transfer
     And the location product named "Sugar 1kg" is available
     And I POST to /secured/stock-transfers/draft with payload:
       """json
-      {"destinationLocationId": "{{branchLocationId}}", "notes": "Draft line test"}
+      {"destinationLocationId": "{{otherLocationId:Branch}}", "notes": "Draft line test"}
       """
     And I remember the response field "summary.referenceNumber" as "transferReference"
 

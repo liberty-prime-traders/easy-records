@@ -8,7 +8,7 @@ data class LocationResponseDto(
     val id: UUID,
     val createdBy: String,
     val createdOn: OffsetDateTime?,
-    val locationType: LocationType?,
+    val locationType: LocationType,
     val name: String?,
     val description: String?,
     val referenceNumber: String?

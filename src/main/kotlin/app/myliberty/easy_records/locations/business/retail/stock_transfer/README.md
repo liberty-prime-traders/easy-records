@@ -91,7 +91,7 @@ protection can't depend on which caller remembers to ask for it).
 
 `ReconciledTransferLineFetcher.draftLines` populates each `ReconciledTransferLine`'s
 `quantityAvailable` (in the product's base unit, rounded down) via `StockAvailabilityFetcher.fetch` (`stock/api/`) — the same shared
-component `LocationProductForSaleAssembler` and `SaleSessionStockOverlay` use for their own
+component `LocationProductWithAvailabilityAssembler` and `SaleSessionStockOverlay` use for their own
 availability displays. The underlying `quantityAvailable` nets on-hand balance against the
 **total** of live sale reservations, with no exclusion, matching `guardSufficientStock`'s
 behavior above: draft transfer lines hold no reservation of their own to exclude. Unlike

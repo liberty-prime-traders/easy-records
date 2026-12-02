@@ -84,14 +84,14 @@ is outstanding on its side and moves the contact's net toward zero.
 - Posting is synchronous, in the saving transaction (`LedgerPostingService.post`), as it is for the revisions above.
   `ContactOpeningSettlementPostingRequests` builds both requests; postings are listed in `ledger/README.md`. The
   open fiscal period and account postability are enforced by `LedgerPostingService.post`.
-- `ContactOpeningSettlementEndpoint` (`secured/contact-opening-settlements`, `Feature.CHART_OF_ACCOUNTS`):
+- `ContactOpeningSettlementEndpoint` (`secured/contact-opening-settlements`, `Module.ACCOUNTING`):
   `POST` (`ContactOpeningSettlementCreateRequest`), `POST void` (`ContactOpeningSettlementVoidRequest`) and
   `GET ?contactReferenceNumber=` all return `ContactOpeningSettlementSummaryResponse`: `receivableOutstanding`,
   `payableOutstanding` and every settlement newest first, each with its own `void`.
 
 ## REST surface
 
-`ContactOpeningBalanceEndpoint` (`secured/contact-opening-balances`, `Feature.CHART_OF_ACCOUNTS`):
+`ContactOpeningBalanceEndpoint` (`secured/contact-opening-balances`, `Module.ACCOUNTING`):
 
 - `POST {contactId}` (body: `ContactOpeningBalanceSetDto` — `payable`, `receivable`, each optional) → `set`.
 - `GET history?contactReferenceNumber=` → `getHistory`: every revision of that contact, both

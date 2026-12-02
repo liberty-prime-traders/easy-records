@@ -14,7 +14,6 @@ Feature: Dispatching a line entered in cartons takes the pieces it stands for, c
     And a unit named "Pack" coded "cg-pk" equal to 6 of unit "{{unitValue:cg-pc}}" exists
     And a unit named "Carton" coded "cg-ct" equal to 24 of unit "{{unitValue:cg-pc}}" exists
     And a location named "Branch" exists
-    And the id of the location named "Branch" is remembered as "branchLocationId"
     And the current location is remembered as "sourceLocationId"
     And a product named "Bar soap" with base unit "{{unitValue:cg-pc}}" exists
     And the catalog of location "Branch" should contain a product matching:
@@ -35,7 +34,7 @@ Feature: Dispatching a line entered in cartons takes the pieces it stands for, c
     And the location product named "Bar soap" should have "40" on hand
     And I POST to /secured/stock-transfers/draft with payload:
       """json
-      {"destinationLocationId": "{{branchLocationId}}", "notes": "Unit dispatch test"}
+      {"destinationLocationId": "{{otherLocationId:Branch}}", "notes": "Unit dispatch test"}
       """
     And I remember the response field "summary.referenceNumber" as "transferReference"
     And I remember the response field "dispatch.referenceNumber" as "dispatchReference"

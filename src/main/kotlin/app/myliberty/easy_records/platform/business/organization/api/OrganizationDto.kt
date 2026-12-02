@@ -16,5 +16,4 @@ data class OrganizationDto(
     val subdomain: String? = null,
     val schemaName: String? = null,
     val timezone: String? = null,
-    val businessType: OrganizationBusinessType
 )

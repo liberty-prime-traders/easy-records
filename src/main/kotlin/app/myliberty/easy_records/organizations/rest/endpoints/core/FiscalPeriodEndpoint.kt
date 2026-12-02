@@ -4,8 +4,6 @@ import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.
 import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.FiscalPeriodResponseDto
 import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.FiscalPeriodService
 import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.YearEndCloseService
-import app.myliberty.easy_records.platform.business.feature.api.Feature
-import app.myliberty.easy_records.util.annotations.RequiresFeature
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -15,10 +13,12 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
+import app.myliberty.easy_records.util.annotations.RequiresModule
+import app.myliberty.easy_records.cross_tier.core.module.Module
 
+@RequiresModule(Module.ACCOUNTING)
 @RestController
 @RequestMapping("secured/fiscal-periods")
-@RequiresFeature(Feature.CHART_OF_ACCOUNTS)
 class FiscalPeriodEndpoint(
     private val fiscalPeriodService: FiscalPeriodService,
     private val yearEndCloseService: YearEndCloseService

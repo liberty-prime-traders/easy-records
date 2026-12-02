@@ -1,0 +1,40 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-unique-index-module-grant-active
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                indexName: uq_module_grant_active
+      changes:
+        - sql:
+            sql: >
+              CREATE UNIQUE INDEX uq_module_grant_active
+              ON module_grant (organization_id, location_id, module) NULLS NOT DISTINCT
+              WHERE revoked_at IS NULL;
+      rollback:
+        - dropIndex:
+            tableName: module_grant
+            indexName: uq_module_grant_active
+
+  - changeSet:
+      id: create-index-module-grant-active-organization
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                indexName: idx_module_grant_active_organization_id
+      changes:
+        - sql:
+            sql: >
+              CREATE INDEX idx_module_grant_active_organization_id
+              ON module_grant (organization_id)
+              WHERE revoked_at IS NULL;
+      rollback:
+        - dropIndex:
+            tableName: module_grant
+            indexName: idx_module_grant_active_organization_id

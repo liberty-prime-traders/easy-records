@@ -1,7 +1,11 @@
+@changes-modules
 Feature: Contact transaction ledger
   As an authenticated organization user
   I want each contact's ledger to list every posting made against it, newest first
   So that what a contact owes or is owed can be traced row by row
+
+  Background:
+    Given the module LOANS is active
 
   Scenario: A contact that has never transacted has an empty ledger
     Given a customer named "Quiet Customer" exists

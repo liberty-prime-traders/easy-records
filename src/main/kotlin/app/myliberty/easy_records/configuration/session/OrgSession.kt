@@ -5,5 +5,5 @@ import java.util.UUID
 data class OrgSession(
     val id: UUID,
     val schemaName: String,
-    val timezone: String? = null
+    val timezone: String? = null,
 )

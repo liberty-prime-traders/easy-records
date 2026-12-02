@@ -14,6 +14,7 @@ import app.myliberty.easy_records.organizations.business.core.kafka_log.EventPro
 import app.myliberty.easy_records.organizations.business.core.kafka_log.EventProcessingLogStatus
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationDto
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationService
+import app.myliberty.easy_records.organizations.business.core.location.api.LocationType
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -57,7 +58,11 @@ class EventRetryServiceTest {
             )
         )
         `when`(locationService.getById(rowLocationId)).thenReturn(
-            LocationDto(rowLocationId, UUID.randomUUID(), OffsetDateTime.now(), "LOC02", schemaName = "loc-row")
+            LocationDto(
+                rowLocationId, UUID.randomUUID(),
+                OffsetDateTime.now(), "LOC02", LocationType.SHOP,
+                schemaName = "loc-row"
+            )
         )
     }
 

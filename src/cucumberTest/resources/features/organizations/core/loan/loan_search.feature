@@ -1,10 +1,12 @@
+@changes-modules
 Feature: Searching loans
   As an authenticated organization user
   I want to find loans by lender and status
   So that I can see what each lender is still owed
 
   Background:
-    Given a lender named "First Bank" exists
+    Given the module LOANS is active
+    And a lender named "First Bank" exists
     And a loan of "100.00" from the lender exists
     And a loan of "50.00" from the lender exists
     And a repayment of "50.00" against the loan exists

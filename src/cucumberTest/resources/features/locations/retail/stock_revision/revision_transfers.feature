@@ -8,7 +8,6 @@ Feature: Revising a delivery line whose stock was sent to another branch
   Background:
     Given the current location is remembered as "sourceLocationId"
     And a location named "Branch" exists
-    And the id of the location named "Branch" is remembered as "branchLocationId"
     And a category named "Grocery" exists
     And a product group named "Dairy" exists
     And the system unit "pc" is selected
@@ -38,7 +37,7 @@ Feature: Revising a delivery line whose stock was sent to another branch
     And the location product named "Rice 1kg" should have "13" on hand
     And I POST to /secured/stock-transfers/draft with payload:
       """json
-      {"destinationLocationId": "{{branchLocationId}}", "notes": "Transfer test"}
+      {"destinationLocationId": "{{otherLocationId:Branch}}", "notes": "Transfer test"}
       """
     And I remember the response field "summary.referenceNumber" as "transferReference"
     And I remember the response field "dispatch.referenceNumber" as "dispatchReference"
@@ -212,14 +211,14 @@ Feature: Revising a delivery line whose stock was sent to another branch
 
   Scenario: A transfer already received at the other branch blocks the revision and leaves that branch's stock alone
     Given I POST to /secured/stock-transfers/{{transferReference}}/dispatch
-    And the transfer "{{transferReference}}" is received at the location "{{branchLocationId}}"
+    And the transfer "{{transferReference}}" is received at the location "{{otherLocationId:Branch}}"
     And the location product named "Rice 1kg" should have "8" on hand
-    And the location product named "Rice 1kg" should have "5" on hand at the location "{{branchLocationId}}"
+    And the location product named "Rice 1kg" should have "5" on hand at the location "{{otherLocationId:Branch}}"
     And StockTransferOrder should match example:
       """json
       {"referenceNumber": "{{transferReference}}", "status": "COMPLETED"}
       """
-    And requests and database checks run at the location "{{branchLocationId}}"
+    And requests and database checks run at the location "{{otherLocationId:Branch}}"
     And StockTransferReceipt should match example:
       """json
       {"status": "COMPLETED"}
@@ -265,4 +264,4 @@ Feature: Revising a delivery line whose stock was sent to another branch
     And StockRevision table should have no records in database
     And no "PURCHASE_DELIVERY_REVISION" ledger group should exist
     And the location product named "Rice 1kg" should have "8" on hand
-    And the location product named "Rice 1kg" should have "5" on hand at the location "{{branchLocationId}}"
+    And the location product named "Rice 1kg" should have "5" on hand at the location "{{otherLocationId:Branch}}"

@@ -9,19 +9,19 @@ import org.mapstruct.Mapper
 import org.mapstruct.Mapping
 
 @Mapper(config = LibertyMapperConfig::class)
-interface LocationMapper {
+abstract class LocationMapper {
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdById", ignore = true)
     @Mapping(target = "createdOn", ignore = true)
     @Mapping(target = "schemaName", ignore = true)
     @Mapping(target = "referenceNumber", ignore = true)
-    fun toEntity(locationInsertDto: LocationInsertDto): LocationEntity
+    abstract fun toEntity(locationInsertDto: LocationInsertDto): LocationEntity
 
-    fun toDomainDto(locationEntity: LocationEntity): LocationDto
+    abstract fun toDomainDto(locationEntity: LocationEntity): LocationDto
 
-    fun toEntity(locationDto: LocationDto): LocationEntity
+    abstract fun toEntity(locationDto: LocationDto): LocationEntity
 
     @Mapping(source = "createdById", target = "createdBy", qualifiedBy = [CreatorFullName::class])
-    fun toResponseDto(locationDto: LocationDto): LocationResponseDto
+    abstract fun toResponseDto(locationDto: LocationDto): LocationResponseDto
 }

@@ -4,10 +4,8 @@ import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_t
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeResponseDto
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeService
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeUpdateDto
-import app.myliberty.easy_records.platform.business.feature.api.Feature
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.JurisdictionTaxesTreeBuilder
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxRecoveryType
-import app.myliberty.easy_records.util.annotations.RequiresFeature
 import app.myliberty.easy_records.util.ui_models.TreeNodeWithData
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.GetMapping
@@ -17,11 +15,13 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
+import app.myliberty.easy_records.util.annotations.RequiresModule
+import app.myliberty.easy_records.cross_tier.core.module.Module
 
+@RequiresModule(Module.TAXES)
 @RestController
 @RequestMapping("secured/org-tax-types")
 @PreAuthorize("@esrPermissions.isOrganizationAdmin()")
-@RequiresFeature(Feature.TAX_CONFIGURATION)
 class OrgJurisdictionTaxTypeEndpoint(
     private val orgJurisdictionTaxTypeService: OrgJurisdictionTaxTypeService,
     private val jurisdictionTaxesTreeBuilder: JurisdictionTaxesTreeBuilder

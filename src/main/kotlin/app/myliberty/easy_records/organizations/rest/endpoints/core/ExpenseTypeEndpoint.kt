@@ -6,8 +6,6 @@ import app.myliberty.easy_records.organizations.business.core.expense_type.api.E
 import app.myliberty.easy_records.organizations.business.core.expense_type.api.ExpenseTypeResponseDto
 import app.myliberty.easy_records.organizations.business.core.expense_type.api.ExpenseTypeService
 import app.myliberty.easy_records.organizations.business.core.expense_type.api.ExpenseTypeUpdateDto
-import app.myliberty.easy_records.platform.business.feature.api.Feature
-import app.myliberty.easy_records.util.annotations.RequiresFeature
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
@@ -15,10 +13,11 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import app.myliberty.easy_records.util.annotations.CoreEndpoint
 
+@CoreEndpoint
 @RestController
 @RequestMapping("secured/expense-types")
-@RequiresFeature(Feature.CHART_OF_ACCOUNTS)
 class ExpenseTypeEndpoint(
     private val expenseTypeService: ExpenseTypeService
 ) {

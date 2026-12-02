@@ -9,7 +9,6 @@ Feature: Dispatching a stock transfer takes its stock, cost and in-transit value
   # The 5 units cost 40.00 (8.00 each), which moves into the in-transit account until the destination receives them.
   Background:
     Given a location named "Branch" exists
-    And the id of the location named "Branch" is remembered as "branchLocationId"
     And the current location is remembered as "sourceLocationId"
     And a category named "Grocery" exists
     And a product group named "Dairy" exists
@@ -40,7 +39,7 @@ Feature: Dispatching a stock transfer takes its stock, cost and in-transit value
     And the location product named "Rice 1kg" should have "13" on hand
     And I POST to /secured/stock-transfers/draft with payload:
       """json
-      {"destinationLocationId": "{{branchLocationId}}", "notes": "Dispatch test"}
+      {"destinationLocationId": "{{otherLocationId:Branch}}", "notes": "Dispatch test"}
       """
     And I remember the response field "summary.referenceNumber" as "transferReference"
     And I remember the response field "dispatch.referenceNumber" as "dispatchReference"

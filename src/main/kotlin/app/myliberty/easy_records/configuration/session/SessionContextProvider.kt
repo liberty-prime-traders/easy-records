@@ -62,7 +62,7 @@ object SessionContextProvider {
         getSession().organization = OrgSession(
             id = organization.id,
             schemaName = organization.schemaName!!,
-            timezone = organization.timezone
+            timezone = organization.timezone,
         )
     }
 
@@ -70,7 +70,7 @@ object SessionContextProvider {
         getSession().location = LocationSession(
             id = location.id,
             schemaName = location.schemaName!!,
-            timezone = location.timezone
+            timezone = location.timezone,
         )
     }
 
