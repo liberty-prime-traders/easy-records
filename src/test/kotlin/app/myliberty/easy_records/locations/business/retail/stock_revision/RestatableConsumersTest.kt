@@ -1,30 +1,15 @@
 package app.myliberty.easy_records.locations.business.retail.stock_revision
 
+import app.myliberty.easy_records.locations.business.retail.stock_revision.StockEntryConsumptionTestData.consumption
 import app.myliberty.easy_records.organizations.business.retail.stock_movement_reason.api.MovementType
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
-import app.myliberty.easy_records.util.quantity.ExactQuantity
-import app.myliberty.easy_records.util.quantity.QuantityAsEntered
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import java.math.BigDecimal
-import java.util.UUID
 
 class RestatableConsumersTest {
-
-    private val unitId = UUID.randomUUID()
-
-    private fun consumption(movementType: MovementType) = StockEntryConsumption(
-        stockEntryId = UUID.randomUUID(),
-        locationProductId = UUID.randomUUID(),
-        consumer = StockConsumer(StockMovementOrigin("DOC1", "DOCL1"), movementType, null),
-        quantityAsEntered = QuantityAsEntered(unitId, 1L, "whole line"),
-        orderOfConsumption = OrderOfConsumption(null, null),
-        netConsumedStorageQuantity = ExactQuantity.ofStorage(BigDecimal.ONE),
-        netConsumedCost = BigDecimal("10.00"),
-    )
 
     @Test
     fun `sales and adjustment decreases are restatable`() {

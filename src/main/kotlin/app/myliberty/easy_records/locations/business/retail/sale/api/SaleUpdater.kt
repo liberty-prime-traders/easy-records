@@ -21,7 +21,7 @@ import app.myliberty.easy_records.locations.business.retail.sale.SaleVoidHandler
 import app.myliberty.easy_records.locations.business.retail.sale.SaleVoidRepository
 import app.myliberty.easy_records.locations.business.retail.stock.api.updater.SaleStockUpdater
 import app.myliberty.easy_records.locations.business.retail.stock_reservation.api.StockReserver
-import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.FiscalPeriodService
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFiscalPeriodGuard
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -36,7 +36,7 @@ class SaleUpdater(
     private val saleVoidHandlerForKafka: SaleVoidHandlerForKafka,
     private val saleValidator: SaleValidator,
     private val saleVoidRepository: SaleVoidRepository,
-    private val fiscalPeriodService: FiscalPeriodService,
+    private val saleFiscalPeriodGuard: SaleFiscalPeriodGuard,
     private val saleTaxFinalizer: SaleTaxFinalizer,
     private val saleActivityRecorder: SaleActivityRecorder,
 ) {
@@ -113,7 +113,7 @@ class SaleUpdater(
             .saveAll(confirmedSales.map { SaleVoidEntity(it.id!!, reason) })
             .associateBy { it.saleId }
         val voidedSales = confirmedSales.map { VoidedSale(it, saleVoidEntityBySaleId.getValue(it.id!!)) }
-        voidedSales.map { it.voidDate }.distinct().forEach { fiscalPeriodService.requireOpenForDate(it) }
+        voidedSales.map { it.voidDate }.distinct().forEach { saleFiscalPeriodGuard.requireOpenForDate(it) }
         confirmedSales.forEach { sale ->
             saleStockUpdater.restoreStock(sale.requiredReference())
             sale.status = SaleStatus.VOIDED

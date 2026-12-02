@@ -6,7 +6,7 @@ import app.myliberty.easy_records.locations.business.retail.sale.api.SaleSaveReq
 import app.myliberty.easy_records.locations.business.retail.sale_adjustment.api.RetainedSaleAdjustments
 import app.myliberty.easy_records.locations.business.retail.sale_adjustment.api.SaleAdjustmentSyncer
 import app.myliberty.easy_records.locations.business.retail.stock_reservation.api.StockReserver
-import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.FiscalPeriodService
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFiscalPeriodGuard
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -36,7 +36,7 @@ class DraftSalePersisterPreAllocatedReferenceTest {
         saleValidator = mock(SaleValidator::class.java),
         saleLocker = saleLocker,
         locationProductDataFetcher = mock(LocationProductDataFetcher::class.java),
-        fiscalPeriodService = mock(FiscalPeriodService::class.java),
+        saleFiscalPeriodGuard = mock(SaleFiscalPeriodGuard::class.java),
         saleSaveFinalizer = saleSaveFinalizer,
         saleAdjustmentSyncer = saleAdjustmentSyncer,
     )

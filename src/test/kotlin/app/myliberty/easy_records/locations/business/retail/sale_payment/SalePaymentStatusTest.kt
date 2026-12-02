@@ -14,7 +14,7 @@ import app.myliberty.easy_records.locations.business.retail.sale.api.SaleUpdater
 import app.myliberty.easy_records.locations.business.retail.sale_payment.api.SalePaymentFetcher
 import app.myliberty.easy_records.locations.business.retail.sale_payment.api.SalePaymentService
 import app.myliberty.easy_records.locations.business.retail.sale_payment.api.SalePaymentVoidCreateDto
-import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.FiscalPeriodService
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFiscalPeriodGuard
 import app.myliberty.easy_records.organizations.business.core.payment_method.api.PaymentMethodDataFetcher
 import app.myliberty.easy_records.util.enums.PaymentStatus
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
@@ -130,7 +130,7 @@ class SalePaymentStatusTest {
             salePaymentWriter(),
             mock(SalePaymentVoidHandlerForKafka::class.java),
             paymentMethodDataFetcherNamingTheMethod(),
-            mock(FiscalPeriodService::class.java),
+            mock(SaleFiscalPeriodGuard::class.java),
             mock(SaleActivityRecorder::class.java),
         )
 
@@ -159,7 +159,7 @@ class SalePaymentStatusTest {
             salePaymentWriter(),
             mock(SalePaymentVoidHandlerForKafka::class.java),
             paymentMethodDataFetcherNamingTheMethod(),
-            mock(FiscalPeriodService::class.java),
+            mock(SaleFiscalPeriodGuard::class.java),
             mock(SaleActivityRecorder::class.java),
         )
 
@@ -191,7 +191,7 @@ class SalePaymentStatusTest {
             salePaymentWriter(),
             mock(SalePaymentVoidHandlerForKafka::class.java),
             paymentMethodDataFetcherNamingTheMethod(),
-            mock(FiscalPeriodService::class.java),
+            mock(SaleFiscalPeriodGuard::class.java),
             mock(SaleActivityRecorder::class.java),
         )
 
@@ -221,7 +221,7 @@ class SalePaymentStatusTest {
         val salePaymentService = SalePaymentService(
             salePaymentRepository, savingVoidRepository(), saleDataFetcher, saleUpdater, salePaymentFetcher,
             salePaymentWriter(), salePaymentVoidHandlerForKafka, paymentMethodDataFetcherNamingTheMethod(),
-            mock(FiscalPeriodService::class.java),
+            mock(SaleFiscalPeriodGuard::class.java),
             mock(SaleActivityRecorder::class.java),
         )
 

@@ -48,7 +48,7 @@ class DeliveryLineRevisionPreviewer(
                 validatedDeliveryLineRevision, assessment.quantityBreakdown
             ),
             transactions = transactions,
-            guidance = RevisionGuidanceWriter.write(assessment),
+            guidance = RevisionGuidanceWriter.write(assessment.layerRevisionAssessment),
             ledgerEntries = ledgerEntries,
         )
     }

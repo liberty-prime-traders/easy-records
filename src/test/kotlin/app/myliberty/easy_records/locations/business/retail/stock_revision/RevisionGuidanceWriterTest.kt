@@ -1,6 +1,5 @@
 package app.myliberty.easy_records.locations.business.retail.stock_revision
 
-import app.myliberty.easy_records.locations.business.retail.delivery.api.ValidatedDeliveryLineRevisionDto
 import app.myliberty.easy_records.locations.business.retail.stock_revision.api.GuidanceParagraphDto
 import app.myliberty.easy_records.organizations.business.retail.stock_movement_reason.api.MovementType
 import app.myliberty.easy_records.util.exceptions.BlockingProblem
@@ -29,23 +28,7 @@ class RevisionGuidanceWriterTest {
         reservationProblems: List<BlockingProblem> = emptyList(),
         quantityHeld: String = "0",
         quantityLeft: String = "0"
-    ) = DeliveryLineRevisionAssessment(
-        validatedDeliveryLineRevision = ValidatedDeliveryLineRevisionDto(
-            revisedDeliveryLineId = UUID.randomUUID(),
-            deliveryReferenceNumber = "DEL1",
-            revisedLineReferenceNumber = "DELN1",
-            purchaseLineId = UUID.randomUUID(),
-            locationProductId = UUID.randomUUID(),
-            revisedUnitId = unitId,
-            revisedStorageUnitsPerUserProvidedUnit = 1L,
-            unitId = unitId,
-            storageUnitsPerUserProvidedUnit = 1L,
-            revisedUserProvidedQuantityDelivered = BigDecimal("20"),
-            revisedUnitCost = BigDecimal("10.0000"),
-            userProvidedQuantityDelivered = BigDecimal(enteredQuantity),
-            unitCost = BigDecimal("10.0000"),
-            problems = emptyList(),
-        ),
+    ) = LayerRevisionAssessment(
         quantityBreakdown = quantityBreakdown,
         replayResult = ReplayResult(
             emptyList(), replayProblems, ExactQuantity.ofStorage(BigDecimal(takenQuantity)), movementTypes
@@ -55,6 +38,8 @@ class RevisionGuidanceWriterTest {
                 it, "Sugar", ExactQuantity.ofStorage(BigDecimal(quantityLeft)), ExactQuantity.ofStorage(BigDecimal(quantityHeld))
             )
         },
+        replacementStockEntryId = null,
+        replacementStorageQuantity = ExactQuantity.ofStorage(BigDecimal(enteredQuantity)),
     )
 
     private fun problem(reference: String) = BlockingProblem(reference, "Sale.", "Enter more.")

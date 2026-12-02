@@ -17,6 +17,7 @@ import app.myliberty.easy_records.locations.business.retail.stock.api.revision.S
 import app.myliberty.easy_records.locations.business.retail.stock.api.revision.ConsumerReplayPlan
 import app.myliberty.easy_records.locations.business.retail.stock.api.revision.StockEntryResetPlan
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentCostRestater
+import app.myliberty.easy_records.locations.business.retail.stock_revision.ConsumerCostRestatementPropagator
 import app.myliberty.easy_records.locations.business.retail.stock_revision.DeliveryLineStockReviser
 import app.myliberty.easy_records.locations.business.retail.stock_revision.NetConsumptionCalculator
 import app.myliberty.easy_records.locations.business.retail.stock_revision.ReplayPlanner
@@ -25,6 +26,7 @@ import app.myliberty.easy_records.locations.business.retail.stock_revision.Reset
 import app.myliberty.easy_records.locations.business.retail.stock_revision.RevisionCostPropagator
 import app.myliberty.easy_records.locations.business.retail.stock_revision.OrderOfConsumption
 import app.myliberty.easy_records.locations.business.retail.stock_revision.StockEntryConsumption
+import app.myliberty.easy_records.locations.business.retail.stock_revision.StockLayerReviser
 import app.myliberty.easy_records.locations.business.retail.stock_revision.StockConsumer
 import app.myliberty.easy_records.locations.business.retail.stock_revision.StockMovementOrigin
 import app.myliberty.easy_records.locations.business.retail.stock_revision.StockRevisionEntity
@@ -89,8 +91,7 @@ class DeliveryLineRevisionInitiatorTest {
     private val saleCostRestater = mock(SaleCostRestater::class.java)
     private val saleCostRestatementHandlerForKafka = mock(SaleCostRestatementHandlerForKafka::class.java)
     private val stockAdjustmentRestatementHandlerForKafka = mock(StockAdjustmentRestatementHandlerForKafka::class.java)
-    private val deliveryLineStockReviser = DeliveryLineStockReviser(
-        deliveryLineStockInspector,
+    private val stockLayerReviser = StockLayerReviser(
         stockRevisionCommitter,
         stockReplacementLayerRecorder,
         netConsumptionCalculator,
@@ -100,12 +101,15 @@ class DeliveryLineRevisionInitiatorTest {
         stockRevisionRepository,
         productStockBreakdownProvider
     )
+    private val deliveryLineStockReviser = DeliveryLineStockReviser(deliveryLineStockInspector, stockLayerReviser)
     private val revisionCostPropagator = RevisionCostPropagator(
         stockRevisionHandlerForKafka,
-        saleCostRestater,
-        mock(StockAdjustmentCostRestater::class.java),
-        saleCostRestatementHandlerForKafka,
-        stockAdjustmentRestatementHandlerForKafka
+        ConsumerCostRestatementPropagator(
+            saleCostRestater,
+            mock(StockAdjustmentCostRestater::class.java),
+            saleCostRestatementHandlerForKafka,
+            stockAdjustmentRestatementHandlerForKafka
+        )
     )
     private val deliveryLineRevisionInitiator = DeliveryLineRevisionInitiator(
         purchaseDeliveryDataFetcher,
@@ -157,7 +161,7 @@ class DeliveryLineRevisionInitiatorTest {
         unitCost = BigDecimal("6.50"),
         problems = emptyList(),
     )
-    private val passingAssessment = DeliveryLineRevisionAssessment(
+    private val passingAssessment = DeliveryLineRevisionAssessment.of(
         validatedRevision, quantityBreakdown, ReplayResult(emptyList(), emptyList()), null
     )
     private val deliveredStorageQuantity = ExactQuantity.ofStorage(BigDecimal("30"))
@@ -316,7 +320,7 @@ class DeliveryLineRevisionInitiatorTest {
         stubCollaborators()
         val problem = BlockingProblem("SAL000420 (draft)", "Draft sale holding 4 pcs of Sugar.", "Remove it.")
         `when`(deliveryLineRevisionAssessor.assess(request())).thenReturn(
-            DeliveryLineRevisionAssessment(
+            DeliveryLineRevisionAssessment.of(
                 validatedRevision, quantityBreakdown, ReplayResult(emptyList(), emptyList()),
                 ReservationShortfall(listOf(problem), "Sugar", ExactQuantity.ZERO, ExactQuantity.ZERO)
             )

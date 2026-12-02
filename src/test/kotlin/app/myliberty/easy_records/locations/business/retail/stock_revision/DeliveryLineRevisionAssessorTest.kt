@@ -50,10 +50,12 @@ class DeliveryLineRevisionAssessorTest {
         purchaseDeliveryLineReplacer,
         deliveryLineStockInspector,
         productStockBreakdownProvider,
-        netConsumptionCalculator,
-        stockReplacementLayerPreviewer,
-        replayPlanner,
-        reservationShortfallChecker,
+        ReplayOnRevisedLayerAssessor(
+            netConsumptionCalculator,
+            stockReplacementLayerPreviewer,
+            replayPlanner,
+            reservationShortfallChecker,
+        ),
     )
 
     private val deliveryLineRevisionRequest = DeliveryLineRevisionRequest(

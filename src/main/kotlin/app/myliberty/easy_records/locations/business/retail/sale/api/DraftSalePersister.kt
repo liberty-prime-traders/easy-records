@@ -12,7 +12,7 @@ import app.myliberty.easy_records.locations.business.retail.sale.SaleValidator
 import app.myliberty.easy_records.locations.business.retail.sale_adjustment.api.SaleAdjustmentSyncer
 import app.myliberty.easy_records.locations.business.retail.stock_reservation.api.NewStockReservation
 import app.myliberty.easy_records.locations.business.retail.stock_reservation.api.StockReserver
-import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.FiscalPeriodService
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFiscalPeriodGuard
 import app.myliberty.easy_records.util.business.DateTimes
 import org.springframework.stereotype.Service
 
@@ -25,7 +25,7 @@ class DraftSalePersister(
     private val saleValidator: SaleValidator,
     private val saleLocker: SaleLocker,
     private val locationProductDataFetcher: LocationProductDataFetcher,
-    private val fiscalPeriodService: FiscalPeriodService,
+    private val saleFiscalPeriodGuard: SaleFiscalPeriodGuard,
     private val saleSaveFinalizer: SaleSaveFinalizer,
     private val saleAdjustmentSyncer: SaleAdjustmentSyncer,
 ) {
@@ -98,6 +98,6 @@ class DraftSalePersister(
         if (saleSaveRequest.salePayments.isEmpty()) return
         val effectiveDateSold = saleSaveRequest.dateSold ?: DateTimes.Offset.Now.organization()
         SaleValidator.guardDateSoldIsNotFuture(effectiveDateSold)
-        fiscalPeriodService.requireOpenForDate(DateTimes.Local.atOrganizationZone(effectiveDateSold))
+        saleFiscalPeriodGuard.requireOpenForDate(DateTimes.Local.atOrganizationZone(effectiveDateSold))
     }
 }

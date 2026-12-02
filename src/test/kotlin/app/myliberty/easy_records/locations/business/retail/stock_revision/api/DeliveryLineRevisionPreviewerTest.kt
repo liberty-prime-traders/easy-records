@@ -52,7 +52,7 @@ class DeliveryLineRevisionPreviewerTest {
         reservationProblems: List<BlockingProblem> = emptyList()
     ) {
         `when`(deliveryLineRevisionAssessor.assess(deliveryLineRevisionRequest)).thenReturn(
-            DeliveryLineRevisionAssessment(
+            DeliveryLineRevisionAssessment.of(
                 ValidatedDeliveryLineRevisionDto(
                     revisedDeliveryLineId = revisedDeliveryLineId,
                     deliveryReferenceNumber = "DEL000001",

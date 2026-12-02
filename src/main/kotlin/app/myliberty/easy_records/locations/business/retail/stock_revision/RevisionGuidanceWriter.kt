@@ -17,29 +17,32 @@ object RevisionGuidanceWriter {
                 " record that delivery first so it can cover the stranded sales."
     ).map { plainParagraphOf(it) }
 
-    fun write(assessment: DeliveryLineRevisionAssessment): List<GuidanceParagraphDto> {
-        if (assessment.replayResult.problems.isNotEmpty()) {
-            return if (onlySalesAreUncovered(assessment)) uncoveredRecordsGuidance(assessment) else emptyList()
+    fun write(layerRevisionAssessment: LayerRevisionAssessment): List<GuidanceParagraphDto> {
+        if (layerRevisionAssessment.replayResult.problems.isNotEmpty()) {
+            val onlySalesAreUncovered = onlySalesAreUncovered(layerRevisionAssessment)
+            return if (onlySalesAreUncovered) uncoveredRecordsGuidance(layerRevisionAssessment) else emptyList()
         }
-        val reservationShortfall = assessment.reservationShortfall
+        val reservationShortfall = layerRevisionAssessment.reservationShortfall
         if (reservationShortfall != null) {
-            return listOf(draftSalesGuidance(reservationShortfall, assessment.quantityBreakdown))
+            return listOf(draftSalesGuidance(reservationShortfall, layerRevisionAssessment.quantityBreakdown))
         }
         return emptyList()
     }
 
-    private fun onlySalesAreUncovered(assessment: DeliveryLineRevisionAssessment): Boolean {
-        val uncoveredMovementTypes = assessment.replayResult.movementTypesOfUncoveredConsumers
+    private fun onlySalesAreUncovered(layerRevisionAssessment: LayerRevisionAssessment): Boolean {
+        val uncoveredMovementTypes = layerRevisionAssessment.replayResult.movementTypesOfUncoveredConsumers
         return uncoveredMovementTypes.isNotEmpty() && uncoveredMovementTypes.all { it == MovementType.SALE }
     }
 
-    private fun uncoveredRecordsGuidance(assessment: DeliveryLineRevisionAssessment): List<GuidanceParagraphDto> {
-        val replacementStorageQuantity = assessment.validatedDeliveryLineRevision.replacementStorageQuantity
-        val quantityTheRecordsTook = assessment.replayResult.totalTakenByConsumers
-        val quantityBreakdown = assessment.quantityBreakdown
+    private fun uncoveredRecordsGuidance(
+        layerRevisionAssessment: LayerRevisionAssessment
+    ): List<GuidanceParagraphDto> {
+        val replacementStorageQuantity = layerRevisionAssessment.replacementStorageQuantity
+        val quantityTheRecordsTook = layerRevisionAssessment.replayResult.totalTakenByConsumers
+        val quantityBreakdown = layerRevisionAssessment.quantityBreakdown
         val explanation = GuidanceParagraphDto(
             buildList {
-                addAll(referenceSegments(assessment.replayResult.problems))
+                addAll(referenceSegments(layerRevisionAssessment.replayResult.problems))
                 add(TextSegmentDto(" cannot be fully covered. Together, the records that drew from this delivery "))
                 add(TextSegmentDto("took "))
                 add(TextSegmentDto(quantityBreakdown.render(quantityTheRecordsTook), emphasis = true))

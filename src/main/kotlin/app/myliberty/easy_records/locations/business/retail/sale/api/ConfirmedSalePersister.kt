@@ -19,7 +19,7 @@ import app.myliberty.easy_records.locations.business.retail.sale_adjustment.api.
 import app.myliberty.easy_records.locations.business.retail.stock.api.updater.SaleLineStockRequest
 import app.myliberty.easy_records.locations.business.retail.stock.api.updater.SaleStockUpdater
 import app.myliberty.easy_records.locations.business.retail.stock_reservation.api.StockReserver
-import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.FiscalPeriodService
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFiscalPeriodGuard
 import app.myliberty.easy_records.util.business.DateTimes
 import org.springframework.stereotype.Service
 import java.time.OffsetDateTime
@@ -35,7 +35,7 @@ class ConfirmedSalePersister(
     private val saleStockUpdater: SaleStockUpdater,
     private val saleConfirmedHandlerForKafka: SaleConfirmedHandlerForKafka,
     private val saleLocker: SaleLocker,
-    private val fiscalPeriodService: FiscalPeriodService,
+    private val saleFiscalPeriodGuard: SaleFiscalPeriodGuard,
     private val saleSaveFinalizer: SaleSaveFinalizer,
     private val saleAdjustmentSyncer: SaleAdjustmentSyncer,
     private val saleValidator: SaleValidator,
@@ -47,7 +47,7 @@ class ConfirmedSalePersister(
         SaleValidator.guardNoPreAllocatedReferenceOnConfirm(saleSaveRequest)
         val effectiveDateSold = saleSaveRequest.dateSold ?: DateTimes.Offset.Now.organization()
         SaleValidator.guardDateSoldIsNotFuture(effectiveDateSold)
-        fiscalPeriodService.requireOpenForDate(DateTimes.Local.atOrganizationZone(effectiveDateSold))
+        saleFiscalPeriodGuard.requireOpenForDate(DateTimes.Local.atOrganizationZone(effectiveDateSold))
 
         val saleEntity = loadOrCreate(saleSaveRequest, effectiveDateSold)
         saleEntity.contactId = saleSaveRequest.contactId
