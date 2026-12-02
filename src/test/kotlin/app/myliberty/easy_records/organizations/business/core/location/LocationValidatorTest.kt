@@ -6,13 +6,15 @@ import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationInsertDto
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationType
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationUpdateDto
-import app.myliberty.easy_records.platform.business.organization.api.OrganizationBusinessType
+import app.myliberty.easy_records.cross_tier.core.module.Module
+import app.myliberty.easy_records.platform.business.module.api.ModuleResolver
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.`when`
 import org.mockito.Mockito.mock
 import java.util.Optional
 import java.util.UUID
@@ -20,7 +22,8 @@ import java.util.UUID
 class LocationValidatorTest {
 
     private val locationCache: LocationCache = mock(LocationCache::class.java)
-    private val locationValidator = LocationValidator(locationCache)
+    private val moduleResolver: ModuleResolver = mock(ModuleResolver::class.java)
+    private val locationValidator = LocationValidator(locationCache, moduleResolver)
 
     @Test
     fun `an update that leaves the name out passes validation without a name check`() {
@@ -57,28 +60,32 @@ class LocationValidatorTest {
     }
 
     @Test
-    fun `a location type of another business than the organization is rejected`() {
-        actInOrganizationOf(OrganizationBusinessType.RENTAL)
+    fun `a location type whose required modules the organization lacks is rejected`() {
+        actInOrganizationHolding(emptySet())
 
         val exception = assertThrows(LibertyGenericException::class.java) {
-            locationValidator.validateLocationInsert(LocationInsertDto(locationType = LocationType.SHOP, name = "Depot"))
+            locationValidator.validateLocationInsert(
+                LocationInsertDto(locationType = LocationType.SHOP, name = "Depot")
+            )
         }
 
-        assertEquals("A Retail location cannot be created in a Rental organization", exception.message)
+        assertEquals("A shop location requires Inventory Management", exception.message)
     }
 
     @Test
-    fun `a location type of the organization business passes`() {
-        actInOrganizationOf(OrganizationBusinessType.RETAIL)
+    fun `a location type whose required modules the organization holds passes`() {
+        actInOrganizationHolding(setOf(Module.ACCOUNTING, Module.INVENTORY_MANAGEMENT))
 
         assertDoesNotThrow {
-            locationValidator.validateLocationInsert(LocationInsertDto(locationType = LocationType.STORE, name = "Depot"))
+            locationValidator.validateLocationInsert(
+                LocationInsertDto(locationType = LocationType.STORE, name = "Depot")
+            )
         }
     }
 
-    private fun actInOrganizationOf(businessType: OrganizationBusinessType) {
-        SessionContextProvider.setSession(
-            SessionContext(organization = OrgSession(UUID.randomUUID(), "org-a", businessType = businessType))
-        )
+    private fun actInOrganizationHolding(modules: Set<Module>) {
+        val organizationId = UUID.randomUUID()
+        SessionContextProvider.setSession(SessionContext(organization = OrgSession(organizationId, "org-a")))
+        `when`(moduleResolver.organizationModules(organizationId)).thenReturn(modules)
     }
 }

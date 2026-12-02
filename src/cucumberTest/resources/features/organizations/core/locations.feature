@@ -3,12 +3,12 @@ Feature: Locations
   I want to see the organization's locations and keep their names and timezones valid
   So that every location can be told apart and runs on its own timezone
 
-  Scenario: Members can list the organization's locations with what each can do
+  Scenario: Members can list the organization's locations
     When I GET from /secured/locations
     Then the response status should be 200
     And response contains details:
       """json
-      [{"name": "{{locationName}}", "locationType": "SHOP", "modules": ["RETAIL", "SELLING"]}]
+      [{"name": "{{locationName}}", "locationType": "SHOP"}]
       """
 
   Scenario: A regular organization user cannot create a location (403)

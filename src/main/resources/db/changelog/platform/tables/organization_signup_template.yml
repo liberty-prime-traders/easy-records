@@ -1,0 +1,52 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-organization-signup-template-table
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: organization_signup_template
+      changes:
+        - createTable:
+            tableName: organization_signup_template
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  defaultValueComputed: ${uuid_function}
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: organization_signup_template_id_pk
+
+              - column:
+                  name: organization_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: organization_signup_template_organization_id_notnull
+                    unique: true
+                    uniqueConstraintName: organization_signup_template_organization_id_unique
+
+              - column:
+                  name: template
+                  type: varchar(5)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: organization_signup_template_template_notnull
+
+              - column:
+                  name: created_on
+                  type: timestamptz
+                  defaultValueDate: ${now}
+
+              - column:
+                  name: created_by_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: organization_signup_template_created_by_id_notnull
+      rollback:
+        - dropTable:
+            tableName: organization_signup_template

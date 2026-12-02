@@ -1,0 +1,62 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-module-grant-table
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: module_grant
+      changes:
+        - createTable:
+            tableName: module_grant
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  defaultValueComputed: ${uuid_function}
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: module_grant_id_pk
+
+              - column:
+                  name: organization_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: module_grant_organization_id_notnull
+
+              - column:
+                  name: location_id
+                  type: uuid
+
+              - column:
+                  name: module
+                  type: varchar(5)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: module_grant_module_notnull
+
+              - column:
+                  name: created_on
+                  type: timestamptz
+                  defaultValueDate: ${now}
+
+              - column:
+                  name: created_by_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: module_grant_created_by_id_notnull
+
+              - column:
+                  name: revoked_at
+                  type: timestamptz
+
+              - column:
+                  name: revoked_by
+                  type: uuid
+      rollback:
+        - dropTable:
+            tableName: module_grant

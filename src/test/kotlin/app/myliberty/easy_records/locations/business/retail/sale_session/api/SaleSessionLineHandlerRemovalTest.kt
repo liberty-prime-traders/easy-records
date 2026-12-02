@@ -161,6 +161,8 @@ class SaleSessionLineHandlerRemovalTest {
         val session = savedSession(persistedMilkLine, persistedSugarLine)
         saleSessionStore.save(
             session.copy(
+                saleId = null,
+                saleVersion = null,
                 kind = SaleSessionKind.PENDING_CONSOLIDATION,
                 pendingConsolidation = PendingConsolidation(emptyList(), mapOf(persistedMilkLine.lineKey to "S1")),
             )

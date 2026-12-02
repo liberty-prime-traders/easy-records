@@ -47,24 +47,18 @@ class LocationSteps(
   }
 
   private fun createLocation(locationName: String, locationType: LocationType) {
-    authContext.authenticateAsPlatformAdmin()
-    try {
-      val response = apiClient.post("/secured/locations", LocationInsertDto(locationType = locationType, name = locationName))
-      check(response.statusCode == 200) { "Failed to create location '$locationName': ${response.asString()}" }
-      testDatabaseCleaner.addSchemaToClean(SchemaNameGenerator.generateSchemaName(locationName, "loc"))
-    } finally {
-      authContext.initialize()
+    val response = authContext.runAsPlatformAdmin {
+      apiClient.post("/secured/locations", LocationInsertDto(locationType = locationType, name = locationName))
     }
+    check(response.statusCode == 200) { "Failed to create location '$locationName': ${response.asString()}" }
+    testDatabaseCleaner.addSchemaToClean(SchemaNameGenerator.generateSchemaName(locationName, "loc"))
   }
 
   // The reset removes organization membership, so the organization user cannot list locations; the platform endpoint can.
   private fun findLocationId(locationName: String): UUID? {
     val organizationId = injectContext.get(PersistentKey.ORGANIZATION)
-    authContext.authenticateAsPlatformAdmin()
-    val response = try {
+    val response = authContext.runAsPlatformAdmin {
       apiClient.get("/secured/organizations/$organizationId/locations")
-    } finally {
-      authContext.initialize()
     }
     check(response.statusCode == 200) { "GET locations of organization answered ${response.statusCode}: '${response.asString()}'" }
     return objectMapper.readTree(response.asString())

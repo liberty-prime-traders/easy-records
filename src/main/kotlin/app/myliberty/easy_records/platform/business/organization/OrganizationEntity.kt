@@ -3,8 +3,6 @@ package app.myliberty.easy_records.platform.business.organization
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Table
-import app.myliberty.easy_records.platform.business.organization.api.OrganizationBusinessType
-import jakarta.persistence.Convert
 import app.myliberty.easy_records.util.annotations.HasReference
 import app.myliberty.easy_records.util.model.HasReferenceEntity
 import app.myliberty.easy_records.util.model.TableName
@@ -21,10 +19,6 @@ class OrganizationEntity(
 
     @Column(name = "name")
     var name: String,
-
-    @Convert(converter = OrganizationBusinessTypeConverter::class)
-    @Column(name = "business_type", length = 5, nullable = false)
-    var businessType: OrganizationBusinessType,
 
     @Column(name = "description")
     var description: String? = null,

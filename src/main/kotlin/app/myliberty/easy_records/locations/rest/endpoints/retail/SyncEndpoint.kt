@@ -15,7 +15,10 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
+import app.myliberty.easy_records.util.annotations.RequiresModule
+import app.myliberty.easy_records.cross_tier.core.module.Module
 
+@RequiresModule(Module.INVENTORY_MANAGEMENT)
 @RestController
 @RequestMapping("secured/sync")
 class SyncEndpoint(

@@ -99,6 +99,31 @@ organization user by default.
 - The reset is the expensive part. A feature whose scenarios are independent may carry `@shared-state`: the first scenario
   resets, the rest keep the data. Never tag a feature whose Background creates fixed-name data.
 
+### Protected state and the features that change it
+
+What a real organization has from the day it is created (its founder as organization admin and member, its modules) is
+protected from the reset, so the generic scenario starts with it and needs no step to rebuild it. Protected tables
+(`TestDatabaseCleaner.PROTECTED_TABLES`). Memberships are re-asserted before each scenario
+(`ensureDefaultMemberships`), which also undoes a scenario that ended one. The founder admin record is set once at
+startup, because only a tagged feature changes it.
+
+- Never let the generic case pay for a special one. A feature that changes protected state carries a tag, and an `@After`
+  hook restores the defaults for that feature only: `@changes-modules` (`ModuleStateSeeder.restoreDefaultModules`) and
+  `@changes-organization-admins` (`OrganizationAdminSeeder.restoreFounderAsOnlyAdmin`). Another protected table that
+  scenarios change gets its own tag and hook the same way.
+- Protecting a table is not enough on its own: rows a scenario adds survive into later scenarios and break exact-record
+  assertions there. Tag the culprit, restore in its `@After`, and write its expectations with the protected rows included
+  (a feature that adds an admin asserts the founder row plus the new one).
+- A fixture that only sets state does not go through an endpoint as an elevated user. `the module X is active` writes the
+  grant through `ModuleStateSeeder`, so it needs no token. Authenticate as the platform admin only when the endpoint or
+  permission is what the scenario tests, or when a platform-level fixture endpoint requires it. A fixture step that must
+  elevate runs through `AuthContext.runAsPlatformAdmin { }`, which puts the caller's token back; never end it with
+  `initialize()`.
+- Order matters when a step needs an elevated token: a location step resets the scenario's identity unless it restores
+  it, so authenticate after any step that does not.
+- A module the default organization lacks (`LOANS`, `TAXES`) is switched on with `Given the module X is active` in the
+  feature's Background, and the feature carries `@changes-modules`.
+
 ## Fixtures and steps
 
 - A fixture builder extends `FixtureBuilder<InsertDto>`, supplies `endpoint` and `defaultDto()`, and its step stores the
@@ -178,7 +203,7 @@ Report the sweep: the grep used, how many places, how many fixed.
 - Organization membership: the reset used to truncate `organization_user`, so the default organization user got 403 on
   member-gated endpoints (`isOrganizationMember`). The table is now protected and the initializer adds the membership
   (`OrganizationMembershipSeeder`). Platform admins are not members either. A step that needs a lookup the user cannot
-  make goes through a platform-admin endpoint, then restores the default user.
+  make goes through a platform-admin endpoint, then restores the caller's own token, not the default user.
 - A scenario that waits on Kafka asserts on state the consumer wrote, polled with Awaitility. A timeout has three
   suspects, in this order: the event left before the commit (publish only `AFTER_COMMIT`), a cache that lives outside
   the cache manager (the harness clears all through `CacheClearService`), the consumer threw (read its log first).
@@ -296,6 +321,6 @@ Run the touched feature files (from the IDE), then their folder, then the whole 
 editing. Both lanes split the features among parallel workers and set their own tag expression (`not @ignore`).
 
 ```bash
-./scripts/cucumber.sh folder <path under features> 4
+./scripts/cucumber.sh folder <path under features>[,<path>...] 4
 ./scripts/cucumber.sh regression
 ```

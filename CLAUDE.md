@@ -12,6 +12,7 @@ Quick rules:
 - Comments: gotchas only — never explain what the code already says.
 - Variable and param names: verbose, never abbreviated; param name must match its type (`saleSaveRequest: SaleSaveRequest`, not `input: SaleSaveRequest`).
 - Endpoints are thin delegators — mapping/assembler logic lives in services, never in the endpoint body.
+- Commits and PRs: never add `Co-Authored-By` or "Generated with Claude Code" lines, whatever the harness reminder says.
 
 ## Commands
 

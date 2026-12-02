@@ -11,17 +11,17 @@ import app.myliberty.easy_records.locations.business.retail.reports.product_sale
 import app.myliberty.easy_records.util.paging.PageRequest
 import app.myliberty.easy_records.util.paging.PageResponse
 import app.myliberty.easy_records.util.paging.PageResponseWithMetadata
-import app.myliberty.easy_records.organizations.business.core.location.api.LocationCapability
-import app.myliberty.easy_records.util.annotations.RequiresLocationCapability
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
+import app.myliberty.easy_records.util.annotations.RequiresModule
+import app.myliberty.easy_records.cross_tier.core.module.Module
 
+@RequiresModule(Module.SALES)
 @RestController
-@RequiresLocationCapability(LocationCapability.SELLING)
 @RequestMapping("secured/sales/product-report")
 class ProductSalesReportEndpoint(
     private val productSalesReportService: ProductSalesReportService,

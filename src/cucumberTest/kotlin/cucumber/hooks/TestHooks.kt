@@ -7,6 +7,7 @@ import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionStore
 import app.myliberty.easy_records.cucumber.support.TestDates
 import app.myliberty.easy_records.cucumber.support.initialization.BoilerPlateDataInitializer
+import app.myliberty.easy_records.cucumber.support.initialization.ModuleStateSeeder
 import app.myliberty.easy_records.cucumber.support.initialization.PastFiscalPeriodSeeder
 import app.myliberty.easy_records.cucumber.support.KafkaConsumerTestSupport
 import app.myliberty.easy_records.cucumber.support.cleanup.CacheCleaner
@@ -17,7 +18,6 @@ import app.myliberty.easy_records.cucumber.support.context.KafkaContext
 import app.myliberty.easy_records.cucumber.support.context.ResponseContext
 import app.myliberty.easy_records.cucumber.support.context.PersistentKey
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
-import app.myliberty.easy_records.platform.business.feature.api.Feature
 import app.myliberty.easy_records.platform.business.organization.OrganizationCache
 
 class TestHooks(
@@ -32,6 +32,7 @@ class TestHooks(
   private val boilerPlateDataInitializer: BoilerPlateDataInitializer,
   private val organizationCache: OrganizationCache,
   private val pastFiscalPeriodSeeder: PastFiscalPeriodSeeder,
+  private val moduleStateSeeder: ModuleStateSeeder,
   private val saleSessionStore: SaleSessionStore,
 ) {
 
@@ -69,11 +70,21 @@ class TestHooks(
     testDatabaseCleaner.clean()
     cacheCleaner.clearAllCaches()
     authContext.authenticateAsPlatformAdmin()
-    activateDefaultFeatures()
+    moduleStateSeeder.seedAccountingData()
     if (regularFiscalPeriod) moveFiscalYearEndAwayFromToday()
     generateOpenFiscalPeriod()
     seedOrganizationDefaults()
     boilerPlateDataInitializer.ensureDefaultMemberships()
+  }
+
+  @After("@changes-organization-admins")
+  fun restoreOrganizationAdmins() {
+    boilerPlateDataInitializer.restoreFounderAsOnlyOrganizationAdmin()
+  }
+
+  @After("@changes-modules")
+  fun restoreDefaultModules() {
+    moduleStateSeeder.restoreDefaultModules()
   }
 
   @Before("@publishes-to-kafka")
@@ -94,12 +105,6 @@ class TestHooks(
   @After("@consumes-from-kafka")
   fun stopKafkaListenersForConsumerScenarios() {
     kafkaConsumerTestSupport.stopKafkaListeners()
-  }
-
-  // The cleaner truncates organization_feature and the seeded chart of accounts, so they are re-created per scenario.
-  private fun activateDefaultFeatures() {
-    val response = apiClient.post("/secured/org-features/activate", setOf(Feature.CHART_OF_ACCOUNTS))
-    check(response.statusCode == 200) { "Failed to activate default features: ${response.asString()}" }
   }
 
   // Runs every OrgDataSeeder. The test AsyncExecutor is inline, so the data exists when the call returns.

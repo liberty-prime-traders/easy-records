@@ -36,7 +36,11 @@ class TestDatabaseCleaner(
       TableNames.LOCATION,
       TableNames.LOCATION_AUDIT,
 
-      TableNames.ORGANIZATION_USER
+      TableNames.ORGANIZATION_USER,
+      TableNames.ORGANIZATION_ADMIN,
+
+      TableNames.MODULE_GRANT,
+      TableNames.ORGANIZATION_SIGNUP_TEMPLATE
     )
   }
 

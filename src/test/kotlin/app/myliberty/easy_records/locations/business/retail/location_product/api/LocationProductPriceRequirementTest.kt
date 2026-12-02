@@ -10,15 +10,22 @@ import app.myliberty.easy_records.organizations.business.retail.unitconversion.a
 import app.myliberty.easy_records.util.paging.PageRequest
 import app.myliberty.easy_records.util.paging.PageResponse
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
-import org.mockito.Mockito.`when`
 
 class LocationProductPriceRequirementTest {
 
-    private val locationProductPagedSearch = mock(LocationProductPagedSearch::class.java)
+    private val issuedSearches = mutableListOf<PageRequest<ProductSearchParameters, String>>()
+
+    // Matchers such as any() return null, which Kotlin rejects for the non-null page request parameter.
+    private val locationProductPagedSearch = mock(LocationProductPagedSearch::class.java) { invocation ->
+        if (invocation.method.name == "searchWithParameters") {
+            issuedSearches.add(invocation.getArgument(0))
+            PageResponse<LocationProductDto, String>(currentCursor = "", hasMore = false, contents = emptyList())
+        } else {
+            null
+        }
+    }
     private val locationProductDataFetcher = LocationProductDataFetcher(
         mock(LocationProductRepository::class.java),
         mock(UnitConversionGraphFacade::class.java),
@@ -26,17 +33,8 @@ class LocationProductPriceRequirementTest {
         mock(LocationProductEnricher::class.java),
         mock(LocationProductWithAvailabilityAssembler::class.java),
     )
-    private val issuedSearches = mutableListOf<PageRequest<ProductSearchParameters, String>>()
     private val locationProductPageRequest =
         PageRequest(previousCursor = "", requestedSize = 10, parameters = LocationProductSearchParameters())
-
-    @BeforeEach
-    fun recordIssuedSearches() {
-        `when`(locationProductPagedSearch.searchWithParameters(any())).thenAnswer { invocation ->
-            issuedSearches.add(invocation.getArgument(0))
-            PageResponse<LocationProductDto, String>(currentCursor = "", hasMore = false, contents = emptyList())
-        }
-    }
 
     // A sale lookup that listed an unpriced product would let the cashier pick a line the session then refuses.
     @Test

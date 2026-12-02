@@ -10,7 +10,10 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import app.myliberty.easy_records.util.annotations.RequiresModule
+import app.myliberty.easy_records.cross_tier.core.module.Module
 
+@RequiresModule(Module.INVENTORY_MANAGEMENT)
 @RestController
 @RequestMapping("secured/opening-stock")
 class OpeningStockEndpoint(

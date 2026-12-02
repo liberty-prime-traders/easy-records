@@ -1,17 +1,13 @@
 package app.myliberty.easy_records.configuration.session
 
 import app.myliberty.easy_records.configuration.security.TenantHeaders
-import app.myliberty.easy_records.organizations.business.core.location.api.LocationCapability
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationDto
-import app.myliberty.easy_records.platform.business.organization.api.OrganizationBusinessType
 import app.myliberty.easy_records.platform.business.organization.api.OrganizationDto
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import app.myliberty.easy_records.util.exceptions.TenantMissingHeaderException
 import java.util.UUID
 
 object SessionContextProvider {
-    const val ORGANIZATION_HAS_NO_BUSINESS_TYPE = "This organization has no business type"
-
     private val sessionContextThreadLocal = ThreadLocal<SessionContext?>()
 
     fun setSession(sessionContext: SessionContext) {
@@ -46,23 +42,6 @@ object SessionContextProvider {
         return getSession().location?.id
     }
 
-    fun locationSupports(locationCapability: LocationCapability): Boolean =
-        locationCapability in requireLocationSession().capabilities
-
-    fun organizationRuns(businessType: OrganizationBusinessType): Boolean =
-        getOrganizationBusinessType() == businessType
-
-    fun getOrganizationBusinessTypeOrNull(): OrganizationBusinessType? = getSession().organization?.businessType
-
-    fun getOrganizationBusinessType(): OrganizationBusinessType {
-        val organization = getSession().organization
-            ?: throw TenantMissingHeaderException(TenantHeaders.ORGANIZATION_ID_HEADER)
-        return organization.businessType ?: throw LibertyGenericException(ORGANIZATION_HAS_NO_BUSINESS_TYPE)
-    }
-
-    private fun requireLocationSession(): LocationSession =
-        getSession().location ?: throw TenantMissingHeaderException(TenantHeaders.LOCATION_ID_HEADER)
-
     fun getLocationSchema(): String {
         return getSession().location?.schemaName ?: throw LibertyGenericException("Location schema not found in session.")
     }
@@ -84,7 +63,6 @@ object SessionContextProvider {
             id = organization.id,
             schemaName = organization.schemaName!!,
             timezone = organization.timezone,
-            businessType = organization.businessType
         )
     }
 
@@ -93,7 +71,6 @@ object SessionContextProvider {
             id = location.id,
             schemaName = location.schemaName!!,
             timezone = location.timezone,
-            capabilities = location.locationType.capabilities,
         )
     }
 

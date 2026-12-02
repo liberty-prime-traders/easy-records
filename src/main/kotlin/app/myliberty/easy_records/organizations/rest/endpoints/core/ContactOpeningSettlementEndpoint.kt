@@ -4,18 +4,18 @@ import app.myliberty.easy_records.organizations.business.core.contact_opening_ba
 import app.myliberty.easy_records.organizations.business.core.contact_opening_balance.api.ContactOpeningSettlementService
 import app.myliberty.easy_records.organizations.business.core.contact_opening_balance.api.ContactOpeningSettlementSummaryResponse
 import app.myliberty.easy_records.organizations.business.core.contact_opening_balance.api.ContactOpeningSettlementVoidRequest
-import app.myliberty.easy_records.platform.business.feature.api.Feature
-import app.myliberty.easy_records.util.annotations.RequiresFeature
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import app.myliberty.easy_records.util.annotations.RequiresModule
+import app.myliberty.easy_records.cross_tier.core.module.Module
 
+@RequiresModule(Module.ACCOUNTING)
 @RestController
 @RequestMapping("secured/contact-opening-settlements")
-@RequiresFeature(Feature.CHART_OF_ACCOUNTS)
 class ContactOpeningSettlementEndpoint(
     private val contactOpeningSettlementService: ContactOpeningSettlementService
 ) {

@@ -1,12 +1,37 @@
 package app.myliberty.easy_records.cross_tier.core.module
 
-/**
- * A part of the product an organization or one of its locations has, resolved by the server so a client tests one value
- * and holds no composition logic. An organization has its business as a module; a location has that module, when the
- * organization runs the business the location belongs to, plus its capabilities.
- */
-enum class Module {
-    RETAIL,
-    RENTAL,
-    SELLING
+import app.myliberty.easy_records.util.enums.HasCode
+
+enum class Module(
+    override val code: String,
+    val label: String,
+    val description: String,
+    val scope: ModuleScope,
+    val requires: Set<Module>,
+    val removal: RemovalPolicy,
+) : HasCode {
+    ACCOUNTING(
+        "ACCT", "Accounting", "Accounts, journals and ledgers",
+        ModuleScope.ORGANIZATION, emptySet(), RemovalPolicy.LOCKED
+    ),
+    TAXES(
+        "TAX", "Taxes", "Tax rates, jurisdictions and tax entries",
+        ModuleScope.ORGANIZATION, setOf(ACCOUNTING), RemovalPolicy.GUARDED
+    ),
+    LOANS(
+        "LOAN", "Loans", "Loans taken, repayments and balances",
+        ModuleScope.ORGANIZATION, setOf(ACCOUNTING), RemovalPolicy.GUARDED
+    ),
+    INVENTORY_MANAGEMENT(
+        "INVMG", "Inventory Management", "Products, purchases, deliveries and stock",
+        ModuleScope.ORGANIZATION, setOf(ACCOUNTING), RemovalPolicy.FREE
+    ),
+    RENTAL_MANAGEMENT(
+        "RENTL", "Rental Management", "Units, leases and rent collection",
+        ModuleScope.ORGANIZATION, setOf(ACCOUNTING), RemovalPolicy.FREE
+    ),
+    SALES(
+        "SALE", "Sales", "Sales, sale sessions and receipts",
+        ModuleScope.LOCATION, setOf(INVENTORY_MANAGEMENT, ACCOUNTING), RemovalPolicy.FREE
+    );
 }

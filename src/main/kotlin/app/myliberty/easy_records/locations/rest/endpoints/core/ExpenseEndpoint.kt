@@ -13,8 +13,6 @@ import app.myliberty.easy_records.cross_tier.core.expense.search.ExpenseSearchPa
 import app.myliberty.easy_records.cross_tier.core.expense.search.ExpenseSearchSummaryResponseDto
 import app.myliberty.easy_records.locations.business.core.expense.api.ExpenseSearchService
 import app.myliberty.easy_records.locations.business.core.expense.api.ExpenseService
-import app.myliberty.easy_records.platform.business.feature.api.Feature
-import app.myliberty.easy_records.util.annotations.RequiresFeature
 import app.myliberty.easy_records.util.paging.PageRequest
 import app.myliberty.easy_records.util.paging.PageResponse
 import org.springframework.web.bind.annotation.GetMapping
@@ -24,10 +22,11 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import app.myliberty.easy_records.util.annotations.CoreEndpoint
 
+@CoreEndpoint
 @RestController
 @RequestMapping("secured/expenses")
-@RequiresFeature(Feature.CHART_OF_ACCOUNTS)
 class ExpenseEndpoint(
     private val expenseService: ExpenseService,
     private val expenseSearchService: ExpenseSearchService

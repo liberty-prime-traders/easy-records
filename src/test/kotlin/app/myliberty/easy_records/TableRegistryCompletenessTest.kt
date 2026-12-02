@@ -12,6 +12,8 @@ class TableRegistryCompletenessTest {
     private val registryEntriesDir =
         File("src/main/resources/db/changelog/platform/seeded_tables/registry_entries")
 
+    private val deletedTableNamePattern = Regex("table_name\\s*=\\s*'([^']+)'")
+
     @Test
     fun `every TableNames constant has a table_registry seed entry`() {
         val missing = tableNamesConstants() - registeredTableNames()
@@ -62,13 +64,32 @@ class TableRegistryCompletenessTest {
             .map { it.get(null) as String }
             .toSet()
 
-    @Suppress("UNCHECKED_CAST")
     private fun registeredTableNames(): Set<String> {
         val yaml = Yaml()
-        return requireNotNull(registryEntriesDir.listFiles { file -> file.extension == "yml" }) {
+        val registryFiles = requireNotNull(registryEntriesDir.listFiles { file -> file.extension == "yml" }) {
             "Registry entries directory not found: $registryEntriesDir"
-        }.mapNotNull { file -> extractTableName(yaml.load(file.inputStream())) }
+        }
+        val insertedTableNames = registryFiles
+            .mapNotNull { file -> extractTableName(yaml.load(file.inputStream())) }
             .toSet()
+        val deletedTableNames = registryFiles
+            .flatMap { file -> extractDeletedTableNames(yaml.load(file.inputStream())) }
+            .toSet()
+        return insertedTableNames - deletedTableNames
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun extractDeletedTableNames(root: Map<String, Any>): List<String> {
+        val changeLogEntries = root["databaseChangeLog"] as List<Map<String, Any>>
+        return changeLogEntries.flatMap { entry ->
+            val changeSet = entry["changeSet"] as? Map<String, Any> ?: return@flatMap emptyList()
+            val changes = changeSet["changes"] as List<Map<String, Any>>
+            changes.mapNotNull { change ->
+                val delete = change["delete"] as? Map<String, Any> ?: return@mapNotNull null
+                val whereClause = delete["where"] as? String ?: return@mapNotNull null
+                deletedTableNamePattern.find(whereClause)?.groupValues?.get(1)
+            }
+        }
     }
 
     @Suppress("UNCHECKED_CAST")

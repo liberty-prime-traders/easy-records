@@ -75,7 +75,7 @@ A fixed chart-of-accounts skeleton (Assets → Current Assets → Cash, etc.),
 each entry carrying its own `code`/`name`/`type`/`parent`. `CoaDefaultsInserter`
 is an `OrgDataSeeder` ordered before `ExpenseTypeSeeder`, so every org's seed-defaults
 call creates any `SystemAccount` missing from the cache, whether or not
-`CHART_OF_ACCOUNTS` is activated (the feature activator calls it too). Safe to
+`ACCOUNTING` is active (`AccountingModuleLifecycle.onActivate` calls it too). Safe to
 re-run, since it only inserts codes not already present.
 
 - `INVENTORY_IN_TRANSIT` (`001.001.006`) is a closed leaf under `CURRENT_ASSETS`. Only the stock transfer postings use it (ledger README); an org that existed before it was added gets it the next time seed defaults run (`OrgProfileService.applySeedDefaults`), and transfer postings fail until it exists.

@@ -4,7 +4,6 @@ import app.myliberty.easy_records.configuration.cache.TenantCacheEvictor
 import app.myliberty.easy_records.configuration.cache.TenantCachesClearedEvent
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationDto
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationService
-import app.myliberty.easy_records.platform.business.organization.api.OrganizationBusinessType
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationType
 import app.myliberty.easy_records.platform.business.organization.api.OrganizationDto
 import app.myliberty.easy_records.platform.business.organization.api.OrganizationService
@@ -33,7 +32,6 @@ class CacheClearServiceTest {
     private fun organization(schemaName: String) = OrganizationDto(
         id = UUID.randomUUID(), createdById = UUID.randomUUID(), createdOn = OffsetDateTime.now(),
         referenceNumber = "ref", name = schemaName, schemaName = schemaName, timezone = "UTC",
-        businessType = OrganizationBusinessType.RETAIL
     )
 
     private fun location(schemaName: String) = LocationDto(

@@ -9,9 +9,8 @@ import com.tngtech.archunit.lang.ArchRule
 import com.tngtech.archunit.lang.ConditionEvents
 import com.tngtech.archunit.lang.SimpleConditionEvent
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
-import app.myliberty.easy_records.platform.business.organization.api.OrganizationBusinessType
-import app.myliberty.easy_records.util.annotations.interceptors.EndpointBusinessTypes
-import app.myliberty.easy_records.util.annotations.RequiresLocationCapability
+import app.myliberty.easy_records.util.annotations.CoreEndpoint
+import app.myliberty.easy_records.util.annotations.RequiresModule
 import org.springframework.web.bind.annotation.RestController
 
 @AnalyzeClasses(packages = ["app.myliberty.easy_records"])
@@ -24,18 +23,18 @@ class ArchitectureTest {
         .that(areNonServiceDomainClasses())
         .should(onlyBeAccessedFromOwnDomainOrOutsideBusiness())
 
-    // EndpointAccessInterceptor gates by package: a controller elsewhere in these tiers would be served ungated.
+    // ModuleGateInterceptor only reads annotations: a controller without one would be served to every organization.
     @ArchTest
-    val everyControllerShouldSitInACoreOrBusinessTypeEndpointPackage: ArchRule = classes()
+    val everyControllerShouldCarryExactlyOneClassLevelModuleGate: ArchRule = classes()
         .that().areAnnotatedWith(RestController::class.java)
         .and().resideInAnyPackage("app.myliberty.easy_records.locations..", "app.myliberty.easy_records.organizations..")
-        .should().resideInAnyPackage(*gatedEndpointPackages())
+        .should(carryExactlyOneModuleGate())
 
-    // A capability refines a business: the package gate supplies the business, so a capability elsewhere would stand alone.
+    // A method-level requirement only adds to a gate, so it cannot open a core endpoint further.
     @ArchTest
-    val locationCapabilitiesShouldOnlyBeRequiredInBusinessEndpointPackages: ArchRule = classes()
-        .that(requireALocationCapability())
-        .should().resideInAnyPackage(*businessEndpointPackages())
+    val coreEndpointsShouldNotCarryMethodLevelModuleGates: ArchRule = classes()
+        .that().areAnnotatedWith(CoreEndpoint::class.java)
+        .should(notCarryMethodLevelModuleGates())
 
     @ArchTest
     val everyDomainShouldBeInExactlyOneProductTag: ArchRule = classes()
@@ -92,10 +91,24 @@ class ArchitectureTest {
         }
     }
 
-    private fun requireALocationCapability() = object : DescribedPredicate<JavaClass>("require a location capability") {
-        override fun test(javaClass: JavaClass) =
-            javaClass.isAnnotatedWith(RequiresLocationCapability::class.java) ||
-                javaClass.methods.any { it.isAnnotatedWith(RequiresLocationCapability::class.java) }
+    private fun carryExactlyOneModuleGate() = object : ArchCondition<JavaClass>("carry exactly one of @RequiresModule or @CoreEndpoint on the class") {
+        override fun check(javaClass: JavaClass, events: ConditionEvents) {
+            val gateCount = listOf(
+                javaClass.isAnnotatedWith(RequiresModule::class.java),
+                javaClass.isAnnotatedWith(CoreEndpoint::class.java),
+            ).count { it }
+            if (gateCount != 1) {
+                events.add(SimpleConditionEvent.violated(javaClass, "${javaClass.name} has $gateCount class-level module gates"))
+            }
+        }
+    }
+
+    private fun notCarryMethodLevelModuleGates() = object : ArchCondition<JavaClass>("not carry @RequiresModule on a method") {
+        override fun check(javaClass: JavaClass, events: ConditionEvents) {
+            javaClass.methods.filter { it.isAnnotatedWith(RequiresModule::class.java) }.forEach {
+                events.add(SimpleConditionEvent.violated(it, "${it.fullName} opens a core endpoint with a method-level gate"))
+            }
+        }
     }
 
     private fun areOutsideTheQuantityAndBusinessUtilPackages() = object : DescribedPredicate<JavaClass>("are outside util.quantity and util.business") {
@@ -199,11 +212,3 @@ class ArchitectureTest {
     private fun domainOf(packageName: String): String? =
         ProductTags.domainOf(packageName)?.takeUnless { domain -> domain.startsWith("cross_tier.") }
 }
-
-private fun gatedEndpointPackages(): Array<String> =
-    (EndpointBusinessTypes.CORE_ENDPOINT_PACKAGES + OrganizationBusinessType.entries.flatMap { it.endpointPackages })
-        .map { "$it.." }
-        .toTypedArray()
-
-private fun businessEndpointPackages(): Array<String> =
-    OrganizationBusinessType.entries.flatMap { it.endpointPackages }.map { "$it.." }.toTypedArray()

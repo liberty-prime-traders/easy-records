@@ -9,8 +9,6 @@ import app.myliberty.easy_records.locations.business.retail.sale.api.SaleSummary
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleUpdater
 import app.myliberty.easy_records.util.paging.PageRequest
 import app.myliberty.easy_records.util.paging.PageResponse
-import app.myliberty.easy_records.organizations.business.core.location.api.LocationCapability
-import app.myliberty.easy_records.util.annotations.RequiresLocationCapability
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -21,9 +19,11 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
+import app.myliberty.easy_records.util.annotations.RequiresModule
+import app.myliberty.easy_records.cross_tier.core.module.Module
 
+@RequiresModule(Module.SALES)
 @RestController
-@RequiresLocationCapability(LocationCapability.SELLING)
 @RequestMapping("secured/sales")
 class SaleEndpoint(
     private val saleDataFetcher: SaleDataFetcher,

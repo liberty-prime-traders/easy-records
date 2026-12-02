@@ -11,8 +11,8 @@ import app.myliberty.easy_records.locations.business.retail.location_product.api
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductWithAvailability
 import app.myliberty.easy_records.locations.business.retail.stock.api.read.StockMovementHistoryBuilder
 import app.myliberty.easy_records.locations.business.retail.stock.api.read.StockMovementResponse
-import app.myliberty.easy_records.organizations.business.core.location.api.LocationCapability
-import app.myliberty.easy_records.util.annotations.RequiresLocationCapability
+import app.myliberty.easy_records.cross_tier.core.module.Module
+import app.myliberty.easy_records.util.annotations.RequiresModule
 import app.myliberty.easy_records.util.paging.PageRequest
 import app.myliberty.easy_records.util.paging.PageResponse
 import org.springframework.web.bind.annotation.GetMapping
@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
+@RequiresModule(Module.INVENTORY_MANAGEMENT)
 @RestController
 @RequestMapping("secured/location-products")
 class LocationProductEndpoint(
@@ -45,7 +46,7 @@ class LocationProductEndpoint(
   ): PageResponse<LocationProductWithAvailability, String> =
     locationProductDataFetcher.searchAvailable(pageRequest)
 
-  @RequiresLocationCapability(LocationCapability.SELLING)
+  @RequiresModule(Module.SALES)
   @PostMapping("search-for-sale")
   fun searchForSale(
     @RequestBody pageRequest: PageRequest<LocationProductSearchParameters, String>

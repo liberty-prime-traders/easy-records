@@ -25,7 +25,7 @@ case "$LANE" in
     exec ./gradlew cucumberParallel -Pcucumber.workers="$WORKERS" --continue
     ;;
   folder)
-    FOLDER="${2:?Usage: ./scripts/cucumber.sh folder <path under features> [workers]}"
+    FOLDER="${2:?Usage: ./scripts/cucumber.sh folder <path>[,<path>...] [workers]}"
     WORKERS="${3:-4}"
     cd "$PROJECT_ROOT"
     clear_previous_worker_output
@@ -33,7 +33,7 @@ case "$LANE" in
     ;;
   *)
     echo "Usage: ./scripts/cucumber.sh [regression [workers]|smoke|kafka-producer|kafka-consumer]"
-    echo "       ./scripts/cucumber.sh folder <path under features> [workers]"
+    echo "       ./scripts/cucumber.sh folder <path under features>[,<path>...] [workers]"
     exit 1
     ;;
 esac
