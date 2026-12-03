@@ -35,6 +35,18 @@ object RevisionLedgerEntries {
         }
     }
 
+    fun openingStockRevision(
+        revisedTotalCost: BigDecimal,
+        replacementTotalCost: BigDecimal
+    ): List<LedgerEntryRequest> {
+        val changeInTotalCost = replacementTotalCost.subtract(revisedTotalCost)
+        return if (changeInTotalCost.signum() > 0) {
+            debitAndCredit(SystemAccount.INVENTORY, SystemAccount.OPENING_BALANCE_EQUITY, changeInTotalCost)
+        } else {
+            debitAndCredit(SystemAccount.OPENING_BALANCE_EQUITY, SystemAccount.INVENTORY, changeInTotalCost.abs())
+        }
+    }
+
     fun saleCogsRestatement(oldCostTotal: BigDecimal, newCostTotal: BigDecimal): List<LedgerEntryRequest> {
         val costChange = newCostTotal.subtract(oldCostTotal)
         return if (costChange.signum() > 0) {

@@ -17,6 +17,7 @@ data class LayerRevisionAssessmentRequest(
     val replacementStorageQuantity: ExactQuantity,
     val storageQuantityChange: ExactQuantity,
     val previewReplacementLayerRequestFactory: StockReplacementLayerRequestFactory,
+    val sourceWording: RevisionSourceWording = RevisionSourceWording.DELIVERY,
 )
 
 @Component
@@ -33,7 +34,9 @@ class ReplayOnRevisedLayerAssessor(
         val consumptionsOnRevisedLayer = netConsumptionCalculator.calculateNetConsumptions(
             layerRevisionAssessmentRequest.stockEntryBeingRevisedId
         )
-        val problemsOfUnrestatableConsumers = RestatableConsumers.problemsOf(consumptionsOnRevisedLayer)
+        val problemsOfUnrestatableConsumers = RestatableConsumers.problemsOf(
+            consumptionsOnRevisedLayer, layerRevisionAssessmentRequest.sourceWording
+        )
         if (problemsOfUnrestatableConsumers.isNotEmpty()) {
             return LayerRevisionAssessment(
                 quantityBreakdown,
@@ -47,7 +50,11 @@ class ReplayOnRevisedLayerAssessor(
             layerRevisionAssessmentRequest.previewReplacementLayerRequestFactory.create(PREVIEW_REFERENCE)
         )
         val replayResult = replayPlanner.planReplayForPreview(
-            consumptionsOnRevisedLayer, replacementLayerPreview.fifoEntries, PREVIEW_REFERENCE, quantityBreakdown
+            consumptionsOnRevisedLayer,
+            replacementLayerPreview.fifoEntries,
+            PREVIEW_REFERENCE,
+            quantityBreakdown,
+            layerRevisionAssessmentRequest.sourceWording
         )
         val reservationShortfall = if (replayResult.problems.isEmpty()) {
             reservationShortfallChecker.shortfallAfterPendingChange(

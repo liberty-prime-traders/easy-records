@@ -297,6 +297,7 @@ each is dated today, in the current period. The postings are skipped when their 
 | Source type                     | Processor                                      | Posts                                                                                    |
 |---------------------------------|------------------------------------------------|------------------------------------------------------------------------------------------|
 | `PURCHASE_DELIVERY_REVISION`    | `PurchaseDeliveryRevisionAccountingProcessor`  | Dr Inventory, Cr Trade payables for a dearer line; reversed for a cheaper one          |
+| `OPENING_STOCK_REVISION`        | `OpeningStockRevisionAccountingProcessor`      | Dr Inventory, Cr Opening balance equity for a dearer declaration; reversed for a cheaper one |
 | `SALE_COGS_RESTATEMENT`         | `SaleCogsRestatementAccountingProcessor`       | Dr Cost of goods sold, Cr Inventory when the sales' cost rises; reversed when it falls |
 | `STOCK_ADJUSTMENT_RESTATEMENT`  | `StockAdjustmentRestatementAccountingProcessor`| Each restated adjustment's own legs for a rise, reversed for a fall, netted by account |
 

@@ -246,12 +246,12 @@ class OpeningStockBulkServiceTest {
     )
 
     private fun openingStockResponseDto(locationProductId: UUID) = OpeningStockResponseDto(
+        id = UUID.randomUUID(),
         referenceNumber = "OS000001",
         locationProductId = locationProductId,
         productLabel = "label",
-        userProvidedQuantity = BigDecimal.ONE,
-        unitId = pieceUnitId,
-        unitCost = BigDecimal.ONE,
+        breakdown = "1 pcs",
+        totalCost = BigDecimal("1.00"),
         declaredBy = "tester",
         declaredAt = OffsetDateTime.parse("2026-01-01T00:00:00Z")
     )

@@ -9,10 +9,9 @@ data class OpeningStockLineDto(
     val locationProductId: UUID,
     @param:JsonProperty("quantity")
     val userProvidedQuantity: PositiveUserProvidedQuantity,
-    val unitId: UUID,
+    val quantityUnitId: UUID,
     val unitCost: PositiveMoney,
-    /** The unit [unitCost] is priced per; defaults to [unitId]. */
     val costUnitId: UUID? = null
 ) {
-    val resolvedCostUnitId: UUID = costUnitId ?: unitId
+    val resolvedCostUnitId: UUID = costUnitId ?: quantityUnitId
 }

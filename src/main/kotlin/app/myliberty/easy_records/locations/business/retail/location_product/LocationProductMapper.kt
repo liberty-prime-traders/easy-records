@@ -24,9 +24,9 @@ interface LocationProductMapper {
 
     @Mapping(target = "baseUnit", expression = "java(ctx.getUnitName())")
     @Mapping(target = "stockBalance", expression = "java(ctx.getBalance())")
-    @Mapping(target = "openingStockQuantity", expression = "java(ctx.getOpeningStockQuantity())")
-    @Mapping(target = "openingStockUnitCost", expression = "java(ctx.getOpeningStockUnitCost())")
     @Mapping(target = "stockBalanceBreakdown", expression = "java(ctx.getBalanceBreakdown())")
     @Mapping(target = "openingStockBreakdown", expression = "java(ctx.getOpeningStockBreakdown())")
+    @Mapping(target = "openingStockId", expression = "java(ctx.getOpeningStockId())")
+    @Mapping(target = "openingStockTotalCost", expression = "java(ctx.getOpeningStockTotalCost())")
     fun toResponseDto(dto: LocationProductDto, @Context ctx: LocationProductContext): LocationProductResponseDto
 }

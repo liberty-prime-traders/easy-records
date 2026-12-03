@@ -36,6 +36,21 @@ class RestatableConsumersTest {
     }
 
     @Test
+    fun `an opening stock revision words the blocking problem around the opening stock`() {
+        val problems = RestatableConsumers.problemsOf(
+            listOf(consumption(MovementType.SALE), consumption(MovementType.TRANSFER_OUT)),
+            RevisionSourceWording.OPENING_STOCK
+        )
+
+        assertEquals(
+            "Some of this opening stock was taken by this transfer. " +
+                "A workflow that can automatically fix this is not yet implemented. Please contact support.",
+            problems.single().description
+        )
+        assertEquals("This opening stock cannot be changed.", problems.single().effect)
+    }
+
+    @Test
     fun `any other consumer type is refused and named`() {
         val exception = assertThrows(LibertyGenericException::class.java) {
             RestatableConsumers.requireAllRestatable(

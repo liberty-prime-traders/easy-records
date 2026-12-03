@@ -13,7 +13,7 @@ nothing rounds on the way in and there is no rounding policy to manage.
    `ofStorageFromUserProvided(userProvidedQuantity, storageUnitsPerUserProvidedUnit)` or `ofStorage(storageQuantity)`, never
    from a number that was already converted or rounded. `ofStorageFromUserProvided` has two overloads. One takes a
    `PositiveUserProvidedQuantity`, the validated request value. The other takes the bare `BigDecimal` of a stored
-   `user_provided_*` column (the entity accessors such as `SaleLineEntity.storageQuantity()`, `OpeningStockAmountsDto`, the
+   `user_provided_*` column (the entity accessors such as `SaleLineEntity.storageQuantity()`, the
    stock updaters) and skips the input rules, because a stored row is never re-validated. Sufficiency checks compare exactly and strictly (available >= requested),
    with no tolerance.
 3. **No quantity is ever divided on its way to stock.** The only divisions are display figures

@@ -13,11 +13,11 @@ import app.myliberty.easy_records.locations.business.retail.stock.api.updater.Op
 import app.myliberty.easy_records.locations.business.retail.stock.api.updater.OpeningStockStockUpdater
 import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.FiscalPeriodService
 import app.myliberty.easy_records.util.business.DateTimes
-import app.myliberty.easy_records.util.business.Decimals
 import app.myliberty.easy_records.util.business.lock.LockNamespaces
 import app.myliberty.easy_records.util.business.mappers.UserQualifier
+import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.springframework.stereotype.Service
-import java.math.BigDecimal
+import java.util.UUID
 
 @Service
 @TransactionalOnLocationSchema
@@ -29,6 +29,7 @@ class OpeningStockService(
     private val entityAdvisoryLock: EntityAdvisoryLock,
     private val fiscalPeriodService: FiscalPeriodService,
     private val openingStockHandlerForKafka: OpeningStockHandlerForKafka,
+    private val openingStockAmountsFetcher: OpeningStockAmountsFetcher,
     private val userQualifier: UserQualifier
 ) {
 
@@ -50,7 +51,7 @@ class OpeningStockService(
         val storageUnitsByUnitRequest = locationProductDataFetcher.getStorageUnitsByRequest(
             lines.flatMap { line ->
                 listOf(
-                    LocationProductUnitRequestDto(line.locationProductId, line.unitId),
+                    LocationProductUnitRequestDto(line.locationProductId, line.quantityUnitId),
                     LocationProductUnitRequestDto(line.locationProductId, line.resolvedCostUnitId)
                 )
             }.distinct()
@@ -58,14 +59,14 @@ class OpeningStockService(
         val savedOpeningStocks = openingStockRepository.saveAll(
             lines.map { line ->
                 val storageUnitsPerUserProvidedUnit =
-                    storageUnitsByUnitRequest.getValue(LocationProductUnitRequestDto(line.locationProductId, line.unitId))
+                    storageUnitsByUnitRequest.getValue(LocationProductUnitRequestDto(line.locationProductId, line.quantityUnitId))
                 val storageUnitsPerCostUnit = storageUnitsByUnitRequest.getValue(
                     LocationProductUnitRequestDto(line.locationProductId, line.resolvedCostUnitId)
                 )
                 OpeningStockEntity(
                     locationProductId = line.locationProductId,
                     userProvidedQuantity = line.userProvidedQuantity.toBigDecimal(),
-                    unitId = line.unitId,
+                    unitId = line.quantityUnitId,
                     storageUnitsPerUserProvidedUnit = storageUnitsPerUserProvidedUnit,
                     totalCost = toTotalCost(line, storageUnitsPerUserProvidedUnit, storageUnitsPerCostUnit)
                 )
@@ -88,32 +89,48 @@ class OpeningStockService(
         )
 
         savedOpeningStocks.forEach { openingStock -> openingStockHandlerForKafka.publish(openingStock) }
-        return savedOpeningStocks.map { toResponseDto(it, labelsByProductId.getValue(it.locationProductId)) }
+        return toResponseDtos(savedOpeningStocks)
     }
 
-    /** [OpeningStockLineDto.unitCost] is per cost unit, so the quantity goes to storage units first and the
-     * division rounds once; converting the cost into the quantity unit would round at scale 4. */
     private fun toTotalCost(line: OpeningStockLineDto, storageUnitsPerUserProvidedUnit: Long, storageUnitsPerCostUnit: Long) =
-        Decimals.MoneyScale.divide(
-            line.userProvidedQuantity.toBigDecimal().multiply(BigDecimal(storageUnitsPerUserProvidedUnit)).multiply(line.unitCost.toBigDecimal()),
-            BigDecimal(storageUnitsPerCostUnit)
+        OpeningStockCosting.totalCostOf(
+            line.userProvidedQuantity.toBigDecimal(),
+            storageUnitsPerUserProvidedUnit,
+            line.unitCost.toBigDecimal(),
+            storageUnitsPerCostUnit
         )
 
     @TransactionalOnLocationSchema(readOnly = true)
-    fun getAll(): List<OpeningStockResponseDto> {
-        val all = openingStockRepository.findAll()
-        val labelsByProductId = locationProductDataFetcher.findSummaryByIds(all.map { it.locationProductId }).mapValues { it.value.label }
-        return all.map { toResponseDto(it, labelsByProductId[it.locationProductId] ?: it.locationProductId.toString()) }
-    }
+    fun getAll(): List<OpeningStockResponseDto> = toResponseDtos(openingStockRepository.findAll())
 
-    private fun toResponseDto(openingStock: OpeningStockEntity, productLabel: String) = OpeningStockResponseDto(
-        referenceNumber = openingStock.requiredReference(),
-        locationProductId = openingStock.locationProductId,
-        productLabel = productLabel,
-        userProvidedQuantity = openingStock.userProvidedQuantity,
-        unitId = openingStock.unitId,
-        unitCost = openingStock.unitCost(),
-        declaredBy = userQualifier.getCreatorFullName(openingStock.requiredCreatedById()),
-        declaredAt = openingStock.requiredCreatedOn()
-    )
+    @TransactionalOnLocationSchema(readOnly = true)
+    fun getById(openingStockId: UUID): OpeningStockResponseDto =
+        toResponseDtos(
+            listOf(
+                openingStockRepository.findById(openingStockId)
+                    .orElseThrow { LibertyGenericException("Opening stock $openingStockId not found.") }
+            )
+        ).single()
+
+    private fun toResponseDtos(openingStocks: List<OpeningStockEntity>): List<OpeningStockResponseDto> {
+        val productIds = openingStocks.map { it.locationProductId }
+        val labelsByProductId = locationProductDataFetcher.findSummaryByIds(productIds).mapValues { it.value.label }
+        val currentByProductId = openingStockAmountsFetcher.getCurrentByProductId(
+            locationProductDataFetcher.getBaseUnitIds(productIds)
+        )
+        return openingStocks.map { openingStock ->
+            val current = currentByProductId.getValue(openingStock.locationProductId)
+            OpeningStockResponseDto(
+                id = openingStock.id!!,
+                referenceNumber = openingStock.requiredReference(),
+                locationProductId = openingStock.locationProductId,
+                productLabel = labelsByProductId[openingStock.locationProductId]
+                    ?: openingStock.locationProductId.toString(),
+                breakdown = current.breakdown,
+                totalCost = current.totalCost,
+                declaredBy = userQualifier.getCreatorFullName(openingStock.requiredCreatedById()),
+                declaredAt = openingStock.requiredCreatedOn()
+            )
+        }
+    }
 }

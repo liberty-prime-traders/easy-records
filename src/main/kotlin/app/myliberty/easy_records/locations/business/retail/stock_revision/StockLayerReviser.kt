@@ -29,6 +29,7 @@ data class StockLayerRevisionRequest(
     val stockEntryBeingRevisedId: UUID,
     val reason: String,
     val stockReplacementLayerRequestFactory: StockReplacementLayerRequestFactory,
+    val sourceWording: RevisionSourceWording = RevisionSourceWording.DELIVERY,
 )
 
 @Component
@@ -65,7 +66,10 @@ class StockLayerReviser(
             stockLayerRevisionRequest.stockReplacementLayerRequestFactory.create(stockRevisionReferenceNumber)
         )
         val consumerReplayPlans = replayPlanner.planReplayForExecution(
-            consumptionsOnRevisedLayer, stockRevisionReferenceNumber, quantityBreakdown
+            consumptionsOnRevisedLayer,
+            stockRevisionReferenceNumber,
+            quantityBreakdown,
+            stockLayerRevisionRequest.sourceWording
         )
         stockRevisionCommitter.commitReplay(consumerReplayPlans, replacementStockEntryId, quantityBreakdown)
 

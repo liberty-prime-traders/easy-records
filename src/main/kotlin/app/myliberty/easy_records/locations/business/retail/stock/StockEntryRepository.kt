@@ -1,5 +1,7 @@
 package app.myliberty.easy_records.locations.business.retail.stock
 
+import app.myliberty.easy_records.locations.business.retail.stock.api.StockEntryStatus
+import app.myliberty.easy_records.organizations.business.retail.stock_item_source.api.StockItemSource
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
@@ -30,4 +32,16 @@ interface StockEntryRepository : JpaRepository<StockEntryEntity, UUID> {
             "GROUP BY e.locationProductId"
     )
     fun sumRemainingByProducts(locationProductIds: Collection<UUID>): List<StockBalanceProjection>
+
+    @Query(
+        "SELECT e FROM StockEntryEntity e " +
+            "WHERE e.documentReference IN :documentReferences " +
+            "AND e.sourceType = :sourceType " +
+            "AND e.status <> :replacedStatus"
+    )
+    fun findCurrentByDocumentReferences(
+        documentReferences: Collection<String>,
+        sourceType: StockItemSource,
+        replacedStatus: StockEntryStatus,
+    ): List<StockEntryEntity>
 }

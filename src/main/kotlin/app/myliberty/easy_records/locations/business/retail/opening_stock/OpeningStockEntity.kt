@@ -4,7 +4,6 @@ import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Table
 import app.myliberty.easy_records.util.annotations.HasReference
-import app.myliberty.easy_records.util.business.Decimals
 import app.myliberty.easy_records.util.model.ImmutableEntity
 import app.myliberty.easy_records.util.model.TableName
 import app.myliberty.easy_records.util.model.TableNames
@@ -31,8 +30,4 @@ class OpeningStockEntity(
     @Column(name = "total_cost", nullable = false, updatable = false, precision = 19, scale = 4)
     var totalCost: BigDecimal
 
-) : ImmutableEntity() {
-
-    /** Display figure per [unitId]; [totalCost] is the exact amount and does not round-trip from this. */
-    fun unitCost(): BigDecimal = Decimals.Scale4.divide(totalCost, userProvidedQuantity)
-}
+) : ImmutableEntity()

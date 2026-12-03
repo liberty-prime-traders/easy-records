@@ -72,6 +72,25 @@ class LocationProductSteps(
     }
   }
 
+  @Then("the location product named {string} should show {string} as its opening stock costing {string}")
+  fun verifyOpeningStock(productName: String, expectedBreakdown: String, expectedTotalCost: String) {
+    AsyncPosting.untilAsserted("opening stock of $productName") {
+      val locationProduct = locationProductNamed(productName)
+      val actualBreakdown = locationProduct.path("openingStockBreakdown").asText()
+      assertEquals(expectedBreakdown, actualBreakdown, "breakdown of $productName")
+      assertEquals(
+        0,
+        BigDecimal(expectedTotalCost).compareTo(locationProduct.path("openingStockTotalCost").decimalValue()),
+        "total cost of the opening stock of $productName"
+      )
+      assertEquals(
+        injectContext.inject("{{openingStockId}}"),
+        locationProduct.path("openingStockId").asText(),
+        "opening stock id of $productName"
+      )
+    }
+  }
+
   private fun locationProductNamed(productName: String): JsonNode {
     val searchBody = PageRequest(
       previousCursor = "",

@@ -31,8 +31,8 @@
    `SaleSessionAdjustmentAddDto`; the internal `SaleAdjustmentCreateDto.value` is a plain `BigDecimal` built from session
    state.
 4. **Unwrap at the boundary.** `MoneyQualifier` converts the money types to `BigDecimal` in every MapStruct mapper;
-   services call `toBigDecimal()`. Nothing wraps a stored `BigDecimal` back into a typed value: a DTO read from an entity
-   (`OpeningStockAmountsDto`) holds a `BigDecimal`, because a stored row is never re-validated against the input rules. `Decimals.requireMaxDecimalPlaces` stays for limits with no
+   services call `toBigDecimal()`. Nothing wraps a stored `BigDecimal` back into a typed value: a stored value read from an entity
+   stays a `BigDecimal`, because a stored row is never re-validated against the input rules. `Decimals.requireMaxDecimalPlaces` stays for limits with no
    dedicated type.
 5. **`MoneyDisplay` is output only.** It rounds half-up to the money scale instead of rejecting, holds a negative or an
    amount above `MAXIMUM_TRANSACTION_AMOUNT`, serializes as a bare number and has no `JsonCreator` and no arithmetic, so it

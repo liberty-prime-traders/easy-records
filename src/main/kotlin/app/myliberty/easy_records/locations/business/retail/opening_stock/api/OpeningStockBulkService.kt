@@ -83,7 +83,7 @@ class OpeningStockBulkService(
                     OpeningStockLineDto(
                         locationProductId = locationProductId,
                         userProvidedQuantity = PositiveUserProvidedQuantity.of(openingStockBulkLineDto.userProvidedQuantity.toBigDecimal()),
-                        unitId = unitId,
+                        quantityUnitId = unitId,
                         unitCost = positiveUnitCost,
                         costUnitId = costUnitId
                     )

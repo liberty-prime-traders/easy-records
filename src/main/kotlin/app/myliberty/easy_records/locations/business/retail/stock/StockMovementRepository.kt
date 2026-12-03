@@ -86,6 +86,11 @@ interface StockMovementRepository : JpaRepository<StockMovementEntity, UUID> {
 
   fun findByStockEntryId(stockEntryId: UUID): List<StockMovementEntity>
 
+  fun findByStockEntryIdInAndMovementType(
+    stockEntryIds: Collection<UUID>,
+    movementType: MovementType
+  ): List<StockMovementEntity>
+
   fun findByLocationProductIdAndDocumentReferenceIn(
     locationProductId: UUID,
     documentReferences: Collection<String>

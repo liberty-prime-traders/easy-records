@@ -6,6 +6,7 @@ import app.myliberty.easy_records.locations.business.retail.stock.api.fifo.Stock
 import app.myliberty.easy_records.locations.business.retail.stock.stockEntryFifoComparator
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.springframework.stereotype.Service
+import java.math.BigDecimal
 import java.util.UUID
 
 @Service
@@ -20,6 +21,9 @@ class StockEntryFetcher(
                 "Stock entry $stockEntryId not found."
             ) }
         )
+
+    fun getBatchCosts(stockEntryIds: Collection<UUID>): Map<UUID, BigDecimal> =
+        stockEntryRepository.findAllById(stockEntryIds).associate { it.id!! to it.batchCost }
 
     fun findWithStockLeftInDrawOrder(locationProductId: UUID): List<StockEntryFifoDto> =
         stockEntryRepository.findFifoEntriesForProducts(listOf(locationProductId))

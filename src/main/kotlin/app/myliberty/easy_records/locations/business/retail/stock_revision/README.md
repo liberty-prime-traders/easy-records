@@ -325,7 +325,7 @@ reason) stays a plain `LibertyGenericException`.
 ## The stock revision row
 
 `StockRevisionEntity` (`stock_revision` table) links the revised layer to its replacement under the revision's reference, with the
-source type (`DELIVERY_LINE`), the replacement delivery line's reference and the reason. The reference is drawn before the reset
+source type (`DELIVERY_LINE` or `OPENING_STOCK`), the source's reference (the replacement delivery line, or the opening stock) and the reason. The reference is drawn before the reset
 because every movement names it; the row is saved last, once the replacement layer exists.
 
 ## Committing a revision (`StockRevisionCommitter`)
@@ -345,6 +345,31 @@ product lock `DeliveryLineRevisionInitiator` holds, so it does not validate them
 
 ## Wording
 
-The preview and guidance texts are written for deliveries. `RevisionGuidanceWriter` and `RevisionPreviewStoryWriter` say "delivery",
-and `ConsumerRestatementLedgerPreviewWriter` takes the phrase naming the revised source (`"this delivery"`) from its caller. A
-second revisable source needs its own guidance and story wording; the shared classes do not translate it.
+`RevisionGuidanceWriter`, `RevisionPreviewStoryWriter` and `ConsumerRestatementLedgerPreviewWriter` take a `RevisionSourceWording`
+(`DELIVERY`, `OPENING_STOCK`) naming the revised source and the other layers its consumers fall back on, and the causes the
+guidance suggests. A third revisable source adds its own wording; the shared classes do not translate it.
+
+## Opening stock revisions
+
+A declared opening stock is revised through the same `StockLayerReviser`. The `opening_stock` row stays immutable; the revision is a
+`stock_revision` row (source type `OPENING_STOCK`, code `OPS`) whose source reference is the opening stock reference.
+
+- `OpeningStockRevisionValidator` reports, as blocking problems, a closed fiscal period, an inactive product and a unit outside the
+  product's unit group, then reads the current layer through `CurrentOpeningStockLayerFetcher` (`stock/api/read`). The current layer is the
+  one with the opening stock's document reference, source `OPENING_STOCK` and a status other than `REPLACED`; the original layer has no
+  detail reference, a replacement carries its stock revision reference, so the lookup stays unambiguous after any number of revisions.
+  The quantity is positive by type (`PositiveUserProvidedQuantity`); revising to zero is not supported.
+- The total cost uses the declaration's rule (`OpeningStockCosting.totalCostOf`: quantity in storage units times the cost per cost
+  unit, divided once to the money scale), so a revision and a declaration of the same figures agree to the cent.
+- `OpeningStockRevisionAssessor` hands the current layer to `ReplayOnRevisedLayerAssessor`; `OpeningStockRevisionPreviewer` assesses
+  without a lock, `OpeningStockRevisionInitiator` locks the product, assesses again, throws `BlockedChangeException` on any problem,
+  revises through `StockLayerReviser`, publishes `OpeningStockRevisedEvent` and then restates the consumers
+  (`ConsumerCostRestatementPropagator`).
+- The replacement layer keeps `OPENING_STOCK` as source and movement type, the opening stock reference as document reference and the
+  stock revision reference as detail reference, which no unique index on layers or movements collides with.
+- Ledger (`OpeningStockRevisionHandlerForKafka`): the event carries the revised and replacement layer batch costs, an unchanged total
+  publishes nothing, and `OpeningStockRevisionAccountingProcessor` posts the change as `OPENING_STOCK_REVISION` keyed on the stock
+  revision reference: Dr Inventory and Cr Opening balance equity for an increase, the opposite for a decrease. A reissue reads the two
+  batch costs from the revised and replacement layers.
+- REST: `POST secured/opening-stock/revisions/preview` and `POST secured/opening-stock/revisions`.
+
