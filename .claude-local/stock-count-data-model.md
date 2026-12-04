@@ -6,10 +6,13 @@ This document designs the location-level retail stock-count persistence model. I
 Kotlin, Liquibase, registry, REST, or UI code. The design uses the existing stock, unit,
 expense, permission, audit, and stock-adjustment vocabulary.
 
-The lifecycle is `DRAFT -> OPEN -> REVIEW -> CLOSED`; sending a count back changes `REVIEW`
-to `OPEN`. `OPEN` and `REVIEW` are frozen for sales, purchases, and stock adjustments. Only
-one count may be `OPEN` for a location at a time. Approval is the only transition that posts
-stock adjustments.
+The lifecycle is `DRAFT -> OPEN -> REVIEW -> CLOSING -> CLOSED`; sending a count back changes
+`REVIEW` to `OPEN`. `OPEN`, `REVIEW`, and `CLOSING` are frozen for sales, purchases, and stock
+adjustments. Only one count may be pending for a location at a time. Approval synchronously records
+the review decision, changes the count to `CLOSING`, and publishes a metadata-only Kafka event.
+The consumer reloads persisted count lines and creates adjustments asynchronously. The count moves
+to `CLOSED` when every required adjustment exists. Each adjustment remains responsible for applying
+its own stock movements and retrying those movements if needed.
 
 ## Status and type vocabulary
 
@@ -17,16 +20,17 @@ Use converter-backed `HasCode` enums; do not use `@Enumerated`.
 
 | Concept | Values | Recommended five-character code | Storage |
 |---|---|---|---|
-| `StockCountStatus` | `DRAFT`, `OPEN`, `REVIEW`, `CLOSED` | `DFT`, `OPN`, `REV`, `CLD` | `varchar(5) not null` |
+| `StockCountStatus` | `DRAFT`, `OPEN`, `REVIEW`, `CLOSING`, `CLOSED` | `DFT`, `OPN`, `REV`, `CLOS`, `CLD` | `varchar(5) not null` |
 | `StockCountType` | `FULL`, `PARTIAL` | `FULL`, `PART` | `varchar(5)` |
 | `StockCountUncountedDecision` | `ZERO`, `IGNORE` | `ZERO`, `IGN` | `varchar(5) not null` on the review row |
 
 `StockCountType` is selected by the reviewer during `REVIEW`, not at start. `FULL` and `PARTIAL`
 are the displayed values; `PART` is the persisted code for `PARTIAL`. A partial count considers
-only the explicitly provided lines for adjustment. The value is nullable until review. How a
-reviewer's `FULL` or `PARTIAL` choice interacts with per-line `ZERO` and `IGNORE` decisions is
-an open question. Each enum has a converter beside the enum, following the existing
-stock-adjustment converter pattern.
+only lines that were counted; uncounted lines are not converted to zero or adjusted as a side
+effect of choosing `PARTIAL`. The review screen presents `FULL` and `PARTIAL` as radio buttons,
+each with an explanatory message component. The `FULL` message uses danger severity to make its
+broader effect clear. The value is nullable until review. Each enum has a converter beside the
+enum, following the existing stock-adjustment converter pattern.
 
 ## Tables
 
@@ -59,9 +63,9 @@ and `stock_count_created_by_id_notnull`.
 Each location has its own schema, following `StockEntryEntity` and the other location-level
 stock entities; the schema context identifies the location, so the header has no `location_id`
 column. The partial unique index `uq_stock_count_one_pending` is on the constant expression
-`(1)` where `status in ('OPN', 'REV')`. This permits at most one pending count in that location
+`(1)` where `status in ('OPN', 'REV', 'CLOS')`. This permits at most one pending count in that location
 schema. The start-time service check uses the same predicate, and the index is the concurrency
-backstop. A count remains pending while in `REVIEW`.
+backstop. A count remains pending while in `REVIEW` and `CLOSING`.
 
 ### `stock_count_line`
 
@@ -196,8 +200,11 @@ count. Named constraints also include `stock_count_expense_stock_count_id_notnul
 `fk_stock_count_expense_expense_id`, and `stock_count_expense_created_by_id_notnull`.
 Payees remain on `expense`; the inferred counter is the payee of expenses using the
 `CL` (Count Labour) system expense type. Add `CL` to `SystemExpenseType` and seed it through the
-existing system expense type flow. Its expense account and eligible payee/source types must be
-confirmed before implementation.
+existing system expense type flow. Map it to the `OTHER_OPERATING_EXPENSES` account and allow the
+`SERVICE_PROVIDER` payee type and `STOCK_COUNT` source type. `STOCK_COUNT` is not currently an
+`ExpenseSourceType`; add it with a five-character code such as `SCNT` and update its converter,
+exhaustive labels, and persistence/seed paths as required. Keep the account, payee, and source
+eligibility explicit in the expense creation flow.
 
 ## Keys, sequences, and references
 
@@ -259,38 +266,44 @@ changeset with a precondition, data migration when applicable, and rollback.
 
 Approval validates that every non-zero counted variance has reason splits whose exact storage
 quantities sum to the absolute variance. The variance is `counted - expected`; its sign selects
-increase versus decrease. An uncounted line must have exactly one review decision. A `ZERO`
-decision posts a decrease to zero only when the expected quantity is positive; zero-quantity
-lines record the decision without creating an adjustment. `IGNORE` posts nothing. Surplus
-creates an `OTHER` increase with the editable unit cost. Shortage creates an `OTHER` decrease
-and consumes FIFO; no cost is stored on the shortage split.
+increase versus decrease. For `FULL`, each uncounted line must have exactly one review decision. A
+`ZERO` decision posts a decrease to zero only when the expected quantity is positive; zero-quantity
+lines record the decision without creating an adjustment. `IGNORE` posts nothing. For `PARTIAL`,
+only counted lines are eligible for adjustments; an uncounted line never posts a zero adjustment.
+Surplus creates an `OTHER` increase with the editable unit cost. Shortage creates an `OTHER`
+decrease and consumes FIFO; no cost is stored on the shortage split.
 
-Approval is Kafka-driven. The event body stays small and identifies the stock count; the
-processor reloads the count and its raw product lines, then creates each adjustment through
+Approval is synchronously accepted: persist the reviewer decision, move `REVIEW -> CLOSING`, and
+publish a slim Kafka event containing count metadata sufficient for diagnosis (for example count
+ID and reference, selected type, approving user, and approval time). Do not put line data in Kafka;
+the consumer reloads the raw persisted product lines. Adjustments are created asynchronously through
 `StockAdjustmentService` / its public API, with category `OTHER`, the existing stock-movement
 reason, and append-only adjustment semantics. The adjustment's `notes` field stores
-`Stock count <reference>`. The stock adjustment API applies the inventory changes synchronously
-and publishes its existing ledger event on commit; the ledger processor rereads the adjustment
-and posts it idempotently by adjustment reference. Count approval also needs idempotency across
-partial retries: persist the source line/reason split to adjustment association, or confirm an
-equivalent existing natural key before implementation. The count event must not duplicate an
-adjustment if the processor retries.
+`Stock count <reference>`. Persist a unique association from each source line/reason split that
+requires an adjustment to its resulting adjustment. On retry, skip lines with a valid existing
+adjustment; when all lines that require adjustment have one, transition `CLOSING -> CLOSED`.
+An adjustment owns its stock movements: if an adjustment exists but its stock did not move, retry
+that work through the adjustment's own idempotency/recovery path rather than recreating it from
+count closure. The stock adjustment API applies inventory changes and publishes its existing ledger
+event on commit; the ledger processor rereads the adjustment and posts it idempotently by reference.
 
 Review decisions are guarded by `EsrPermission.REVIEW_STOCK_COUNT`; closing and posting are
-guarded by `EsrPermission.CLOSE_STOCK_COUNT`. Use static `@PreAuthorize` expressions on the
-relevant endpoint methods.
-The location endpoints currently use method-level guards; review and close also require distinct
-authorities, so a shared class-level guard would not express the boundary. Do not make permission
-selection depend on request data; the service remains validation-only.
+guarded by `EsrPermission.CLOSE_STOCK_COUNT`. Keep static `@PreAuthorize` expressions on the
+relevant endpoint methods; review and close require distinct authorities. Separately, enforce the
+stock-write freeze with a class-level freeze annotation on the relevant stock-writing endpoint
+classes, interpreted by an interceptor/aspect. Apply it to every sales, purchase, and stock
+adjustment write path while a count is `OPEN`, `REVIEW`, or `CLOSING`. Exempt only the count's own
+approval adjustment path. Do not make permission selection depend on request data; the service
+remains validation-only. Existing class-target annotations and annotation-interceptor patterns
+provide implementation precedent.
 
 ## Freeze and lifecycle rules
 
-The freeze covers both `OPEN` and `REVIEW`. A count can be sent back from review, but stock
-remains frozen until approval closes it; otherwise the expected snapshot could become stale
-before posting. Enforce the freeze in the service layer for sales, purchases, and stock
-adjustments. The count's own approval postings are the exception that applies the approved
-adjustments while the count is still in `REVIEW`. Keep the partial unique index because the
-service check alone is race-prone.
+The freeze covers `OPEN`, `REVIEW`, and `CLOSING`. A count can be sent back from review, but stock
+remains frozen until asynchronous adjustment creation finishes; otherwise the expected snapshot
+could become stale before posting. Enforce the freeze across all relevant stock-writing endpoint
+classes using the class-level annotation and interceptor/aspect. The count's own approval postings
+are exempt. Keep the partial unique index because the service check alone is race-prone.
 
 ## Mockup mapping
 
@@ -302,23 +315,20 @@ service check alone is race-prone.
 | Count sheet (blind) | `stock_count_line` counted fields; expected quantity stays server-side and is hidden |
 | Count sheet (manager/mobile) | Same line data with expected quantity and variance shown according to authority and blind setting |
 | Review variances | `stock_count_line_reason` and optional `stock_count_line_surplus_cost` rows; exact split sum is validated |
-| Review uncounted | `stock_count_line_review.decision = ZERO/IGN`; zero-stock/has-stock split is derived from expected quantity |
-| Review zero stock | Same review row with `ZERO`; service posts an `OTHER` decrease to zero |
+| Review uncounted (`FULL`) | `stock_count_line_review.decision = ZERO/IGN`; zero-stock/has-stock split is derived from expected quantity |
+| Review zero stock (`FULL`) | Same review row with `ZERO`; service posts an `OTHER` decrease to zero |
 | Close count | Header changes `OPEN -> REVIEW`; no stock mutation occurs |
 | Mobile count list | Same `stock_count` and derived progress query; no mobile-only table |
 | Mobile new count | Same header creation and start flow; no alternate persistence model |
 
 ## Open questions and recommendations
 
-1. **How does the reviewer-selected count type interact with per-line `ZERO` and `IGNORE`?**
-   The reviewer chooses `FULL` or `PARTIAL` during review; `PARTIAL` considers only explicitly
-   provided lines. Confirm whether a `ZERO` decision on an uncounted line still posts when the
-   count type is `PARTIAL`.
-2. **What account and eligible payee/source types should Count Labour (`CL`) use?** Add it through
-   `SystemExpenseType` and the existing seed flow after confirming these required values.
-3. **Are Count Discrepancy, Damaged, and Theft already seeded stock-movement reasons?** Verify
+1. **Count Labour (`CL`) mapping is confirmed:** `OTHER_OPERATING_EXPENSES`,
+   `SERVICE_PROVIDER`, and the new `STOCK_COUNT` source type (`SCNT`).
+2. **Are Count Discrepancy, Damaged, and Theft already seeded stock-movement reasons?** Verify
    the organization seed. Recommend mapping only existing reasons and failing configuration
    validation for a missing label rather than inserting an implicit reason.
-4. **What is the natural key for preventing duplicate adjustments on a retried count event?**
-   The event carries the count ID and reloads the source lines; use the existing stock-adjustment
-   API and persist a source line/split association unless an equivalent unique key already exists.
+3. **Asynchronous closure is confirmed:** approval persists `CLOSING` and emits
+   metadata only. Its consumer reloads persisted lines and tracks one valid adjustment per source
+   line/reason split; it closes the count when all required adjustments exist. Stock-movement
+   retries remain the adjustment's responsibility.
