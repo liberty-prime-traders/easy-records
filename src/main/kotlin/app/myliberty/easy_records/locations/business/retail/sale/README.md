@@ -66,7 +66,7 @@ Rules:
 
 - A sale **starts** at `DRAFT` (via `DraftSalePersister.saveDraft`) or jumps
   straight to `CONFIRMED` (via `ConfirmedSalePersister.confirm`). Both are
-  called by `SaleSessionPersister` and are **never** invoked by REST
+  called by `SaleSessionDraftSaver` and `SaleSessionConfirmer` and are **never** invoked by REST
   directly.
 - Mutation of a `DRAFT` happens through a sale session — header changes,
   line/adjustment/payment changes, then
@@ -103,8 +103,12 @@ Rules:
 - A draft can be reassigned via `SaleSessionHeaderHandler.update`, which calls
   `ContactService.requireActiveCustomer` for any non-walk-in contact. There is no
   hard reassignment rule against walk-in for drafts, but **a walk-in must be
-  fully paid at confirm time** (`SaleSessionPersister.confirm` calls
+  fully paid at confirm time** (`SaleSessionConfirmer.confirm` calls
   `SaleSessionValidator.guardWalkInFullyCovered`).
+- The customer cannot change once the sale has a saved payment row, voided or not
+  (`SaleSessionValidator.guardContactUnchangedWhilePaid`, called from `SaleSessionHeaderHandler.update`):
+  a payment belongs to the customer it was taken from, and a voided one stays on the sale as history.
+  Copy the sale to bill another customer. `uiOptions.canChangeContact` carries the rule to the screen.
 - For any non-walk-in sale, `ContactService.requireActiveCustomer` must succeed before
   persistence, both when the session starts (`SaleSessionHandler.start`) and when the contact is
   changed: the contact must exist, be `ACTIVE` and hold `ContactType.CUSTOMER`. The check is
@@ -543,7 +547,7 @@ sale commit:
   its single `saleRepository.save` call.
 - Empty payments list → no-op, sale `paymentStatus` left as-is.
 - Amount positivity is enforced when the request binds (`PositiveMoney`); the balance ceiling and session
-  mutability are enforced upstream by `SaleSessionValidator` (via `SaleSessionPersister`) before
+  mutability are enforced upstream by `SaleSessionValidator` (via `SaleSessionDraftSaver` and `SaleSessionConfirmer`) before
   control reaches the appender — see `SaleSessionValidator.guardPaymentsWithinTotal` (delegates to
   `SalePaymentValidator.guardNotExceedingSaleTotal`).
 - Status is computed by `PaymentStatusResolver.resolve` (single source of truth
@@ -559,7 +563,7 @@ sale commit:
 
 - **At confirm, payments cannot exceed receivable total** — enforced by
   `SaleSessionValidator.guardPaymentsWithinTotal`, called from
-  `SaleSessionPersister.confirm` before the commit transaction opens.
+  `SaleSessionConfirmer.confirm` before the commit transaction opens.
   **Drafts intentionally permit overpayment** (prepayment is legitimate
   before goods are issued).
 - **For walk-in sales, payments must fully cover the total at confirm**
@@ -743,7 +747,7 @@ run** — i.e. as soon as the data it needs is in scope.
   void insert for the same sale fails at the constraint even if the
   status guard is somehow bypassed.
 - Not REST-exposed directly. The void flow runs through the session:
-  `SaleSessionPersister.voidSale` loads the session, requires
+  `SaleSessionVoider.voidSale` loads the session, requires
   `saleId`, calls this primitive, and then deletes the session
   (`POST /secured/sale-sessions/{sessionId}/void`).
 

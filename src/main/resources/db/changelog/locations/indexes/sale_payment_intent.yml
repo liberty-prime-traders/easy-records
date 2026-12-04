@@ -1,0 +1,68 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-index-sale-payment-intent-session-ref-payment-key
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                indexName: uq_sale_payment_intent_session_ref_payment_key
+      changes:
+        - createIndex:
+            indexName: uq_sale_payment_intent_session_ref_payment_key
+            tableName: sale_payment_intent
+            unique: true
+            columns:
+              - column:
+                  name: session_ref
+              - column:
+                  name: session_payment_key
+      rollback:
+        - dropIndex:
+            indexName: uq_sale_payment_intent_session_ref_payment_key
+            tableName: sale_payment_intent
+
+  - changeSet:
+      id: create-index-sale-payment-intent-sale-id-status
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                indexName: idx_sale_payment_intent_sale_id_status
+      changes:
+        - createIndex:
+            indexName: idx_sale_payment_intent_sale_id_status
+            tableName: sale_payment_intent
+            columns:
+              - column:
+                  name: sale_id
+              - column:
+                  name: status
+      rollback:
+        - dropIndex:
+            indexName: idx_sale_payment_intent_sale_id_status
+            tableName: sale_payment_intent
+
+  - changeSet:
+      id: create-index-sale-payment-intent-status
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                indexName: idx_sale_payment_intent_status
+      changes:
+        - createIndex:
+            indexName: idx_sale_payment_intent_status
+            tableName: sale_payment_intent
+            columns:
+              - column:
+                  name: status
+      rollback:
+        - dropIndex:
+            indexName: idx_sale_payment_intent_status
+            tableName: sale_payment_intent

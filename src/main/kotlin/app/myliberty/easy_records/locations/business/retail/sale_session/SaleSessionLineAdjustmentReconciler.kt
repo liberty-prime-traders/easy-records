@@ -1,8 +1,8 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session
 
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionAdjustment
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLine
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLineUpdateDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionAdjustment
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionLine
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionLineUpdateDto
 import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.api.AdjustmentReasonService
 import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.api.SystemAdjustmentReason
 import org.springframework.stereotype.Service

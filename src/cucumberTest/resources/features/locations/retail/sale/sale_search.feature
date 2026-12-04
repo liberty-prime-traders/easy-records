@@ -45,6 +45,7 @@ Feature: Finding sales
       [
         {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
         {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED"},
         {"action": "PAYMENT_ADDED", "outcome": "SUCCEEDED", "details": {"paymentMethod": "Till", "amount": "KES 30.00"}},
         {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"},
         {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},

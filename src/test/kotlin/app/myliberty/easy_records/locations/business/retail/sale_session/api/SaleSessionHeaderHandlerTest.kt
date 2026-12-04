@@ -1,5 +1,6 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.api
 
+import app.myliberty.easy_records.locations.business.retail.sale_session.payment.StagedPaymentPoster
 import org.mockito.Mockito.doThrow
 import app.myliberty.easy_records.util.enums.SystemContact
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
@@ -12,6 +13,7 @@ import app.myliberty.easy_records.organizations.business.retail.adjustment_reaso
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactService
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.clearInvocations
@@ -19,9 +21,19 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
+import java.math.BigDecimal
 import java.time.OffsetDateTime
 import java.util.Optional
 import java.util.UUID
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionHeaderUpdateDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.handler.SaleSessionHeaderHandler
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.PendingConsolidation
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionHeader
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionKind
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionPayment
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionTotals
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 
 class SaleSessionHeaderHandlerTest {
 
@@ -38,6 +50,7 @@ class SaleSessionHeaderHandlerTest {
         contactService = contactService,
         saleSessionUpdateFinalizer = saleSessionUpdateFinalizer,
         saleUpdater = saleUpdater,
+        stagedPaymentPoster = mock(StagedPaymentPoster::class.java) { it.getArgument<SaleSession>(0) },
         saleActivityRecorder = mock(SaleActivityRecorder::class.java),
     )
 
@@ -48,6 +61,7 @@ class SaleSessionHeaderHandlerTest {
         kind: SaleSessionKind,
         originalStatus: SaleStatus = SaleStatus.DRAFT,
         saleId: UUID? = null,
+        salePayments: List<SaleSessionPayment> = emptyList(),
     ): SaleSession {
         val saleSession = SaleSession(
             sessionId = sessionId,
@@ -67,7 +81,7 @@ class SaleSessionHeaderHandlerTest {
             ),
             saleLines = emptyList(),
             saleAdjustments = emptyList(),
-            salePayments = emptyList(),
+            salePayments = salePayments,
             totals = SaleSessionTotals.ZERO,
             kind = kind,
             pendingConsolidation = if (kind == SaleSessionKind.PENDING_CONSOLIDATION) {
@@ -111,6 +125,64 @@ class SaleSessionHeaderHandlerTest {
             sessionId, SaleSessionHeaderUpdateDto(contactId = Optional.of(UUID.randomUUID()))
         )
     }
+
+    @Test
+    fun `a contact can be replaced but never cleared, and a refused clear finalizes nothing`() {
+        session(SaleSessionKind.SALE)
+
+        val refusal = assertThrows(LibertyGenericException::class.java) {
+            saleSessionHeaderHandler.update(sessionId, SaleSessionHeaderUpdateDto(contactId = Optional.empty()))
+        }
+
+        assertEquals("Customer is required.", refusal.message)
+        verifyNoInteractions(saleSessionUpdateFinalizer)
+    }
+
+    @Test
+    fun `a sale with a posted payment refuses a contact change and finalizes nothing`() {
+        session(SaleSessionKind.SALE, saleId = savedSaleId, salePayments = listOf(postedPayment()))
+
+        val refusal = assertThrows(LibertyGenericException::class.java) {
+            saleSessionHeaderHandler.update(
+                sessionId, SaleSessionHeaderUpdateDto(contactId = Optional.of(UUID.randomUUID()))
+            )
+        }
+
+        assertEquals(
+            "The customer cannot change once the sale has a payment; copy the sale instead",
+            refusal.message,
+        )
+        verifyNoInteractions(saleSessionUpdateFinalizer)
+    }
+
+    @Test
+    fun `clearing the contact of a paid sale is refused as a clear, before the payment lock is reached`() {
+        session(SaleSessionKind.SALE, saleId = savedSaleId, salePayments = listOf(postedPayment()))
+
+        val refusal = assertThrows(LibertyGenericException::class.java) {
+            saleSessionHeaderHandler.update(sessionId, SaleSessionHeaderUpdateDto(contactId = Optional.empty()))
+        }
+
+        assertEquals("Customer is required.", refusal.message)
+        verifyNoInteractions(saleSessionUpdateFinalizer)
+    }
+
+    @Test
+    fun `a paid sale still accepts a notes change`() {
+        session(SaleSessionKind.SALE, saleId = savedSaleId, salePayments = listOf(postedPayment()))
+
+        saleSessionHeaderHandler.update(sessionId, SaleSessionHeaderUpdateDto(notes = Optional.of("paid at the till")))
+
+        verify(saleUpdater).updateNotesAtVersion(savedSaleId, "paid at the till", savedSaleVersion)
+    }
+
+    private fun postedPayment() = SaleSessionPayment(
+        identity = SessionIdentity.persisted(UUID.randomUUID()),
+        paymentMethodId = UUID.randomUUID(),
+        amount = BigDecimal("10.00"),
+        reference = null,
+        paymentDate = null,
+    )
 
     @Test
     fun `a contact change requires an active customer`() {

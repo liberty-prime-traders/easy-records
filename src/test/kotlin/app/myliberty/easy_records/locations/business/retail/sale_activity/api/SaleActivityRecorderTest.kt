@@ -64,8 +64,8 @@ class SaleActivityRecorderTest {
 
         saleActivityRecorder.recordFailedInNewSession(
             SaleActivityAction.CONSOLIDATION_STARTED,
-            SaleFailureCode.Consolidation.DRAFT_NOT_OPENED,
-            "Could not open the draft",
+            SaleFailureCode.Consolidation.SALE_NOT_CONSOLIDATABLE,
+            "Sale cannot be consolidated",
             setOf(firstSaleId, secondSaleId),
         )
 

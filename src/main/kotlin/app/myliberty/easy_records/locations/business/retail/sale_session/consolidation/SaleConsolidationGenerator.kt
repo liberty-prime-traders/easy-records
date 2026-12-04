@@ -11,7 +11,7 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSes
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionUpdateFinalizer
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionValidator
 import app.myliberty.easy_records.locations.business.retail.sale_session.SessionToSaveRequestMapper
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionResponseDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionResponseDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.line_merge.OrderLevelAdjustmentsCombiner
 import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.line_merge.SaleLineMergeResult
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityContext
@@ -117,7 +117,7 @@ class SaleConsolidationGenerator(
             mergedSaleLines = mergeResult.mergedSaleLines,
             reviewedProductLines = reviewedProductLines,
         )
-        consolidationSessionCleanup.replaceAfterCommit(newSession, sourceSaleHeaders, pendingSessionId)
+        consolidationSessionCleanup.replace(newSession, sourceSaleHeaders, pendingSessionId)
         return saleSessionAssembler.buildResponse(newSession)
     }
 }

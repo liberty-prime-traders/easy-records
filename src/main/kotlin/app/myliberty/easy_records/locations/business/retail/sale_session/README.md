@@ -17,7 +17,16 @@ locations/business/retail/sale_session/
 locations/business/retail/sale_session/api/
 ```
 
-Public surface (everything else in this package is internal):
+Public surface (everything else in this package is internal). `api/` is grouped by role:
+
+| Subpackage    | Holds                                                                          |
+|---------------|--------------------------------------------------------------------------------|
+| `api/model`   | The session and its parts: `SaleSession`, header, lines, adjustments, payments, totals, `SessionIdentity` |
+| `api/dto`     | Request and response DTOs                                                       |
+| `api/handler` | The handlers behind the endpoints                                               |
+| `api/commit`  | The draft, confirm and void pipelines                                           |
+| `api/rules`   | `SaleSessionAction`, `SaleSessionRules`, `SaleDiscardAction`                    |
+
 
 | Class                          | Purpose                                                                      |
 |--------------------------------|------------------------------------------------------------------------------|
@@ -26,7 +35,10 @@ Public surface (everything else in this package is internal):
 | `SaleSessionLineHandler`       | Add, update, remove session lines                                            |
 | `SaleSessionAdjustmentHandler` | Add, remove session adjustments                                              |
 | `SaleSessionPaymentHandler`    | Add, remove session payments                                                 |
-| `SaleSessionPersister`         | `saveDraft`, `confirm`, `voidSale` — server-side commit / terminal pipelines |
+| `SaleSessionDraftSaver`        | `saveDraft`, `validateAndSave` — the draft save pipeline                      |
+| `SaleSessionPaymentHandler`    | `add`, `remove` — thin entry; the work lives in the `payment/` package        |
+| `SaleSessionConfirmer`         | `confirm` — the confirm pipeline                                             |
+| `SaleSessionVoider`            | `voidSale` — the discard / void pipeline                                     |
 
 Internal collaborators (do not call from outside `sale_session`):
 
@@ -190,8 +202,13 @@ CONFIRMED-session payments **short-circuit**: `SaleSessionPaymentHandler.add`
 calls `SalePaymentService.recordPayment` immediately, then folds the persisted
 payment back into the session so the cashier's view stays in sync. There is no
 separate commit step — every CONFIRMED-session payment exists in the DB the
-moment the handler returns. DRAFT sessions still buffer payments (the sale may
-not yet exist) and flush them at `saveDraft` / `confirm`. Removing a persisted
+moment the handler returns. DRAFT sessions buffer payments in the session and post them at `saveDraft` /
+`confirm`. Every buffered payment has a `PENDING` row in `sale_payment_intent` (see that package's README), written
+as soon as it is added. `StagedPaymentPoster.postStagedPayments` is the one place that decides when staged payments
+post: a named customer's post at once, by saving the draft (the first payment on a session with no saved sale saves
+it first, and a customer chosen after walk-in payments were taken posts them the same way). A walk-in draft save never
+posts payments: walk-in payments post only at `confirm`. Reopening a DRAFT sale restores its `PENDING`
+rows as buffered payments. Removing a persisted
 payment from a CONFIRMED session routes through `SalePaymentService.voidPayments`
 with a `voidReason`.
 
@@ -260,12 +277,33 @@ sale-session:open             → SET of sessionId text driving `listOpenSession
 `SaleSessionRedisStore` keeps all three in lockstep on every save / delete.
 `SaleSessionInMemoryStore` is API-equivalent for tests / local dev.
 
+Redis is written after the database commit: `SaleSessionRedisStore` registers its `save` / `delete` as an
+`afterCommit` callback when a transaction is active, so a rolled-back request never reaches the store. A Redis
+failure after the commit surfaces to the caller with the database changes already committed, and the session in
+Redis is then behind the database. The handler's response is built from the in-memory object, not read back.
+
+A session that never learned its first draft exists (the store write failed after the commit) would save a second
+draft on retry. `SaleSessionDraftRecovery` prevents that: for a SALE session with no `saleId`, it looks up a
+successful `DRAFT_SAVED` activity row for the session id and, if one exists, rebuilds the session from that sale
+(keeping the session's own `sessionRef`, creator and creation time). It runs at the start of add-payment and
+save-draft.
+
+Requests on one session are serialised by `SaleSessionLock` (`SaleSessionRedisLock`, key
+`sale-session:lock:{sessionId}`, 30s expiry, 5s wait then `SES10`). `SaleSessionActivityAspect` takes it around
+each `@RecordsSaleActivity` endpoint, outside the handler's transaction, and releases it after the commit and the
+Redis write. A transaction-scoped database lock would release at commit, before the Redis write.
+
 `lastAccessedById` + `lastAccessedAt` update on every mutation
 (`SaleSessionUpdateFinalizer.finalize` → `markTouched`), on
 `SaleSessionHandler.acquireSession` (→ `markVisited`), and on successful
 `saveDraft` (the persister bumps both inside `applySaleSaveResult` before saving).
 `start` short-circuits and `listOpenSessions` are passive — they don't bump
 the timestamp. This is what drives `SaleSessionSummaryDto.activeUser`.
+
+`uiOptions.showActiveUserWarning` is true only when the response is built from a session the caller has not touched:
+every other path stamps the caller before the response is built, so the caller is always the last accessor there.
+That leaves `start` on a sale that already has an open session (the passive short-circuit) as the one path that
+warns, and only while the last access by someone else is under five minutes old.
 
 ---
 
@@ -290,7 +328,7 @@ product gets deactivated).
 
 ### Save Draft (`POST /secured/sale-sessions/{sessionId}/draft`)
 ```
-1. SaleSessionPersister.saveDraft
+1. SaleSessionDraftSaver.saveDraft
 2. `guardAllowed` (`SAVE_DRAFT` / `CONFIRM`), recompute totals, run full structural `validate`
    (`loadAndValidate`, which also runs `guardNoInactiveProducts`)
 3. transform SaleSession → SaleSaveRequest (`SessionToSaveRequestMapper`)
@@ -310,7 +348,7 @@ product gets deactivated).
          - apply line + adjustment totals onto the sale (`SaleTotalsApplier`)
          - append new payments only (`SalePaymentAppender.appendNew`)
          - set `paymentStatus`, save sale
-5. apply outcome to session (`SaleSessionPersister.applySaleSaveResult`):
+5. apply outcome to session (`SaleSaveResultApplier.apply`):
    saleId, version, sync header (`referenceNumber`, `dateSold`, `soldById`
    from the persisted entity), flip transient→id where applicable, copy the
    resolved `paymentDate` onto each new session payment, bump
@@ -320,7 +358,7 @@ product gets deactivated).
 
 ### Confirm (`POST /secured/sale-sessions/{sessionId}/confirm`)
 ```
-1. SaleSessionPersister.confirm
+1. SaleSessionConfirmer.confirm
 2. `guardAllowed` (`SAVE_DRAFT` / `CONFIRM`), recompute totals, run full structural `validate`
    (`loadAndValidate`, which also runs `guardNoInactiveProducts`)
 3. `guardNonEmptyLines`, `guardWalkInFullyCovered`, `guardPaymentsWithinTotal`
@@ -355,7 +393,7 @@ product gets deactivated).
 
 ### Void (`POST /secured/sale-sessions/{sessionId}/void`)
 ```
-1. SaleSessionPersister.voidSale(sessionId, SaleSessionVoidDto(reason))
+1. SaleSessionVoider.voidSale(sessionId, SaleSessionVoidDto(reason))
 2. load session; reject if session has no persisted saleId
 3. delegate to SaleUpdater.voidSale(SaleVoidCreateDto(saleId, reason)):
      - DRAFT  → DISCARDED (clears reservations)
@@ -381,7 +419,7 @@ endpoint — each add is durable when the handler returns.
 The persisters live in `sale/api/` but operate on a `SaleSaveRequest` DTO —
 they do not know about `SaleSession`. The translation `SaleSession →
 SaleSaveRequest` happens through `SessionToSaveRequestMapper`, called from
-`SaleSessionPersister`. This keeps the package boundary intact.
+the session classes (`SaleSessionDraftSaver`, `SaleSessionConfirmer`, `SaleSessionVoider`). This keeps the package boundary intact.
 
 ---
 
@@ -421,7 +459,7 @@ session before finalize.
   existing session instead of minting a new one; the `by-sale` Redis key is the
   source of truth.
 - **Inactive products block commit, not editing.** `SaleSessionValidator.guardNoInactiveProducts` runs in
-  `SaleSessionPersister.loadAndValidate` (`saveDraft` and `confirm`), never in `validate()`: a copied or reloaded
+  `SaleSessionValidator.validatedForSave` (`saveDraft` and `confirm`), never in `validate()`: a copied or reloaded
   session may legitimately hold inactive lines and must stay loadable so the cashier can remove them. Each line
   response carries `productActive` for the UI. The same guard blocks an existing draft whose product was
   deactivated after it was saved.
@@ -509,7 +547,7 @@ decimals (`QuantityLimits`), and a typed price is rejected beyond the money scal
 | Line merge (consolidation)      | `consolidation/`: `SaleLineMerger`, `PerProductLinesMerger`, `MergedQuantityCalculator`, `MergedAdjustmentsBuilder`, `MergedPriceOverrideBuilder`, `EffectiveLineTotal` (package `line_merge`)                                                          |
 | Build response/summary          | `SaleSessionAssembler`, `SessionToResponseMapper`                                                                                                                                                                                  |
 | Post-mutation pipeline          | `SaleSessionUpdateFinalizer`                                                                                                                                                                                                       |
-| Session orchestration           | `SaleSessionHandler`, `SaleSession{Header,Line,Adjustment,Payment}Handler`, `SaleSessionPersister`                                                                                                                                 |
+| Session orchestration           | `SaleSessionHandler`, `SaleSession{Header,Line,Adjustment,Payment}Handler`, `SaleSessionDraftSaver`, `SaleSessionConfirmer`, `SaleSessionVoider`                                                                                                                                 |
 | Save primitives (in sale/api)   | `SaleSaveRequest`, `SaleSaveResult`, `DraftSalePersister`, `ConfirmedSalePersister`                                                                                                                                                |
 | Save sub-pieces                 | `SaleLineSync` (sale internal), `SaleSaveFinalizer` (sale internal), `SaleAdjustmentSyncer` (sale_adjustment/api), `SalePaymentAppender` (sale_payment/api, delegates to `SalePaymentWriter`), `SaleTotalsApplier` (sale internal) |
 | Session→SaleSaveRequest mapping | `SessionToSaveRequestMapper`                                                                                                                                                                                                       |
