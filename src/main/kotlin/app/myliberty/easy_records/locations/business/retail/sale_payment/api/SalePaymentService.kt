@@ -11,7 +11,7 @@ import app.myliberty.easy_records.locations.business.retail.sale_payment.SalePay
 import app.myliberty.easy_records.locations.business.retail.sale_payment.SalePaymentVoidRepository
 import app.myliberty.easy_records.locations.business.retail.sale_payment.SalePaymentWriter
 import app.myliberty.easy_records.locations.business.retail.sale_payment.VoidedSalePayment
-import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.FiscalPeriodService
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFiscalPeriodGuard
 import app.myliberty.easy_records.organizations.business.core.payment_method.api.PaymentMethodDataFetcher
 import app.myliberty.easy_records.util.business.DateTimes
 import app.myliberty.easy_records.util.business.PaymentStatusResolver
@@ -38,7 +38,7 @@ class SalePaymentService(
     private val salePaymentWriter: SalePaymentWriter,
     private val salePaymentVoidHandlerForKafka: SalePaymentVoidHandlerForKafka,
     private val paymentMethodDataFetcher: PaymentMethodDataFetcher,
-    private val fiscalPeriodService: FiscalPeriodService,
+    private val saleFiscalPeriodGuard: SaleFiscalPeriodGuard,
     private val saleActivityRecorder: SaleActivityRecorder,
 ) {
 
@@ -48,7 +48,7 @@ class SalePaymentService(
             "saleId is required"
         )
         val effectivePaymentDate = salePaymentCreateDto.paymentDate ?: DateTimes.Offset.Now.organization()
-        fiscalPeriodService.requireOpenForDate(DateTimes.Local.atOrganizationZone(effectivePaymentDate))
+        saleFiscalPeriodGuard.requireOpenForDate(DateTimes.Local.atOrganizationZone(effectivePaymentDate))
         val (contactId, receivableTotal, saleStatus) = saleDataFetcher.lockAndGetSaleContext(saleId)
         SalePaymentValidator.guardOpenForPayment(saleStatus)
         val alreadyPaid = salePaymentFetcher.calculatePaidAmount(saleId)
@@ -86,7 +86,7 @@ class SalePaymentService(
         salePaymentVoidCreateDtos: List<SalePaymentVoidCreateDto>,
         saleActivityContext: SaleActivityContext? = null,
     ): List<SalePaymentResponseDto> {
-        fiscalPeriodService.requireOpenForDate(DateTimes.Local.Now.organization())
+        saleFiscalPeriodGuard.requireOpenForDate(DateTimes.Local.Now.organization())
         val reasonBySalePaymentId = salePaymentVoidCreateDtos.associate { it.salePaymentId to it.reason }
         if (reasonBySalePaymentId.size != salePaymentVoidCreateDtos.size) {
             throw SaleFailure(

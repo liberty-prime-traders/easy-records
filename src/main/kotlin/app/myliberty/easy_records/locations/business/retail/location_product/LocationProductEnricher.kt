@@ -25,25 +25,23 @@ class LocationProductEnricher(
         val unitNamesById = unitValueFetcher.getUnitNamesById()
         val productIds = dtos.map { it.id }
         val balances = stockBalanceFetcher.getLatestBalances(productIds)
-        val openingStockAmounts = openingStockAmountsFetcher.getAmountsByProductIds(productIds)
+        val currentOpeningStocks = openingStockAmountsFetcher.getCurrentByProductId(
+            dtos.associate { it.id to it.baseUnitId }
+        )
         val breakdownByBaseUnitId = quantityBreakdownFactory.forBaseUnits(dtos.map { it.baseUnitId })
         val unitConversionGraph = unitConversionGraphFacade.getOrLoad()
         return dtos.map {
-            val openingStock = openingStockAmounts[it.id]
             val storageUnitsPerBaseUnit = unitConversionGraph.getSizeInRoot(it.baseUnitId)
             val quantityBreakdown = breakdownByBaseUnitId.getValue(it.baseUnitId)
-            val openingStockStorageQuantity = openingStock?.let { amounts ->
-                ExactQuantity.ofStorageFromUserProvided(amounts.userProvidedQuantity, amounts.storageUnitsPerUserProvidedUnit)
-            }
             locationProductMapper.toResponseDto(
                 it,
                 LocationProductContext(
                     unitName = unitNamesById.getValue(it.baseUnitId),
                     balance = BaseUnitDisplay.storageQuantityInBaseUnit(balances.getValue(it.id), storageUnitsPerBaseUnit, RoundingMode.DOWN),
-                    openingStockQuantity = openingStockStorageQuantity?.toDisplayQuantity(storageUnitsPerBaseUnit, RoundingMode.DOWN),
-                    openingStockUnitCost = openingStock?.unitCost,
                     balanceBreakdown = quantityBreakdown.render(ExactQuantity.ofStorage(balances.getValue(it.id))),
-                    openingStockBreakdown = openingStockStorageQuantity?.let { quantity -> quantityBreakdown.render(quantity) }
+                    openingStockBreakdown = currentOpeningStocks[it.id]?.breakdown,
+                    openingStockId = currentOpeningStocks[it.id]?.openingStockId,
+                    openingStockTotalCost = currentOpeningStocks[it.id]?.totalCost
                 )
             )
         }

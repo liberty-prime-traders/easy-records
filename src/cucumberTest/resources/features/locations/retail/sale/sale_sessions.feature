@@ -115,7 +115,7 @@ Feature: Building a sale in a session
       [
         {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "sessionId": "{{saleSessionId}}", "saleId": null},
         {
-          "action": "LINE_QUANTITY_CHANGED",
+          "action": "LINE_ADDED",
           "outcome": "FAILED",
           "sessionId": "{{saleSessionId}}",
           "failureCode": "LIN08",

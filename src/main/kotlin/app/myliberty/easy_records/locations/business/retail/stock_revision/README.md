@@ -51,7 +51,7 @@ Things that follow from this:
 
 ## Who does what
 
-The planning is here, in `stock_revision`; the rows are written by `StockRevisionCommitter` in `stock/api/revision`. `DeliveryLineRevisioner` (`stock_revision/api`) runs the whole revision in one
+The planning is here, in `stock_revision`; the rows are written by `StockRevisionCommitter` in `stock/api/revision`. `DeliveryLineRevisionInitiator` (`stock_revision/api`) runs the whole revision in one
 transaction under the product lock, in this order:
 
 | Step | Class | Rules below |
@@ -66,14 +66,23 @@ transaction under the product lock, in this order:
 | Link the layers | `StockRevisionEntity` is saved last, under the reference drawn first | The stock revision row |
 | Purchase totals and response | `PurchaseDeliveryRevisionApplier.apply` (delivered quantity, status, payment status); `revise` returns the purchase response | |
 
+Steps from the net consumption to the saved revision row run inside `StockLayerReviser`, which is source-agnostic.
+`DeliveryLineStockReviser` finds the revised layer and hands it a `StockLayerRevisionRequest`. The reviser draws the stock
+revision reference first, because every reset movement carries it, and asks the request's `StockReplacementLayerRequestFactory`
+for the replacement layer once the reference exists.
+
 Stock data reaches the planners as DTOs from `stock/api` fetchers (`StockMovementFetcher`, `StockEntryFetcher`,
 `StockBalanceFetcher`); no planner touches a stock entity or repository. The product's quantity breakdown does not change during a
-revision, so `DeliveryLineRevisioner` loads it once (`ProductStockBreakdownProvider`) and passes it to both planners and both commits.
+revision, so `DeliveryLineRevisionInitiator` loads it once (`ProductStockBreakdownProvider`) and passes it to both planners and both commits.
 Planning writes nothing, so a dry run (the revision preview) can reuse the planners.
 
 Step 3 must happen before step 4, because the replay looks for the replacement layer among the layers with stock left.
 After step 2 the stock is short until step 3 runs. The committer joins the caller's transaction and does not enforce one,
-so the orchestrator wraps every step in a single transaction.
+so the orchestrator wraps every step in a single transaction; `StockLayerReviser` requires an existing one.
+
+After the revise step, `RevisionCostPropagator` publishes the delivery's own ledger event, then calls the source-agnostic
+`ConsumerCostRestatementPropagator`, which restates sale cost of goods sold and stock adjustment costs and publishes their
+restatement events. The head ledger event goes first so the restatement postings follow it.
 
 
 ## Net consumption of a layer (`NetConsumptionCalculator`)
@@ -171,6 +180,15 @@ revision, and the reservation check. The save calls it under the purchase and pr
 `PurchaseDeliveryLineReplacer.replace` takes the `ValidatedDeliveryLineRevisionDto` the assessment produced and refuses one that
 still carries problems. The preview calls the same assessor without locks and turns the result into rows.
 
+`DeliveryLineRevisionAssessor` does the delivery-only part: the line checks, the lookup of the revised layer and the building of
+the placeholder replacement request. It hands those to the source-agnostic `ReplayOnRevisedLayerAssessor`, which reads the layer's
+consumers (a consumer that cannot be restated is returned as a problem and ends the assessment), replays them on the layers as they
+will stand after the revision, and runs the reservation check only when the replay found no problems. The caller supplies the
+preview layer as a `StockReplacementLayerRequestFactory`; the assessor calls it with `PREVIEW_REFERENCE`, the placeholder for the
+stock revision that has not been drawn. The result is a
+`LayerRevisionAssessment`, which `RevisionGuidanceWriter` reads; `DeliveryLineRevisionAssessment` pairs it with the delivery's
+validated line and exposes its fields.
+
 ## Saving a revision (`POST secured/deliveries/line-revisions`)
 
 `PurchaseDeliveryEndpoint.reviseLine` delegates to `DeliveryLineRevisionInitiator.initiateDeliveryLineRevision` and returns the
@@ -233,15 +251,17 @@ the draw order where the save will put it. `ResetPlanner` is not run, since it o
 
 ## Transactions
 
-`DeliveryLineRevisioner` runs the whole revision in one transaction. Every write inside it (`StockRevisionCommitter.commitReset`
+`DeliveryLineRevisionInitiator` runs the whole revision in one transaction. Every write inside it (`StockRevisionCommitter.commitReset`
 and `commitReplay`, `StockReplacementLayerRecorder.record`, `PurchaseDeliveryLineReplacer.replace`,
 `PurchaseDeliveryRevisionApplier.apply`) is `Propagation.MANDATORY`, so none of them can commit part of a revision when called
-alone. Spring enforces this at runtime; `RevisionWritePathPropagationTest` pins the annotation on each method. The preview
+alone. Spring enforces this at runtime; `RevisionWritePathPropagationTest` pins the annotation on each method, and on
+`StockLayerReviser`, `DeliveryLineStockReviser`, `RevisionCostPropagator` and `ConsumerCostRestatementPropagator`, which carry
+it on the class. The preview
 (`DeliveryLineRevisionPreviewer`) is read-only and takes no lock.
 
 ## Ledger (`StockRevisionHandlerForKafka`)
 
-After the revision's stock rows are written, `DeliveryLineRevisioner` publishes a `PurchaseDeliveryRevisedEvent` carrying the
+After the revision's stock rows are written, `DeliveryLineRevisionInitiator` publishes a `PurchaseDeliveryRevisedEvent` carrying the
 revised and replacement line totals (`ReplacementDeliveryLineDto`, from `PurchaseDeliveryLineEntity.lineTotal`). The event binds to
 the transaction commit, and an unchanged total publishes nothing, since the ledger rejects zero entries.
 `PurchaseDeliveryRevisionAccountingProcessor` posts the change as `PURCHASE_DELIVERY_REVISION`, keyed on the stock revision
@@ -305,14 +325,14 @@ reason) stays a plain `LibertyGenericException`.
 ## The stock revision row
 
 `StockRevisionEntity` (`stock_revision` table) links the revised layer to its replacement under the revision's reference, with the
-source type (`DELIVERY_LINE`), the replacement delivery line's reference and the reason. The reference is drawn before the reset
+source type (`DELIVERY_LINE` or `OPENING_STOCK`), the source's reference (the replacement delivery line, or the opening stock) and the reason. The reference is drawn before the reset
 because every movement names it; the row is saved last, once the replacement layer exists.
 
 ## Committing a revision (`StockRevisionCommitter`)
 
 `StockRevisionCommitter` (`stock/api`) writes the reset and the replay of a revision; the replacement layer between them is written by
 `StockReplacementLayerRecorder`. It joins the caller's transaction and does not enforce one. It writes plans that were made under the
-product lock `DeliveryLineRevisioner` holds, so it does not validate them again; a layer that is already `REPLACED` is refused earlier, by
+product lock `DeliveryLineRevisionInitiator` holds, so it does not validate them again; a layer that is already `REPLACED` is refused earlier, by
 `ResetPlanner`.
 
 - `commitReset(StockEntryResetPlan, quantityBreakdown)` takes the product lock before it reads the layer (locking again in the same
@@ -322,3 +342,34 @@ product lock `DeliveryLineRevisioner` holds, so it does not validate them again;
 - `commitReplay(plans, replacementStockEntryId, quantityBreakdown)` draws every plan against the layers with stock left, in plan
   order, with `FifoStockConsumer.applyTakes`, then saves the touched layers and the movements. It refuses a replacement that is missing,
   already replaced or of another product (the reason is on the check).
+
+## Wording
+
+`RevisionGuidanceWriter`, `RevisionPreviewStoryWriter` and `ConsumerRestatementLedgerPreviewWriter` take a `RevisionSourceWording`
+(`DELIVERY`, `OPENING_STOCK`) naming the revised source and the other layers its consumers fall back on, and the causes the
+guidance suggests. A third revisable source adds its own wording; the shared classes do not translate it.
+
+## Opening stock revisions
+
+A declared opening stock is revised through the same `StockLayerReviser`. The `opening_stock` row stays immutable; the revision is a
+`stock_revision` row (source type `OPENING_STOCK`, code `OPS`) whose source reference is the opening stock reference.
+
+- `OpeningStockRevisionValidator` reports, as blocking problems, a closed fiscal period, an inactive product and a unit outside the
+  product's unit group, then reads the current layer through `CurrentOpeningStockLayerFetcher` (`stock/api/read`). The current layer is the
+  one with the opening stock's document reference, source `OPENING_STOCK` and a status other than `REPLACED`; the original layer has no
+  detail reference, a replacement carries its stock revision reference, so the lookup stays unambiguous after any number of revisions.
+  The quantity is positive by type (`PositiveUserProvidedQuantity`); revising to zero is not supported.
+- The total cost uses the declaration's rule (`OpeningStockCosting.totalCostOf`: quantity in storage units times the cost per cost
+  unit, divided once to the money scale), so a revision and a declaration of the same figures agree to the cent.
+- `OpeningStockRevisionAssessor` hands the current layer to `ReplayOnRevisedLayerAssessor`; `OpeningStockRevisionPreviewer` assesses
+  without a lock, `OpeningStockRevisionInitiator` locks the product, assesses again, throws `BlockedChangeException` on any problem,
+  revises through `StockLayerReviser`, publishes `OpeningStockRevisedEvent` and then restates the consumers
+  (`ConsumerCostRestatementPropagator`).
+- The replacement layer keeps `OPENING_STOCK` as source and movement type, the opening stock reference as document reference and the
+  stock revision reference as detail reference, which no unique index on layers or movements collides with.
+- Ledger (`OpeningStockRevisionHandlerForKafka`): the event carries the revised and replacement layer batch costs, an unchanged total
+  publishes nothing, and `OpeningStockRevisionAccountingProcessor` posts the change as `OPENING_STOCK_REVISION` keyed on the stock
+  revision reference: Dr Inventory and Cr Opening balance equity for an increase, the opposite for a decrease. A reissue reads the two
+  batch costs from the revised and replacement layers.
+- REST: `POST secured/opening-stock/revisions/preview` and `POST secured/opening-stock/revisions`.
+

@@ -23,7 +23,7 @@ class RequestUnitCostPrecisionTest {
         { read<PurchaseLineCreateDto>("""{"locationProductId":"$id","quantityOrdered":1,"unitId":"$id","unitCost":$unitCost}""") },
         { read<PurchaseLineUpdateDto>("""{"id":"$id","quantityOrdered":1,"unitId":"$id","unitCost":$unitCost}""") },
         { read<PurchaseDeliveryLineCreateDto>("""{"purchaseLineId":"$id","quantityDelivered":1,"unitId":"$id","unitCost":$unitCost}""") },
-        { read<OpeningStockLineDto>("""{"locationProductId":"$id","quantity":1,"unitId":"$id","unitCost":$unitCost}""") },
+        { read<OpeningStockLineDto>("""{"locationProductId":"$id","quantity":1,"quantityUnitId":"$id","unitCost":$unitCost}""") },
         { read<StockAdjustmentCreateDto>("""{"locationProductId":"$id","category":"OTHER","quantity":1,"unitId":"$id","unitCost":$unitCost}""") },
     )
 

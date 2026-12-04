@@ -39,6 +39,13 @@ Internal collaborators (do not call from outside `sale_session`):
   and removes lines (releasing the stock hold of a saved one); `SaleSessionLineHandler` decides the order
 - `SaleSessionLineActivityRecorder` — diffs the lines before and after a change and writes the line added, quantity
   changed, unit changed, removed and restored activity rows
+- `SaleSessionLineHandler.applyLineChanges` is one route that can refuse for several reasons, so each step tags its
+  `SaleFailure` with its own action (`LINE_ADDED` for an addition or the add-line guard, `LINE_QUANTITY_CHANGED` for updates,
+  `LINE_REMOVED` for removals) through `withActionIfUnset`; the route's `@RecordsSaleActivity` action is only the fallback for
+  a failure that names none
+- A refusal a user can cause must be a `SaleFailure` with a code, or the activity log records it as `UNEXP`.
+  `SaleFiscalPeriodGuard` (`sale_activity/api`) turns a date with no open fiscal period into
+  `SaleFailureCode.Sale.NO_OPEN_FISCAL_PERIOD`; `FiscalPeriodService.requireOpenForDate` is core and throws a plain exception
 - `SaleSessionLoader` — `loadFromSale` rehydrates an existing `SaleEntity` into
   the session shape via `DomainToSessionMapper`; `newSession` mints a fresh
   empty session

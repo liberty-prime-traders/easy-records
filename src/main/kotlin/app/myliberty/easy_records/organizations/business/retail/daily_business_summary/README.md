@@ -29,7 +29,8 @@ location session keeps only groups whose `source_location_id` equals it, which d
 
 Source whitelist, requested explicitly from the reader:
 
-- profit and loss: `SALE`, `SALE_VOID`, `EXPENSE`, `EXPENSE_VOID`, `STOCK_ADJUSTMENT`, `MANUAL_JOURNAL`, `MANUAL_JOURNAL_VOID`
+- profit and loss: every `LedgerSourceType` with `postsToProfitAndLoss = true`: `SALE`, `SALE_VOID`, `SALE_COGS_RESTATEMENT`,
+  `STOCK_ADJUSTMENT`, `STOCK_ADJUSTMENT_RESTATEMENT`, `EXPENSE`, `EXPENSE_VOID`, `MANUAL_JOURNAL`, `MANUAL_JOURNAL_VOID`
 - money collected and receivables: `SALE`, `SALE_VOID`, `SALE_PAYMENT`, `SALE_PAYMENT_VOID`
 
 Opening balances, opening stock, deliveries, supplier payments, expense payments and fund movements never contribute.

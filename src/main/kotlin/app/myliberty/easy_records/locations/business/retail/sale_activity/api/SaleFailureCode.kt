@@ -84,6 +84,7 @@ sealed interface SaleFailureCode : HasCode {
         VOID_RECORD_MISSING("SAL13"),
         CONFIRMED_NOT_COPYABLE("SAL18"),
         NO_LINES("SAL19"),
+        NO_OPEN_FISCAL_PERIOD("SAL20"),
     }
 
     enum class Consolidation(override val code: String) : SaleFailureCode {

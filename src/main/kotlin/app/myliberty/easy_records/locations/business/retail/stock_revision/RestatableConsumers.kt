@@ -18,16 +18,19 @@ object RestatableConsumers {
     fun stockAdjustmentsOf(consumerCostChanges: List<ConsumerCostChange>) =
         consumerCostChanges.filter { it.movementType in stockAdjustmentMovementTypes }
 
-    fun problemsOf(stockEntryConsumptions: List<StockEntryConsumption>): List<BlockingProblem> =
+    fun problemsOf(
+        stockEntryConsumptions: List<StockEntryConsumption>,
+        sourceWording: RevisionSourceWording = RevisionSourceWording.DELIVERY
+    ): List<BlockingProblem> =
         stockEntryConsumptions
             .filterNot { it.consumer.movementType in restatableMovementTypes }
             .map { stockEntryConsumption ->
                 BlockingProblem(
                     documentReference = stockEntryConsumption.stockMovementOrigin.requiredDocumentReference(),
-                    description = "Some of this delivery's stock was taken by this " +
+                    description = "${sourceWording.someOfItsStock} was taken by this " +
                         "${StockConsumerLabel.of(stockEntryConsumption.consumer.movementType).lowercase()}. " +
                         "A workflow that can automatically fix this is not yet implemented. Please contact support.",
-                    effect = "This line cannot be changed."
+                    effect = sourceWording.cannotBeChanged
                 )
             }
 
