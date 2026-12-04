@@ -2,7 +2,7 @@
 
 Two read-only, request-time views over the ledger for a local date range. Nothing is stored; every figure is
 recomputed on each call. Exposed by `DailyBusinessSummaryEndpoint` at `POST secured/daily-business-summary/performance`
-and `.../balances` (`CHART_OF_ACCOUNTS`), reachable from organization and location sessions alike. The two calls run
+and `.../balances` (`INVENTORY_MANAGEMENT`), reachable from organization and location sessions alike. The two calls run
 on the request thread; the client issues them concurrently.
 
 Depends on `ledger/api` (`LedgerMovementReader`) and `account/api` (`AccountService.getAccountTree`,
@@ -29,7 +29,8 @@ location session keeps only groups whose `source_location_id` equals it, which d
 
 Source whitelist, requested explicitly from the reader:
 
-- profit and loss: `SALE`, `SALE_VOID`, `EXPENSE`, `EXPENSE_VOID`, `STOCK_ADJUSTMENT`, `MANUAL_JOURNAL`, `MANUAL_JOURNAL_VOID`
+- profit and loss: every `LedgerSourceType` with `postsToProfitAndLoss = true`: `SALE`, `SALE_VOID`, `SALE_COGS_RESTATEMENT`,
+  `STOCK_ADJUSTMENT`, `STOCK_ADJUSTMENT_RESTATEMENT`, `EXPENSE`, `EXPENSE_VOID`, `MANUAL_JOURNAL`, `MANUAL_JOURNAL_VOID`
 - money collected and receivables: `SALE`, `SALE_VOID`, `SALE_PAYMENT`, `SALE_PAYMENT_VOID`
 
 Opening balances, opening stock, deliveries, supplier payments, expense payments and fund movements never contribute.
@@ -51,7 +52,7 @@ recomputes margins from the sums, never averaging.
 Organization-wide and all source types: accounts, opening balances and fund movements belong to the organization.
 A location session reads the same organization-wide figures: `current_balance` is one running total per account for
 the whole organization, so no location-scoped closing balance can be derived from it. Per-location balances would need a
-location dimension on the running balance, and the route is gated only by the `CHART_OF_ACCOUNTS` feature, not by a
+location dimension on the running balance, and the route is gated only by the `INVENTORY_MANAGEMENT` module, not by a
 permission of its own. Both are known limits, to revisit if location-level reporting or a finer permission is needed.
 
 `closingBalance(D) = current running balance − net movement posted after the end of D`, in the account's normal

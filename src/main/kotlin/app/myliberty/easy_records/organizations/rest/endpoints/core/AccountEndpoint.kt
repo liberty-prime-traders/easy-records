@@ -7,8 +7,6 @@ import app.myliberty.easy_records.organizations.business.core.account.api.Accoun
 import app.myliberty.easy_records.organizations.business.core.account.api.AccountUpdateDto
 import app.myliberty.easy_records.organizations.business.core.account_selection.api.AccountSelectionService
 import app.myliberty.easy_records.organizations.business.core.account_selection.api.AccountsTreesForSelection
-import app.myliberty.easy_records.platform.business.feature.api.Feature
-import app.myliberty.easy_records.util.annotations.RequiresFeature
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -17,10 +15,12 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
+import app.myliberty.easy_records.util.annotations.RequiresModule
+import app.myliberty.easy_records.cross_tier.core.module.Module
 
+@RequiresModule(Module.ACCOUNTING)
 @RestController
 @RequestMapping("secured/accounts")
-@RequiresFeature(Feature.CHART_OF_ACCOUNTS)
 class AccountEndpoint(
     private val accountService: AccountService,
     private val accountSelectionService: AccountSelectionService

@@ -4,9 +4,9 @@ import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocati
 import app.myliberty.easy_records.cross_tier.retail.product.search.common.ProductSearchParameters
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductEnricher
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductForPurchaseAssembler
-import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductForSaleAssembler
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductPagedSearch
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductRepository
+import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductWithAvailabilityAssembler
 import app.myliberty.easy_records.organizations.business.retail.product.api.ProductStatus
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.UnitConversionGraphFacade
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
@@ -23,8 +23,8 @@ class LocationProductDataFetcher(
     private val unitConversionGraphFacade: UnitConversionGraphFacade,
     private val locationProductPagedSearch: LocationProductPagedSearch,
     private val locationProductEnricher: LocationProductEnricher,
-    private val locationProductForSaleAssembler: LocationProductForSaleAssembler,
-    ) {
+    private val locationProductWithAvailabilityAssembler: LocationProductWithAvailabilityAssembler,
+) {
 
     fun searchWithParameters(
         pageRequest: PageRequest<ProductSearchParameters, String>
@@ -41,11 +41,24 @@ class LocationProductDataFetcher(
     fun searchAvailable(
         pageRequest: PageRequest<LocationProductSearchParameters, String>
     ): PageResponse<LocationProductWithAvailability, String> {
-        val page = locationProductPagedSearch.searchWithParameters(toActiveProductSearch(pageRequest, requireDefaultSalePrice = true))
+        val page = locationProductPagedSearch.searchWithParameters(toActiveProductSearch(pageRequest))
         return PageResponse(
             currentCursor = page.currentCursor,
             hasMore = page.hasMore,
-            contents = locationProductForSaleAssembler.assemble(page.contents.toList()),
+            contents = locationProductWithAvailabilityAssembler.assemble(page.contents.toList()),
+            requireClientSideFilter = page.requireClientSideFilter,
+        )
+    }
+
+    fun searchForSale(
+        pageRequest: PageRequest<LocationProductSearchParameters, String>
+    ): PageResponse<LocationProductForSale, String> {
+        val pricedProductSearch = toActiveProductSearch(pageRequest, requireDefaultSalePrice = true)
+        val page = locationProductPagedSearch.searchWithParameters(pricedProductSearch)
+        return PageResponse(
+            currentCursor = page.currentCursor,
+            hasMore = page.hasMore,
+            contents = locationProductWithAvailabilityAssembler.assembleForSale(page.contents.toList()),
             requireClientSideFilter = page.requireClientSideFilter,
         )
     }

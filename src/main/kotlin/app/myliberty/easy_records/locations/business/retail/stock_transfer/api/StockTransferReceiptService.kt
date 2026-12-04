@@ -61,10 +61,6 @@ class StockTransferReceiptService(
                 )
             )
 
-        if (receipt.status != StockTransferReceiptStatus.PENDING) {
-            throw LibertyGenericException("Cannot confirm lines on a completed receipt")
-        }
-
         if (!stockTransferReceiptLineRepository.existsByStockTransferDispatchLineRef(dispatchLineReferenceNumber)) {
             stockTransferReceiptLineRepository.save(
                 StockTransferReceiptLineEntity(
@@ -128,7 +124,10 @@ class StockTransferReceiptService(
             it.requiredReference() !in confirmedDispatchLineReferenceNumbers
         }
         if (unconfirmedCount > 0) {
-            throw LibertyGenericException("Cannot complete transfer #$orderReferenceNumber: $unconfirmedCount dispatch line(s) not yet confirmed")
+            throw LibertyGenericException(
+                "Cannot complete transfer #$orderReferenceNumber: " +
+                        "$unconfirmedCount dispatch line(s) not yet confirmed"
+            )
         }
 
         stockTransferReceiptStockUpdater.recordTransferReceipt(

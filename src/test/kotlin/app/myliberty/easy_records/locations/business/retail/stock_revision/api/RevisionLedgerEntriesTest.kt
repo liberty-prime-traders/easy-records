@@ -41,7 +41,30 @@ class RevisionLedgerEntriesTest {
     }
 
     @Test
+    fun `a higher opening stock cost debits inventory and credits opening balance equity by the change`() {
+        assertEquals(
+            listOf(
+                Triple(SystemAccount.INVENTORY.code, EntryType.DEBIT, amount("20.00")),
+                Triple(SystemAccount.OPENING_BALANCE_EQUITY.code, EntryType.CREDIT, amount("20.00")),
+            ),
+            legs(RevisionLedgerEntries.openingStockRevision(amount("100.00"), amount("120.00")))
+        )
+    }
+
+    @Test
+    fun `a lower opening stock cost reverses the legs`() {
+        assertEquals(
+            listOf(
+                Triple(SystemAccount.OPENING_BALANCE_EQUITY.code, EntryType.DEBIT, amount("20.00")),
+                Triple(SystemAccount.INVENTORY.code, EntryType.CREDIT, amount("20.00")),
+            ),
+            legs(RevisionLedgerEntries.openingStockRevision(amount("120.00"), amount("100.00")))
+        )
+    }
+
+    @Test
     fun `an unchanged cost posts nothing`() {
+        assertTrue(RevisionLedgerEntries.openingStockRevision(amount("100.00"), amount("100.00")).isEmpty())
         assertTrue(RevisionLedgerEntries.purchaseDeliveryRevision(amount("100.00"), amount("100.00")).isEmpty())
         assertTrue(RevisionLedgerEntries.saleCogsRestatement(amount("40.00"), amount("40.00")).isEmpty())
         assertTrue(RevisionLedgerEntries.stockAdjustmentRestatement(emptyList()).isEmpty())

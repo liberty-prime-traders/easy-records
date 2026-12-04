@@ -16,6 +16,7 @@ import app.myliberty.easy_records.organizations.business.core.location.api.Locat
 import app.myliberty.easy_records.platform.business.authorization_pass.api.AuthorizationPassInsertDto
 import app.myliberty.easy_records.platform.business.authorization_pass.api.PassType
 import app.myliberty.easy_records.platform.business.organization.OrganizationCache
+import app.myliberty.easy_records.cross_tier.core.module.SignupTemplate
 import app.myliberty.easy_records.platform.business.organization.api.OrganizationDto
 import app.myliberty.easy_records.platform.business.organization.api.OrganizationInsertDto
 import app.myliberty.easy_records.platform.business.role_assignment.api.PlatformRoleAssignmentService
@@ -45,7 +46,8 @@ class BoilerPlateDataInitializer(
   private val tableRegistryCache: TableRegistryCache,
   private val sysUserService: SysUserService,
   private val platformRoleAssignmentService: PlatformRoleAssignmentService,
-  private val organizationMembershipSeeder: OrganizationMembershipSeeder
+  private val organizationMembershipSeeder: OrganizationMembershipSeeder,
+  private val organizationAdminSeeder: OrganizationAdminSeeder
 ) {
 
   companion object {
@@ -81,6 +83,7 @@ class BoilerPlateDataInitializer(
       }
       ensureDefaultMemberships()
     }
+    restoreFounderAsOnlyOrganizationAdmin()
   }
 
   // Memberships are protected from the per-scenario reset, so the default users are re-asserted as members before each
@@ -94,6 +97,27 @@ class BoilerPlateDataInitializer(
       SessionContextProvider.initOrganization(organization)
       try {
         userIds.forEach { userId -> organizationMembershipSeeder.ensureMember(userId) }
+      } finally {
+        SessionContextProvider.clear()
+      }
+    }
+  }
+
+  // The admin table is protected from the reset and holds the founder recorded at organization creation. Features that
+  // add or end other admin records carry @changes-organization-admins and call this after each scenario.
+  fun restoreFounderAsOnlyOrganizationAdmin() = runInTestOrganization { founderUserId ->
+    organizationAdminSeeder.restoreFounderAsOnlyAdmin(founderUserId)
+  }
+
+  private fun runInTestOrganization(action: (UUID) -> Unit) {
+    val organization: OrganizationDto = checkNotNull(
+      organizationCache.getAllOrganizations().find { it.subdomain == SUBDOMAIN }
+    ) { "Test organization was not created" }
+    val founderUserId = checkNotNull(TestUserRegistry.platformAdminUserId) { "Platform admin was not registered" }
+    ServiceAccountContext.runWithServiceAccount<Unit>(ServiceAccount.RECORD_INITIALIZER) {
+      SessionContextProvider.initOrganization(organization)
+      try {
+        action(founderUserId)
       } finally {
         SessionContextProvider.clear()
       }
@@ -160,7 +184,12 @@ class BoilerPlateDataInitializer(
 
     val response = apiClient.post(
       "/secured/organizations",
-      OrganizationInsertDto(name = "Test Organization", subdomain = SUBDOMAIN, passCode = secretCode)
+      OrganizationInsertDto(
+        name = "Test Organization",
+        subdomain = SUBDOMAIN,
+        passCode = secretCode,
+        signupTemplate = SignupTemplate.RETAIL_SHOP
+      )
     )
     check(response.statusCode() == 200) { "Failed to create organization: ${response.asString()}" }
     injectContext.persist(PersistentKey.ORGANIZATION, ResponseContext.idFromResponse(response))

@@ -42,11 +42,10 @@ class ContactService(
     }
 
     @TransactionalOnOrganizationSchema(readOnly = true)
-    fun guardExists(id: UUID) {
-        if (contactCache.getAllContacts().none { it.id == id }) {
-            throw UpdatingNonExistingRecordException()
-        }
-    }
+    fun requireActiveSupplier(id: UUID): ContactDto = ContactTypeAssertions.requireActiveSupplier(getContactById(id))
+
+    @TransactionalOnOrganizationSchema(readOnly = true)
+    fun requireActiveCustomer(id: UUID): ContactDto = ContactTypeAssertions.requireActiveCustomer(getContactById(id))
 
     @TransactionalOnOrganizationSchema(readOnly = true)
     fun getAllContacts(): Collection<ContactResponseDto> {

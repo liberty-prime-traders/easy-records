@@ -1,3 +1,4 @@
+@changes-organization-admins
 Feature: Organization users, admins and liberty access
   As an organization administrator
   I want to review who belongs to the organization, what each member can do and who administers it
@@ -102,7 +103,7 @@ Feature: Organization users, admins and liberty access
       """
     And Organization_Admin table should contain exactly these records:
       """json
-      [{"endOn": null}]
+      [{"endOn": null}, {"endOn": null}]
       """
 
   Scenario: Terminating an organization admin ends the admin record and keeps it
@@ -113,7 +114,7 @@ Feature: Organization users, admins and liberty access
     Then response returns with status 204
     And Organization_Admin table should contain exactly these records:
       """json
-      [{"endOn": "^{{today}}.*$"}]
+      [{"endOn": null}, {"endOn": "^{{today}}.*$"}]
       """
 
   Scenario: Only organization admins can list the admin history
@@ -122,7 +123,6 @@ Feature: Organization users, admins and liberty access
 
   Scenario: An organization admin can list the admin history
     Given I am authenticated as a platform admin
-    And the organization user "platform-admin@test.local" is an organization admin
     When I GET from /secured/organization-admins
     Then response returns with status 200
     And response contains details:
@@ -138,9 +138,8 @@ Feature: Organization users, admins and liberty access
       false
       """
 
-  Scenario: A platform admin recorded as an organization admin is reported as an admin
+  Scenario: The founder of the organization is reported as an admin
     Given I am authenticated as a platform admin
-    And the organization user "platform-admin@test.local" is an organization admin
     When I GET from /secured/organization-admins/is-admin
     Then response returns with status 200
     And response contains details:

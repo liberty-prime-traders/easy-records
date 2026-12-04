@@ -101,12 +101,14 @@ Rules:
 - A sale is always tied to **exactly one contact**. Walk-in sales use
   `SystemContact.WALK_IN.id`.
 - A draft can be reassigned via `SaleSessionHeaderHandler.update`, which calls
-  `ContactService.guardExists` for any non-walk-in contact. There is no
+  `ContactService.requireActiveCustomer` for any non-walk-in contact. There is no
   hard reassignment rule against walk-in for drafts, but **a walk-in must be
   fully paid at confirm time** (`SaleSessionPersister.confirm` calls
   `SaleSessionValidator.guardWalkInFullyCovered`).
-- For any non-walk-in sale, `ContactService.guardExists` must succeed before
-  persistence. The check is skipped entirely for walk-in (no DB lookup),
+- For any non-walk-in sale, `ContactService.requireActiveCustomer` must succeed before
+  persistence, both when the session starts (`SaleSessionHandler.start`) and when the contact is
+  changed: the contact must exist, be `ACTIVE` and hold `ContactType.CUSTOMER`. The check is
+  skipped entirely for walk-in (no DB lookup),
   which is why `SystemContact.WALK_IN.id` is not required to exist as a
   regular contact row.
 
@@ -398,8 +400,6 @@ Two distinct mechanisms protect inventory:
   lines included. A partial unique index allows one `ACTIVE` row per `sale_line_id`; `REPLACED` is the status a restated row
   takes, and no flow writes it yet. Drafts keep `cogsTotal = null` and have no cost row; a void leaves both untouched. The cost record
   is what readers use; the `cogs_total` column is still written until it is dropped.
-- `SaleLineCogsBackfillStore` (`sale/api`) is the only way another domain reads lines missing a cost row or inserts
-  backfilled `sale_line_cogs` rows; the one-off copy itself lives in `sale_cogs_backfill/`.
 - A layer stores its totals (`batch_cost`, `cost_remaining`); `StockEntryEntity.unitCost` is a rate per storage unit at
   scale 10 for display and grouping only, and a total is never recovered by multiplying it by a quantity.
 - `SaleConfirmedEvent` and `SaleVoidedEvent` carry `cogsTotal`, summed from the persisted lines by

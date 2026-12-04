@@ -1,0 +1,21 @@
+databaseChangeLog:
+  - changeSet:
+      id: add-fk-module-grant-organization-id
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            foreignKeyConstraintExists:
+              foreignKeyName: module_grant_organization_id_fk
+      changes:
+        - addForeignKeyConstraint:
+            baseTableName: module_grant
+            baseColumnNames: organization_id
+            referencedTableName: organization
+            referencedColumnNames: id
+            constraintName: module_grant_organization_id_fk
+      rollback:
+        - dropForeignKeyConstraint:
+            baseTableName: module_grant
+            constraintName: module_grant_organization_id_fk

@@ -9,7 +9,9 @@ import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import app.myliberty.easy_records.util.annotations.CoreEndpoint
 
+@CoreEndpoint
 @RestController
 @RequestMapping("secured/org-table-registries")
 @PreAuthorize("@esrPermissions.isOrganizationAdmin()")

@@ -1,30 +1,15 @@
 package app.myliberty.easy_records.locations.business.retail.stock_revision
 
+import app.myliberty.easy_records.locations.business.retail.stock_revision.StockEntryConsumptionTestData.consumption
 import app.myliberty.easy_records.organizations.business.retail.stock_movement_reason.api.MovementType
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
-import app.myliberty.easy_records.util.quantity.ExactQuantity
-import app.myliberty.easy_records.util.quantity.QuantityAsEntered
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import java.math.BigDecimal
-import java.util.UUID
 
 class RestatableConsumersTest {
-
-    private val unitId = UUID.randomUUID()
-
-    private fun consumption(movementType: MovementType) = StockEntryConsumption(
-        stockEntryId = UUID.randomUUID(),
-        locationProductId = UUID.randomUUID(),
-        consumer = StockConsumer(StockMovementOrigin("DOC1", "DOCL1"), movementType, null),
-        quantityAsEntered = QuantityAsEntered(unitId, 1L, "whole line"),
-        orderOfConsumption = OrderOfConsumption(null, null),
-        netConsumedStorageQuantity = ExactQuantity.ofStorage(BigDecimal.ONE),
-        netConsumedCost = BigDecimal("10.00"),
-    )
 
     @Test
     fun `sales and adjustment decreases are restatable`() {
@@ -48,6 +33,21 @@ class RestatableConsumersTest {
             problems.single().description
         )
         assertEquals("This line cannot be changed.", problems.single().effect)
+    }
+
+    @Test
+    fun `an opening stock revision words the blocking problem around the opening stock`() {
+        val problems = RestatableConsumers.problemsOf(
+            listOf(consumption(MovementType.SALE), consumption(MovementType.TRANSFER_OUT)),
+            RevisionSourceWording.OPENING_STOCK
+        )
+
+        assertEquals(
+            "Some of this opening stock was taken by this transfer. " +
+                "A workflow that can automatically fix this is not yet implemented. Please contact support.",
+            problems.single().description
+        )
+        assertEquals("This opening stock cannot be changed.", problems.single().effect)
     }
 
     @Test

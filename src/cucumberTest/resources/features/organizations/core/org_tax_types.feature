@@ -1,3 +1,4 @@
+@changes-modules
 Feature: Organization tax types
   As an organization admin
   I want to register the jurisdiction tax types my organization charges and recovers
@@ -5,8 +6,7 @@ Feature: Organization tax types
 
   Background:
     Given I am authenticated as a platform admin
-    And the platform admin is an organization admin
-    And tax configuration is active
+    And the module TAXES is active
 
   Scenario: An organization starts with no tax types registered
     When I GET from /secured/org-tax-types

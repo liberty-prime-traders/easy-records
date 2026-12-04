@@ -15,7 +15,7 @@ import app.myliberty.easy_records.locations.business.retail.sale_adjustment.api.
 import app.myliberty.easy_records.locations.business.retail.stock.api.updater.SaleLineConsumedCost
 import app.myliberty.easy_records.locations.business.retail.stock.api.updater.SaleStockUpdater
 import app.myliberty.easy_records.locations.business.retail.stock_reservation.api.StockReserver
-import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.FiscalPeriodService
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFiscalPeriodGuard
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -53,7 +53,7 @@ class ConfirmedSalePersisterCogsTest {
         saleStockUpdater = saleStockUpdater,
         saleConfirmedHandlerForKafka = mock(SaleConfirmedHandlerForKafka::class.java),
         saleLocker = saleLocker,
-        fiscalPeriodService = mock(FiscalPeriodService::class.java),
+        saleFiscalPeriodGuard = mock(SaleFiscalPeriodGuard::class.java),
         saleSaveFinalizer = saleSaveFinalizer,
         saleAdjustmentSyncer = saleAdjustmentSyncer,
         saleValidator = mock(SaleValidator::class.java),

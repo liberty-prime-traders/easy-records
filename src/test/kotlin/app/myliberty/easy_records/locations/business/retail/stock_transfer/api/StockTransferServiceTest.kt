@@ -18,6 +18,7 @@ import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.business.lock.LockNamespaces
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -44,12 +45,13 @@ class StockTransferServiceTest {
     private val entityAdvisoryLock = mock(EntityAdvisoryLock::class.java)
     private val stockTransferOrderLocker = StockTransferOrderLocker(stockTransferOrderDataFetcher, entityAdvisoryLock)
     private val locationService = mock(LocationService::class.java)
+    private val stockTransferResponseAssembler = mock(StockTransferResponseAssembler::class.java)
     private val stockTransferService = StockTransferService(
         stockTransferOrderService = stockTransferOrderService,
         stockTransferOrderDataFetcher = stockTransferOrderDataFetcher,
         stockTransferDispatchRepository = mock(StockTransferDispatchRepository::class.java),
         stockTransferSchemaGateway = stockTransferSchemaGateway,
-        stockTransferResponseAssembler = mock(StockTransferResponseAssembler::class.java),
+        stockTransferResponseAssembler = stockTransferResponseAssembler,
         stockTransferCancelledHandlerForKafka = stockTransferCancelledHandlerForKafka,
         stockTransferOrderLocker = stockTransferOrderLocker,
         locationService = locationService
@@ -67,6 +69,16 @@ class StockTransferServiceTest {
     @AfterEach
     fun clearSession() {
         SessionContextProvider.clear()
+    }
+
+    @Test
+    fun `fetching the top transfers reads the requested number for the location and assembles each one`() {
+        val topOrder = order(StockTransferStatus.DRAFT)
+        `when`(stockTransferOrderDataFetcher.getTopByLocationId(2)).thenReturn(listOf(topOrder))
+
+        assertEquals(1, stockTransferService.fetchTop(2).size)
+
+        verify(stockTransferResponseAssembler).build(topOrder)
     }
 
     private fun order(status: StockTransferStatus, totalDispatchedCost: BigDecimal? = BigDecimal("10.0000")) =

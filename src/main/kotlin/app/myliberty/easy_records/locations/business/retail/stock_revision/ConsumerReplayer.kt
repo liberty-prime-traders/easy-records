@@ -40,7 +40,9 @@ object ConsumerReplayer {
             if (uncoveredQuantity > ExactQuantity.ZERO) {
                 movementTypesOfUncoveredConsumers.add(stockEntryConsumption.consumer.movementType)
                 problems.add(
-                    uncoveredQuantityProblemOf(stockEntryConsumption, coveredQuantity, productBeingReplayed)
+                    uncoveredQuantityProblemOf(
+                        stockEntryConsumption, coveredQuantity, productBeingReplayed, replayRequest.sourceWording
+                    )
                 )
                 return@forEach
             }
@@ -64,7 +66,8 @@ object ConsumerReplayer {
     private fun uncoveredQuantityProblemOf(
         stockEntryConsumption: StockEntryConsumption,
         coveredQuantity: ExactQuantity,
-        productBeingReplayed: ProductBeingReplayed
+        productBeingReplayed: ProductBeingReplayed,
+        sourceWording: RevisionSourceWording
     ): BlockingProblem {
         val quantityBreakdown = productBeingReplayed.quantityBreakdown
         val coveredText = if (coveredQuantity > ExactQuantity.ZERO) {
@@ -76,7 +79,7 @@ object ConsumerReplayer {
             documentReference = stockEntryConsumption.stockMovementOrigin.requiredDocumentReference(),
             description = "${StockConsumerLabel.of(stockEntryConsumption.consumer.movementType)} that took " +
                 "${quantityBreakdown.render(stockEntryConsumption.netConsumedStorageQuantity)} of " +
-                "${productBeingReplayed.productName} from this delivery.",
+                "${productBeingReplayed.productName} from ${sourceWording.thisSource}.",
             effect = "After your change $coveredText could be covered."
         )
     }

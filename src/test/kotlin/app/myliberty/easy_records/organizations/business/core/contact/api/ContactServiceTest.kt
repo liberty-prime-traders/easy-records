@@ -120,6 +120,24 @@ class ContactServiceTest {
         verifyNoInteractions(subledgerService)
     }
 
+    @Test
+    fun `a contact holding the required type is accepted`() {
+        val supplierContact = contactDto("CT000001")
+            .copy(contactTypes = setOf(ContactType.SUPPLIER, ContactType.CUSTOMER))
+        `when`(contactCache.getAllContacts()).thenReturn(listOf(supplierContact))
+
+        assertSame(supplierContact, contactService.requireActiveSupplier(supplierContact.id))
+    }
+
+    @Test
+    fun `an unknown contact is rejected as missing`() {
+        `when`(contactCache.getAllContacts()).thenReturn(emptyList())
+
+        assertThrows(UpdatingNonExistingRecordException::class.java) {
+            contactService.requireActiveSupplier(UUID.randomUUID())
+        }
+    }
+
     private fun contactDto(referenceNumber: String) = ContactDto(
         id = UUID.randomUUID(),
         createdById = createdById,

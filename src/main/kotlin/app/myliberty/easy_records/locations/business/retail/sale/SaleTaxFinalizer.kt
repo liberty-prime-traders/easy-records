@@ -10,7 +10,9 @@ import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_t
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeStatus
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxAmountCalculator
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateService
+import app.myliberty.easy_records.cross_tier.core.module.Module
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.JurisdictionTaxTypeFetcher
+import app.myliberty.easy_records.platform.business.module.api.ModuleResolver
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxApplicationLevel
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxTrigger
 import app.myliberty.easy_records.util.business.DateTimes
@@ -26,14 +28,19 @@ class SaleTaxFinalizer(
     private val orgJurisdictionTaxTypeFetcher: OrgJurisdictionTaxTypeFetcher,
     private val jurisdictionTaxTypeFetcher: JurisdictionTaxTypeFetcher,
     private val taxRateService: TaxRateService,
-    private val fiscalPeriodService: FiscalPeriodService
+    private val fiscalPeriodService: FiscalPeriodService,
+    private val moduleResolver: ModuleResolver
 ) {
 
     fun finalizeTaxForConfirm(saleEntity: SaleEntity) {
         val calculationDate = DateTimes.Local.atOrganizationZone(requireNotNull(saleEntity.dateSold))
         val fiscalPeriodId = fiscalPeriodService.requireOpenForDate(calculationDate)
 
-        val activeTaxTypes = transactionLevelActiveTaxTypesForCalculation(calculationDate)
+        // A null taxTotal reads as finalization still pending and blocks voiding, so an organization without the
+        // Taxes module is finalized with no tax types instead of being skipped.
+        val taxesHeld = moduleResolver.organizationHolds(Module.TAXES)
+        val activeTaxTypes =
+            if (taxesHeld) transactionLevelActiveTaxTypesForCalculation(calculationDate) else emptyList()
         val result = TaxAmountCalculator.calculate(saleEntity.taxableAmount(), activeTaxTypes)
 
         val namesByJurisdictionTaxTypeId = jurisdictionTaxTypeFetcher.getNames(result.entries.map { it.jurisdictionTaxTypeId })

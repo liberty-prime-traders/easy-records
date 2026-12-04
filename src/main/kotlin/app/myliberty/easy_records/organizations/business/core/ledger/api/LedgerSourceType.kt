@@ -19,6 +19,7 @@ enum class LedgerSourceType(override val code: String, val postsToProfitAndLoss:
     CONTACT_OPENING_SETTLEMENT("COS", false),
     CONTACT_OPENING_SETTLEMENT_VOID("COSV", false),
     OPENING_STOCK("OS", false),
+    OPENING_STOCK_REVISION("OSR", false),
     STOCK_ADJUSTMENT("SA", true),
     STOCK_TRANSFER_DISPATCH("STD", false),
     STOCK_TRANSFER_RECEIPT("STR", false),

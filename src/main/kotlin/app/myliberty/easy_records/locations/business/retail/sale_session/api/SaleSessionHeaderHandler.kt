@@ -38,6 +38,7 @@ class SaleSessionHeaderHandler(
             SaleSessionAction.UPDATE_NOTES.takeIf { headerUpdateDto.notes != null },
         ).ifEmpty { listOf(SaleSessionAction.UPDATE_NOTES) }
 
+    // Dates are stored as UTC instants; the screen renders them in the viewer's zone.
     private fun recordHeaderChanges(saleSession: SaleSession, updatedHeader: SaleSessionHeader) {
         val saleActivityContext = saleSession.activityContextOrNull() ?: return
         val previousHeader = saleSession.header
@@ -49,7 +50,10 @@ class SaleSessionHeaderHandler(
                 add(SaleActivityAction.SOLD_BY_CHANGED to changeDetails(previousHeader.soldById, updatedHeader.soldById))
             }
             if (previousHeader.dateSold != updatedHeader.dateSold) {
-                add(SaleActivityAction.DATE_SOLD_CHANGED to changeDetails(previousHeader.dateSold, updatedHeader.dateSold))
+                add(
+                    SaleActivityAction.DATE_SOLD_CHANGED to
+                        changeDetails(previousHeader.dateSold?.toInstant(), updatedHeader.dateSold?.toInstant())
+                )
             }
             if (previousHeader.notes != updatedHeader.notes) {
                 add(SaleActivityAction.NOTES_CHANGED to changeDetails(previousHeader.notes, updatedHeader.notes))
@@ -85,7 +89,7 @@ class SaleSessionHeaderHandler(
             notes = StringUtils.useMultilineIfProvided(headerUpdateDto.notes, saleSession.header.notes),
         )
         if (updatedHeader.contactId != SystemContact.WALK_IN.id) {
-            contactService.guardExists(updatedHeader.contactId)
+            contactService.requireActiveCustomer(updatedHeader.contactId)
         }
         val updatedSaleVersion = persistNotesOfSavedSale(saleSession, headerUpdateDto, updatedHeader.notes)
         recordHeaderChanges(saleSession, updatedHeader)

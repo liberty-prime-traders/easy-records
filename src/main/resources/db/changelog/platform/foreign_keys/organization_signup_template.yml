@@ -1,0 +1,21 @@
+databaseChangeLog:
+  - changeSet:
+      id: add-fk-organization-signup-template-organization-id
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            foreignKeyConstraintExists:
+              foreignKeyName: organization_signup_template_organization_id_fk
+      changes:
+        - addForeignKeyConstraint:
+            baseTableName: organization_signup_template
+            baseColumnNames: organization_id
+            referencedTableName: organization
+            referencedColumnNames: id
+            constraintName: organization_signup_template_organization_id_fk
+      rollback:
+        - dropForeignKeyConstraint:
+            baseTableName: organization_signup_template
+            constraintName: organization_signup_template_organization_id_fk

@@ -76,7 +76,8 @@ class ConsumerReplayerTest {
 
     private fun replay(
         consumptions: List<StockEntryConsumption>,
-        fifoEntriesInFifoOrder: List<StockEntryFifoDto>
+        fifoEntriesInFifoOrder: List<StockEntryFifoDto>,
+        sourceWording: RevisionSourceWording = RevisionSourceWording.DELIVERY
     ) = ConsumerReplayer.replay(
         ReplayRequest(
             consumptionsOnReplacedLayer = consumptions,
@@ -85,7 +86,8 @@ class ConsumerReplayerTest {
                 quantityBreakdown = quantityBreakdown,
                 productName = "Sugar"
             ),
-            stockRevisionReferenceNumber = "STRV000001"
+            stockRevisionReferenceNumber = "STRV000001",
+            sourceWording = sourceWording
         )
     )
 
@@ -218,6 +220,20 @@ class ConsumerReplayerTest {
         assertEquals("SAL2", problem.documentReference)
         assertTrue(problem.description.startsWith("Sale that took"))
         assertTrue(problem.effect.contains("could be covered"))
+    }
+
+    @Test
+    fun `an uncovered consumer names the revised source in the wording the request carries`() {
+        val consumptions = listOf(consumption(draw("SAL1", "SALL1", "4", "40.00")))
+        val fifoEntries = listOf(layer("STE2", "1", "15.00"))
+
+        val deliveryProblem = replay(consumptions, fifoEntries).problems.single()
+        val openingStockProblem = replay(consumptions, fifoEntries, RevisionSourceWording.OPENING_STOCK)
+            .problems.single()
+
+        assertTrue(deliveryProblem.description.endsWith(" of Sugar from this delivery."))
+        assertTrue(openingStockProblem.description.endsWith(" of Sugar from this opening stock."))
+        assertEquals(deliveryProblem.effect, openingStockProblem.effect)
     }
 
     @Test

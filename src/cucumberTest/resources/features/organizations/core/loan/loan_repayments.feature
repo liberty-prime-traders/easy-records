@@ -1,10 +1,12 @@
+@changes-modules
 Feature: Repaying a loan
   As an authenticated organization user
   I want to record repayments against a loan
   So that what the business still owes is always known
 
   Background:
-    Given a lender named "First Bank" exists
+    Given the module LOANS is active
+    And a lender named "First Bank" exists
     And a loan of "100.00" from the lender exists
 
   Scenario: A repayment lowers the outstanding amount and the cash account

@@ -15,5 +15,5 @@ data class OrganizationDto(
     val creationPassId: UUID? = null,
     val subdomain: String? = null,
     val schemaName: String? = null,
-    val timezone: String? = null
+    val timezone: String? = null,
 )

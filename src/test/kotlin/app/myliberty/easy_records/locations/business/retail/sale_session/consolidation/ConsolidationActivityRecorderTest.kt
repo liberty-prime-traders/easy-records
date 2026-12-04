@@ -210,8 +210,9 @@ class ConsolidationActivityRecorderTest {
             ReviewedProductLines.NONE,
         )
 
-        val sourceRow = succeededRows.single { it.second == SaleActivityAction.LINE_CONSOLIDATED }
-        assertEquals(setOf(sourceSaleId), sourceRow.first.saleIds)
+        val sourceRow = succeededRows.single {
+            it.second == SaleActivityAction.LINE_CONSOLIDATED && it.first.saleIds == setOf(sourceSaleId)
+        }
         assertEquals(
             mapOf(
                 SaleActivityDetail.PRODUCT to "Product",

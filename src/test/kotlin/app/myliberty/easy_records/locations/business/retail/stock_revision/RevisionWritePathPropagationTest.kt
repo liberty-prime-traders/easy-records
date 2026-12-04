@@ -16,6 +16,9 @@ class RevisionWritePathPropagationTest {
             .getAnnotation(TransactionalOnLocationSchema::class.java)
             .propagation
 
+    private fun classPropagationOf(serviceClass: Class<*>): Propagation =
+        serviceClass.getAnnotation(TransactionalOnLocationSchema::class.java).propagation
+
     @Test
     fun `every write of a revision joins the revisioner's transaction and cannot run alone`() {
         val mandatoryWrites = mapOf(
@@ -31,6 +34,20 @@ class RevisionWritePathPropagationTest {
                     Propagation.MANDATORY, propagationOf(serviceClass, methodName), "$serviceClass.$methodName"
                 )
             }
+        }
+    }
+
+    @Test
+    fun `the classes that run revision steps join the revisioner's transaction and cannot run alone`() {
+        val mandatoryClasses = listOf(
+            StockLayerReviser::class.java,
+            DeliveryLineStockReviser::class.java,
+            ConsumerCostRestatementPropagator::class.java,
+            RevisionCostPropagator::class.java,
+        )
+
+        mandatoryClasses.forEach { serviceClass ->
+            assertEquals(Propagation.MANDATORY, classPropagationOf(serviceClass), serviceClass.simpleName)
         }
     }
 }

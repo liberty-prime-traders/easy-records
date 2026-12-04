@@ -145,7 +145,7 @@ class StockTransferDispatchService(
             ReconciledTransferLine(
                 dispatchLineReferenceNumber = dispatchLine.requiredReference(),
                 productLabel = summary.label,
-                quantity = dispatchLine.wholeLineUserProvidedQuantity,
+                quantity = null,
                 unitId = dispatchLine.unitId,
                 baseUnitId = summary.baseUnitId,
                 conversionFactor = BaseUnitDisplay.conversionFactor(
@@ -153,7 +153,7 @@ class StockTransferDispatchService(
                 ),
                 unitCost = dispatchLine.unitCost,
                 totalCost = dispatchLine.costDispatched,
-                quantityReceived = null,
+                confirmed = false,
                 storageQuantity = dispatchLine.storageQuantityDispatched,
                 storageBreakdownText = breakdownByLocationProductId.getValue(dispatchLine.locationProductId)
                     .render(ExactQuantity.ofStorage(dispatchLine.storageQuantityDispatched))

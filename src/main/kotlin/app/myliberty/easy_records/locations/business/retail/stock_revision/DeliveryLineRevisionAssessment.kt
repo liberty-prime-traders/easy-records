@@ -7,15 +7,31 @@ import java.util.UUID
 
 data class DeliveryLineRevisionAssessment(
     val validatedDeliveryLineRevision: ValidatedDeliveryLineRevisionDto,
-    val quantityBreakdown: QuantityBreakdown,
-    val replayResult: ReplayResult,
-    val reservationShortfall: ReservationShortfall?,
-    val replacementStockEntryId: UUID? = null,
+    val layerRevisionAssessment: LayerRevisionAssessment,
 ) {
-    val reservationProblems: List<BlockingProblem> = reservationShortfall?.blockingProblems ?: emptyList()
-    val blockingProblems: List<BlockingProblem> = buildList {
-        addAll(validatedDeliveryLineRevision.problems)
-        addAll(replayResult.problems)
-        addAll(reservationProblems)
+    val quantityBreakdown: QuantityBreakdown get() = layerRevisionAssessment.quantityBreakdown
+    val replayResult: ReplayResult get() = layerRevisionAssessment.replayResult
+    val replacementStockEntryId: UUID? get() = layerRevisionAssessment.replacementStockEntryId
+    val reservationProblems: List<BlockingProblem> get() = layerRevisionAssessment.reservationProblems
+    val blockingProblems: List<BlockingProblem> =
+        validatedDeliveryLineRevision.problems + layerRevisionAssessment.blockingProblems
+
+    companion object {
+        fun of(
+            validatedDeliveryLineRevision: ValidatedDeliveryLineRevisionDto,
+            quantityBreakdown: QuantityBreakdown,
+            replayResult: ReplayResult,
+            reservationShortfall: ReservationShortfall?,
+            replacementStockEntryId: UUID? = null,
+        ) = DeliveryLineRevisionAssessment(
+            validatedDeliveryLineRevision,
+            LayerRevisionAssessment(
+                quantityBreakdown = quantityBreakdown,
+                replayResult = replayResult,
+                reservationShortfall = reservationShortfall,
+                replacementStockEntryId = replacementStockEntryId,
+                replacementStorageQuantity = validatedDeliveryLineRevision.replacementStorageQuantity,
+            )
+        )
     }
 }

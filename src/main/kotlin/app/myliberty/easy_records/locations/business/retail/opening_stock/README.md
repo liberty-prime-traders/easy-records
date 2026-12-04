@@ -4,7 +4,7 @@ Lets a location declare the starting quantity/cost for a product's stock
 when it is first set up in the system. `opening_stock` rows are
 **declare-once, immutable** — one row per `locationProductId`
 (`uq_opening_stock_location_product_id`), never corrected in place and
-never re-declared. There is no "re-declare" flow.
+never re-declared. A wrong declaration is corrected by a stock revision (below), which leaves the row as the original declaration.
 
 This mirrors `organizations/business/core/opening_balance`'s shape (an
 append-only declaration entity that fans out into a Kafka event for
@@ -14,17 +14,15 @@ its own durable ledger — `stock/StockEntryEntity` /
 correctable or queried for "current" state; that lives in `stock/` like
 every other movement.
 
-## Fixing a wrong declaration
+## Revising a declaration
 
-If an opening stock declaration turns out to be wrong, it is **not**
-corrected here. It's fixed the same way any other stock error is: a
-stock adjustment (`stock_adjustment/`, `MovementType.STOCK_ADJUSTMENT_INCREASE` /
-`STOCK_ADJUSTMENT_DECREASE`). An adjustment lot is created with `priority = 0`, the way
-`PurchaseDeliveryStockUpdater` and `OpeningStockStockUpdater` do, so it is ordered by creation time rather than
-relative to the original opening-stock lot. Making `opening_stock` itself correctable was tried and reverted
-— it required drawing down/topping up the original lot via signed
-deltas with no real way to express priority for the correction, which is
-exactly the adjustment feature's job, not this one's.
+A declaration that turns out to be wrong is revised through `stock_revision` (`OpeningStockRevisionInitiator`, see that README):
+the layer it created is replaced by one with the corrected quantity, unit and cost, and the sales and stock adjustments that
+drew from it are restated. The `opening_stock` row is not touched. Its figures are the original declaration; the current figures are
+the current layer's, which `OpeningStockAmountsFetcher` reads through `stock/api/read/CurrentOpeningStockLayerFetcher` (quantity is the
+layer's storage size over the movement's unit size, cost is the layer's `batch_cost`). `OpeningStockService.getAll` and the product rollup show
+the current figures. A small correction that leaves no consumer to restate is still a revision; the stock adjustment categories are for
+stock that really changed, not for a wrong count at set-up.
 
 ## Why a separate table at all
 
@@ -38,11 +36,9 @@ cost. `OpeningStockEntity` exists alongside them purely to:
   `storage_units_per_user_provided_qty_unit` (the unit's size in the product's storage unit, captured at declaration, which also rejects a
   unit outside the product's unit group) beside `total_cost`, the declaration's exact line total rounded once to cents.
   A line's `unitCost` may be priced per a different unit than the quantity (`costUnitId`, a cost quoted per carton for stock
-  counted in pieces), so it is turned into `total_cost` at declaration (`OpeningStockService.toTotalCost`) and neither the cost
-  unit nor its size is stored. Storing the total also keeps a ledger reissue stable if a unit's size is edited later. The unit
-  cost the API returns is `total_cost / quantity` per `unit_id` at scale 4 (`OpeningStockEntity.unitCost()`), a display
-  figure that need not round-trip to what was typed.
-  `OpeningStockAmountsFetcher` returns the unit with the quantity.
+  counted in pieces), so it is turned into `total_cost` at declaration (`OpeningStockCosting.totalCostOf`) and neither the cost
+  unit nor its size is stored. Storing the total also keeps a ledger reissue stable if a unit's size is edited later. The
+  responses carry no quantity, unit or unit cost, only the `breakdown` text and `totalCost` of the current layer.
 - Carry its own `HasReferenceEntity` reference number, which becomes both
   `StockEntryEntity.documentReference` (idempotency, with a null `detailReference`: an opening stock has no line
   reference) and the Kafka event's `sourceReferenceNumber` for ledger posting / DLT
@@ -100,10 +96,10 @@ cost. `OpeningStockEntity` exists alongside them purely to:
 
 `OpeningStockEndpoint` (`secured/opening-stock`):
 
-- `POST` (body: `lines: [{locationProductId, quantity, unitId, unitCost, costUnitId?}]`)
+- `POST` (body: `lines: [{locationProductId, quantity, quantityUnitId, unitCost, costUnitId?}]`)
   → `OpeningStockService.declareInitialStock`. Response is
-  `List<OpeningStockResponseDto>` — `referenceNumber`, `locationProductId`,
-  `productLabel`, `quantity`, `unitId`, `unitCost` (derived, see above), `declaredBy`, `declaredAt`.
+  `List<OpeningStockResponseDto>` — `id` (the revise request's `openingStockId`), `referenceNumber`, `locationProductId`,
+  `productLabel`, `breakdown` (the current layer's quantity rendered in the product's units), `totalCost` (the current layer's batch cost), `declaredBy`, `declaredAt`.
 - `POST bulk` (body: `[{locationProductReferenceNumber, quantity, unitCode, unitCost?, costUnitCode?, defaultSalePrice}]`)
   → `OpeningStockBulkService.bulkDeclareInitialStock`. Same response as `POST`. Resolves each row's product
   reference number (`LocationProductDataFetcher.findIdsByReferenceNumbers`) and unit codes — `unitCode` and the optional
@@ -115,6 +111,9 @@ cost. `OpeningStockEntity` exists alongside them purely to:
   declaration succeeds (skipped when every row is zero), writes each row's `defaultSalePrice`
   to its location product via `LocationProductService.updateDefaultSalePrices` (one batched write). Everything runs in one location transaction, so a
   failed declaration leaves no price changed.
+- `POST revisions/preview` and `POST revisions` (body: `{openingStockId, quantity, quantityUnitId, unitCost, costUnitId?, reason}`)
+  → `OpeningStockRevisionPreviewer.preview` and `OpeningStockRevisionInitiator.initiateOpeningStockRevision`; the second returns the
+  declaration with its current figures.
 - `GET` → `OpeningStockService.getAll` (all declarations for the current
   location, used by the UI to grey out products that already have an
   opening stock).
@@ -124,14 +123,13 @@ Both are thin delegators; all validation/locking/posting logic lives in
 
 ## Rollup onto `LocationProductResponseDto`
 
-`location_product`'s `LocationProductEnricher` surfaces
-`openingStockQuantity`/`openingStockUnitCost` (both nullable — absent
-means never declared) on every `LocationProductResponseDto`, the same
-way `stockBalance` is rolled up there today. Quantities are shown in the product's base unit (rounded down, from the
-exact storage figure), with `stockBalanceBreakdown` / `openingStockBreakdown` texts alongside. It does **not** call
-`OpeningStockService` to get them — it depends on
-`OpeningStockAmountsFetcher`, a separate, dependency-free bean that only
-wraps `OpeningStockRepository.findByLocationProductIdIn`.
+`location_product`'s `LocationProductEnricher` surfaces `openingStockBreakdown` (nullable — absent means never declared) on every
+`LocationProductResponseDto`, next to `stockBalanceBreakdown`. The text is the current layer's exact storage quantity rendered in the
+product's units, written by `OpeningStockAmountsFetcher.getCurrentByProductId`, so the enricher does no opening stock arithmetic. The same response carries `openingStockId` and `openingStockTotalCost` (the current layer's batch cost) come from the same `OpeningStockAmountsFetcher.getCurrentByProductId` call; `openingStockId` is the id a revise request needs. It
+does **not** call `OpeningStockService` to get it — it depends on
+`OpeningStockAmountsFetcher`, a separate bean that reads
+`OpeningStockRepository.findByLocationProductIdIn`, the current layers and `QuantityBreakdownFactory`, and depends on nothing in
+`location_product`. The caller passes each product's base unit id, which the fetcher cannot look up without that dependency.
 
 This split exists to dodge a Spring circular-bean dependency, the exact
 trap `organizations/business/core/opening_balance/README.md` describes for

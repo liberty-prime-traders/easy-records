@@ -9,6 +9,9 @@ import com.tngtech.archunit.lang.ArchRule
 import com.tngtech.archunit.lang.ConditionEvents
 import com.tngtech.archunit.lang.SimpleConditionEvent
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
+import app.myliberty.easy_records.util.annotations.CoreEndpoint
+import app.myliberty.easy_records.util.annotations.RequiresModule
+import org.springframework.web.bind.annotation.RestController
 
 @AnalyzeClasses(packages = ["app.myliberty.easy_records"])
 class ArchitectureTest {
@@ -19,6 +22,19 @@ class ArchitectureTest {
     val domainsShouldBeSelfContained: ArchRule = classes()
         .that(areNonServiceDomainClasses())
         .should(onlyBeAccessedFromOwnDomainOrOutsideBusiness())
+
+    // ModuleGateInterceptor only reads annotations: a controller without one would be served to every organization.
+    @ArchTest
+    val everyControllerShouldCarryExactlyOneClassLevelModuleGate: ArchRule = classes()
+        .that().areAnnotatedWith(RestController::class.java)
+        .and().resideInAnyPackage("app.myliberty.easy_records.locations..", "app.myliberty.easy_records.organizations..")
+        .should(carryExactlyOneModuleGate())
+
+    // A method-level requirement only adds to a gate, so it cannot open a core endpoint further.
+    @ArchTest
+    val coreEndpointsShouldNotCarryMethodLevelModuleGates: ArchRule = classes()
+        .that().areAnnotatedWith(CoreEndpoint::class.java)
+        .should(notCarryMethodLevelModuleGates())
 
     @ArchTest
     val everyDomainShouldBeInExactlyOneProductTag: ArchRule = classes()
@@ -72,6 +88,26 @@ class ArchitectureTest {
                 .forEach { call ->
                     events.add(SimpleConditionEvent.violated(call, "${call.description} rounds directly; use a Decimals scale"))
                 }
+        }
+    }
+
+    private fun carryExactlyOneModuleGate() = object : ArchCondition<JavaClass>("carry exactly one of @RequiresModule or @CoreEndpoint on the class") {
+        override fun check(javaClass: JavaClass, events: ConditionEvents) {
+            val gateCount = listOf(
+                javaClass.isAnnotatedWith(RequiresModule::class.java),
+                javaClass.isAnnotatedWith(CoreEndpoint::class.java),
+            ).count { it }
+            if (gateCount != 1) {
+                events.add(SimpleConditionEvent.violated(javaClass, "${javaClass.name} has $gateCount class-level module gates"))
+            }
+        }
+    }
+
+    private fun notCarryMethodLevelModuleGates() = object : ArchCondition<JavaClass>("not carry @RequiresModule on a method") {
+        override fun check(javaClass: JavaClass, events: ConditionEvents) {
+            javaClass.methods.filter { it.isAnnotatedWith(RequiresModule::class.java) }.forEach {
+                events.add(SimpleConditionEvent.violated(it, "${it.fullName} opens a core endpoint with a method-level gate"))
+            }
         }
     }
 

@@ -14,6 +14,8 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSes
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLoader
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionStore
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionUpdateFinalizer
+import app.myliberty.easy_records.organizations.business.core.contact.api.ContactService
+import app.myliberty.easy_records.util.enums.SystemContact
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -27,6 +29,7 @@ class SaleSessionHandler(
     private val pendingConsolidationPromoter: PendingConsolidationPromoter,
     private val saleActivityRecorder: SaleActivityRecorder,
     private val consolidationActivityRecorder: ConsolidationActivityRecorder,
+    private val contactService: ContactService,
 ) {
 
     @TransactionalOnLocationSchema
@@ -45,7 +48,11 @@ class SaleSessionHandler(
             val loadedSession = saleSessionLoader.loadFromSale(sessionId, sessionStartDto.saleId)
             return openNewSession(loadedSession, SaleActivityAction.SALE_OPENED)
         }
-        val newSession = saleSessionLoader.newSession(sessionId, sessionStartDto.contactId!!)
+        val contactId = sessionStartDto.contactId!!
+        if (contactId != SystemContact.WALK_IN.id) {
+            contactService.requireActiveCustomer(contactId)
+        }
+        val newSession = saleSessionLoader.newSession(sessionId, contactId)
         return openNewSession(newSession, SaleActivityAction.SALE_STARTED)
     }
 

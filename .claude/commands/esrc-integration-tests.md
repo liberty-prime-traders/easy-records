@@ -58,6 +58,16 @@ Feature names describe business behavior, not endpoints.
   existing row, a derived key) also asserts the stored value, so "reused" means the stored name is unchanged and no
   second row exists. Outlines and bulk imports follow the same rule.
 - Open every JSON doc string as `"""json` so the IDE colors it.
+- JSON that wraps across lines (payloads, expected records, doc strings) puts each `{`, `}`, `[` and `]` on its own line,
+  with the children indented one level. A one-line object stays on one line:
+
+  ```
+  {
+    "additions": [
+      {"locationProductId": "{{locationProductId:Milk}}", "quantityDispatched": 5}
+    ]
+  }
+  ```
 - Business data in the feature, never IDs. Reference created rows with `{{key}}` (latest) or `{{key->0}}`.
 - Named fixture values use the same braces with a kind and a name: `{{taxType:VAT}}`, `{{jurisdiction:Province}}`. The
   kind is a key, so a new kind is one entry in `TransientKey`.
@@ -89,6 +99,31 @@ organization user by default.
 - The reset is the expensive part. A feature whose scenarios are independent may carry `@shared-state`: the first scenario
   resets, the rest keep the data. Never tag a feature whose Background creates fixed-name data.
 
+### Protected state and the features that change it
+
+What a real organization has from the day it is created (its founder as organization admin and member, its modules) is
+protected from the reset, so the generic scenario starts with it and needs no step to rebuild it. Protected tables
+(`TestDatabaseCleaner.PROTECTED_TABLES`). Memberships are re-asserted before each scenario
+(`ensureDefaultMemberships`), which also undoes a scenario that ended one. The founder admin record is set once at
+startup, because only a tagged feature changes it.
+
+- Never let the generic case pay for a special one. A feature that changes protected state carries a tag, and an `@After`
+  hook restores the defaults for that feature only: `@changes-modules` (`ModuleStateSeeder.restoreDefaultModules`) and
+  `@changes-organization-admins` (`OrganizationAdminSeeder.restoreFounderAsOnlyAdmin`). Another protected table that
+  scenarios change gets its own tag and hook the same way.
+- Protecting a table is not enough on its own: rows a scenario adds survive into later scenarios and break exact-record
+  assertions there. Tag the culprit, restore in its `@After`, and write its expectations with the protected rows included
+  (a feature that adds an admin asserts the founder row plus the new one).
+- A fixture that only sets state does not go through an endpoint as an elevated user. `the module X is active` writes the
+  grant through `ModuleStateSeeder`, so it needs no token. Authenticate as the platform admin only when the endpoint or
+  permission is what the scenario tests, or when a platform-level fixture endpoint requires it. A fixture step that must
+  elevate runs through `AuthContext.runAsPlatformAdmin { }`, which puts the caller's token back; never end it with
+  `initialize()`.
+- Order matters when a step needs an elevated token: a location step resets the scenario's identity unless it restores
+  it, so authenticate after any step that does not.
+- A module the default organization lacks (`LOANS`, `TAXES`) is switched on with `Given the module X is active` in the
+  feature's Background, and the feature carries `@changes-modules`.
+
 ## Fixtures and steps
 
 - A fixture builder extends `FixtureBuilder<InsertDto>`, supplies `endpoint` and `defaultDto()`, and its step stores the
@@ -108,9 +143,33 @@ organization user by default.
   fixture by name (`a product named "Milk" exists`) is not a lookup and stays as it is.
 - To refer to a line created by a table step, name the row in an optional `line` column (`{{deliveryLineId:D1}}`,
   `{{deliveryLineReference:D1}}`); do not add a second step that fetches it back.
+- A line that a raw request creates is named by a step that adds it, with the placeholder of the product as its input:
+  `I add "{{locationProductId:Milk}}" to the draft transfer "{{transferReference}}" as line "M1" with quantity 5` names
+  the one new line, and later requests write `{{stockTransferLineReference:M1}}`. A step that finds a line by a product
+  name is a bare-name lookup: do not add one. Use a database match on `locationProductId` when a check only needs the
+  product, and `response contains details:` when it needs the line.
 - Pair two lists by key (`associateBy`, `getValue`), never `zip`; `.claude/instructions.md` forbids it.
 - A feature's name and comments describe its fixture and what it proves. They never cite a session, a manual script or
   a test number.
+
+## Request steps
+
+One generic step set sends every request (`RequestSteps`). The method is `GET|POST|PUT|DELETE|PATCH`, the path may carry
+`{{key}}` placeholders and a query string (`/path?key=value`).
+
+| Intent | Write | Notes |
+|--------|-------|-------|
+| Read | `I GET from /path` | Any method accepts `to`, `from` and `into`; the table gives the wording to use. |
+| Create or act | `I POST to /path` or `I POST to /path with payload:` | No payload for actions such as `/confirm`. |
+| Replace or update | `I PUT into /path with payload:` | |
+| Remove | `I DELETE from /path` or `I DELETE from /path with payload:` | A body is allowed when the endpoint takes one (`{"identity": ..., "voidReason": ...}`). |
+| Query parameters | `I GET from /path with query parameters:` plus a two-column table | `with matrix parameters:` appends `;key=value`. |
+| Race | `I POST to /path twice at the same time with payload:` | For concurrency and idempotency rules. |
+
+- Wording: GET from, POST to, PUT into, DELETE from.
+- The request under test is a raw step like these; setup uses the named fixture steps.
+- Read the status and body in the following `Then` steps; an `And I remember the response field "x" as "key"` right
+  after a request keeps a value for later placeholders.
 
 ## Sweep, don't patch
 
@@ -144,7 +203,7 @@ Report the sweep: the grep used, how many places, how many fixed.
 - Organization membership: the reset used to truncate `organization_user`, so the default organization user got 403 on
   member-gated endpoints (`isOrganizationMember`). The table is now protected and the initializer adds the membership
   (`OrganizationMembershipSeeder`). Platform admins are not members either. A step that needs a lookup the user cannot
-  make goes through a platform-admin endpoint, then restores the default user.
+  make goes through a platform-admin endpoint, then restores the caller's own token, not the default user.
 - A scenario that waits on Kafka asserts on state the consumer wrote, polled with Awaitility. A timeout has three
   suspects, in this order: the event left before the commit (publish only `AFTER_COMMIT`), a cache that lives outside
   the cache manager (the harness clears all through `CacheClearService`), the consumer threw (read its log first).
@@ -202,7 +261,7 @@ anything under 8/10 before it runs, and write the score in the final message
 | 5 | Business data in the feature, named fixtures, no ids, no SQL setup | `grep -n 'INSERT\|UPDATE' <feature>` finds SQL setup. |
 | 6 | Tables hold only varying values; outline rows differ in kind, none repeat a branch | Read each Examples table. |
 | 7 | Nothing a unit test already covers; no unauthenticated-403 scenario | `find src/test -ipath '*<domain>*'`; `grep -n 403 <feature>` finds the unauthenticated case. |
-| 8 | Formatting: `"""json` doc strings, no line over 125 columns | The two commands below. |
+| 8 | Formatting: `"""json` doc strings, wrapped JSON with each brace on its own line, no line over 125 columns | The two commands below, then read each wrapped doc string. |
 | 9 | Harness assumptions hold (see Gotchas) | Read the list and tick each that applies. |
 | 10 | Asynchronous scenarios poll state the consumer wrote and name what could race | Awaitility on the written state, with the three timeout suspects in Gotchas in mind. |
 
@@ -262,6 +321,6 @@ Run the touched feature files (from the IDE), then their folder, then the whole 
 editing. Both lanes split the features among parallel workers and set their own tag expression (`not @ignore`).
 
 ```bash
-./scripts/cucumber.sh folder <path under features> 4
+./scripts/cucumber.sh folder <path under features>[,<path>...] 4
 ./scripts/cucumber.sh regression
 ```

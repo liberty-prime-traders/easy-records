@@ -12,6 +12,7 @@ import app.myliberty.easy_records.locations.business.retail.supplier_payment.api
 import app.myliberty.easy_records.locations.business.retail.supplier_payment.api.SupplierPaymentDataFetcher
 import app.myliberty.easy_records.locations.business.retail.supplier_payment.api.SupplierPaymentResponseDto
 import app.myliberty.easy_records.locations.business.retail.supplier_payment.api.SupplierPaymentService
+import app.myliberty.easy_records.organizations.business.core.contact.api.ContactService
 import app.myliberty.easy_records.support.anyNonNull
 import app.myliberty.easy_records.util.business.PositiveMoney
 import app.myliberty.easy_records.util.enums.PaymentStatus
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito.doAnswer
+import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.never
@@ -47,6 +49,7 @@ class PurchaseBulkPaymentServiceTest {
   private val purchasePaymentCeilingService = mock(PurchasePaymentCeilingService::class.java)
   private val supplierPaymentDataFetcher = mock(SupplierPaymentDataFetcher::class.java)
   private val supplierPaymentService = mock(SupplierPaymentService::class.java)
+  private val contactService = mock(ContactService::class.java)
 
   private val purchaseBulkPaymentService = PurchaseBulkPaymentService(
     purchaseDataFetcher,
@@ -54,7 +57,8 @@ class PurchaseBulkPaymentServiceTest {
     PurchaseBulkPaymentPlanner(purchaseRepository, purchasePaymentCeilingService, supplierPaymentDataFetcher),
     supplierPaymentService,
     supplierPaymentDataFetcher,
-    purchasePaymentCeilingService
+    purchasePaymentCeilingService,
+    contactService
   )
 
 
@@ -132,6 +136,30 @@ class PurchaseBulkPaymentServiceTest {
 
   private fun appliedPurchaseIds(purchaseBulkPaymentResponseDtos: List<PurchaseBulkPaymentResponseDto>) =
     purchaseBulkPaymentResponseDtos.filter { it.appliedAmount.signum() > 0 }.map { it.id }
+
+  @Test
+  fun `a bulk payment checks that the supplier is an active supplier`() {
+    val purchase = stubPurchase(january)
+    givenFetched(purchase)
+
+    record(listOf(purchase), "100.00")
+
+    verify(contactService).requireActiveSupplier(supplierId)
+  }
+
+  @Test
+  fun `a bulk payment to a contact that is not a supplier is rejected before any purchase is locked`() {
+    val purchase = stubPurchase(january)
+    givenFetched(purchase)
+    doThrow(LibertyGenericException("Contact Ada is not a supplier"))
+      .`when`(contactService).requireActiveSupplier(supplierId)
+
+    val exception = assertThrows<LibertyGenericException> { record(listOf(purchase), "100.00") }
+
+    assertEquals("Contact Ada is not a supplier", exception.message)
+    verify(purchaseDataFetcher, never()).lockPurchase(anyNonNull())
+    verifyNothingRecorded()
+  }
 
   @Test
   fun `allocates the earliest recorded purchase first, in the order the load lists them`() {

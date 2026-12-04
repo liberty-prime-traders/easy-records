@@ -1,10 +1,12 @@
+@changes-modules
 Feature: Voiding loans and repayments
   As an authenticated organization user
   I want to void a wrong loan or repayment
   So that corrections reverse the ledger without losing the record
 
   Background:
-    Given a lender named "First Bank" exists
+    Given the module LOANS is active
+    And a lender named "First Bank" exists
     And a loan of "100.00" from the lender exists
 
   Scenario: Voiding a loan takes the whole amount back out of loans payable and cash

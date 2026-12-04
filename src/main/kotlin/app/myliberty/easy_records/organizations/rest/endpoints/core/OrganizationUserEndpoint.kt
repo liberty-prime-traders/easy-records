@@ -13,7 +13,9 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
+import app.myliberty.easy_records.util.annotations.CoreEndpoint
 
+@CoreEndpoint
 @RestController
 @RequestMapping("secured/organization-users")
 class OrganizationUserEndpoint(private val organizationUserService: OrganizationUserService) {

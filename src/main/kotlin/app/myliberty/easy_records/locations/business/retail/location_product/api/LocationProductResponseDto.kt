@@ -26,10 +26,9 @@ data class LocationProductResponseDto(
   val lastPurchasePrice: BigDecimal?,
   @field:JsonSerialize(using = StripZeroesAndRound::class)
   val stockBalance: BigDecimal,
-  @field:JsonSerialize(using = StripZeroesAndRound::class)
-  val openingStockQuantity: BigDecimal? = BigDecimal.ZERO,
-  @field:JsonSerialize(using = StripZeroesAndRound::class)
-  val openingStockUnitCost: BigDecimal?,
   val stockBalanceBreakdown: String? = null,
-  val openingStockBreakdown: String? = null
+  val openingStockBreakdown: String? = null,
+  val openingStockId: UUID? = null,
+  @field:JsonSerialize(using = StripZeroesAndRound::class)
+  val openingStockTotalCost: BigDecimal? = null
 )

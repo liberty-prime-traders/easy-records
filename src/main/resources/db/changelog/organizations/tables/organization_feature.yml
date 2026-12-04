@@ -67,3 +67,71 @@ databaseChangeLog:
       rollback:
         - dropTable:
             tableName: organization_feature
+
+  - changeSet:
+      id: drop-org-organization-feature-table
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: organization_feature
+      changes:
+        - dropTable:
+            tableName: organization_feature
+      rollback:
+        - createTable:
+            tableName: organization_feature
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  defaultValueComputed: ${uuid_function}
+                  constraints:
+                    primaryKey: true
+
+              - column:
+                  name: created_by_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: organization_feature_created_by_id_notnull
+
+              - column:
+                  name: created_on
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: organization_feature_created_on_notnull
+
+              - column:
+                  name: feature_code
+                  type: nvarchar2(50)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: organization_feature_feature_code_notnull
+                    unique: true
+                    uniqueConstraintName: uq_organization_feature_feature_code
+
+              - column:
+                  name: status
+                  type: nvarchar2(20)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: organization_feature_status_notnull
+
+              - column:
+                  name: enabled_on
+                  type: timestamptz
+
+              - column:
+                  name: enabled_by
+                  type: uuid
+
+              - column:
+                  name: disabled_on
+                  type: timestamptz
+
+              - column:
+                  name: disabled_by
+                  type: uuid

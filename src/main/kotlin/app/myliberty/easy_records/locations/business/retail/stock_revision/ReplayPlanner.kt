@@ -19,7 +19,8 @@ class ReplayPlanner(
     fun planReplayForExecution(
         consumptionsOnReplacedLayer: List<StockEntryConsumption>,
         stockRevisionReferenceNumber: String,
-        quantityBreakdown: QuantityBreakdown
+        quantityBreakdown: QuantityBreakdown,
+        sourceWording: RevisionSourceWording = RevisionSourceWording.DELIVERY
     ): List<ConsumerReplayPlan> {
         if (consumptionsOnReplacedLayer.isEmpty()) return emptyList()
         val locationProductId = consumptionsOnReplacedLayer.first().locationProductId
@@ -27,7 +28,8 @@ class ReplayPlanner(
             consumptionsOnReplacedLayer,
             stockEntryFetcher.findWithStockLeftInDrawOrder(locationProductId),
             stockRevisionReferenceNumber,
-            quantityBreakdown
+            quantityBreakdown,
+            sourceWording
         )
         BlockedChangeException.throwIfAny(replayResult.problems)
         return replayResult.consumerReplayPlans
@@ -37,7 +39,8 @@ class ReplayPlanner(
         consumptionsOnReplacedLayer: List<StockEntryConsumption>,
         fifoEntriesAvailableForConsumption: List<StockEntryFifoDto>,
         stockRevisionReferenceNumber: String,
-        quantityBreakdown: QuantityBreakdown
+        quantityBreakdown: QuantityBreakdown,
+        sourceWording: RevisionSourceWording = RevisionSourceWording.DELIVERY
     ): ReplayResult {
         if (consumptionsOnReplacedLayer.isEmpty()) return ReplayResult(emptyList(), emptyList())
         val locationProductId = consumptionsOnReplacedLayer.first().locationProductId
@@ -51,7 +54,8 @@ class ReplayPlanner(
                     ).getValue(locationProductId).productName,
                     quantityBreakdown = quantityBreakdown,
                     fifoEntriesAvailableForConsumption = fifoEntriesAvailableForConsumption,
-                )
+                ),
+                sourceWording = sourceWording
             )
         )
     }

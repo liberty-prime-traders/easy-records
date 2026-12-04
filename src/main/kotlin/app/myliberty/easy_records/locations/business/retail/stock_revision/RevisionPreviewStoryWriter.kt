@@ -20,7 +20,8 @@ object RevisionPreviewStoryWriter {
         reservationProblems: List<BlockingProblem>,
         quantityBreakdown: QuantityBreakdown,
         replacementStockEntryId: UUID?,
-        adjustmentCostChangeByReference: Map<String, AdjustmentCostChange>
+        adjustmentCostChangeByReference: Map<String, AdjustmentCostChange>,
+        wording: RevisionSourceWording = RevisionSourceWording.DELIVERY,
     ): List<RevisionPreviewItemDto> {
         if (replayResult.problems.isNotEmpty()) {
             return replayResult.problems.map { blockingItem(it) }.sortedBy { it.documentReference }
@@ -28,7 +29,9 @@ object RevisionPreviewStoryWriter {
         val blockingItems = reservationProblems.map { blockingItem(it) }
         val costChangeItems = replayResult.consumerReplayPlans
             .filter { it.oldCost.compareTo(it.newCost) != 0 }
-            .map { costChangeItem(it, quantityBreakdown, replacementStockEntryId, adjustmentCostChangeByReference) }
+            .map {
+                costChangeItem(it, quantityBreakdown, replacementStockEntryId, adjustmentCostChangeByReference, wording)
+            }
         return (blockingItems + costChangeItems).sortedWith(compareBy({ it.severity }, { it.documentReference }))
     }
 
@@ -75,30 +78,32 @@ object RevisionPreviewStoryWriter {
     private fun whyTheCostMoved(
         consumerReplayPlan: ConsumerReplayPlan,
         quantityBreakdown: QuantityBreakdown,
-        replacementStockEntryId: UUID?
+        replacementStockEntryId: UUID?,
+        wording: RevisionSourceWording
     ): String? {
         if (replacementStockEntryId == null) return null
         val (takesFromReplacement, takesFromOtherDeliveries) =
             consumerReplayPlan.plannedTakes.partition { it.stockEntryId == replacementStockEntryId }
-        if (takesFromOtherDeliveries.isEmpty()) return "All of it is priced at this delivery's revised cost."
+        if (takesFromOtherDeliveries.isEmpty()) return "All of it is priced at ${wording.thisSource}'s revised cost."
         val quantityFromOtherDeliveries = quantityBreakdown.render(
             takesFromOtherDeliveries.fold(ExactQuantity.ZERO) { total, take -> total + take.storageQuantity }
         )
         if (takesFromReplacement.isEmpty()) {
-            return "This delivery has none of it left, so all of it is priced from other deliveries at their own cost."
+            return "${wording.thisSourceCapitalized} has none of it left, so all of it is priced from ${wording.otherSources} at their own cost."
         }
         val quantityFromReplacement = quantityBreakdown.render(
             takesFromReplacement.fold(ExactQuantity.ZERO) { total, take -> total + take.storageQuantity }
         )
-        return "This delivery covers only $quantityFromReplacement of it at its revised cost; the other " +
-            "$quantityFromOtherDeliveries is priced from other deliveries at their own cost."
+        return "${wording.thisSourceCapitalized} covers only $quantityFromReplacement of it at its revised cost; the other " +
+            "$quantityFromOtherDeliveries is priced from ${wording.otherSources} at their own cost."
     }
 
     private fun costChangeItem(
         consumerReplayPlan: ConsumerReplayPlan,
         quantityBreakdown: QuantityBreakdown,
         replacementStockEntryId: UUID?,
-        adjustmentCostChangeByReference: Map<String, AdjustmentCostChange>
+        adjustmentCostChangeByReference: Map<String, AdjustmentCostChange>,
+        wording: RevisionSourceWording
     ): RevisionPreviewItemDto {
         val fifoConsumptionRequest = consumerReplayPlan.fifoConsumptionRequest
         val consumerLabel = StockConsumerLabel.of(fifoConsumptionRequest.movementType)
@@ -112,19 +117,19 @@ object RevisionPreviewStoryWriter {
             adjustmentCostChangeByReference[fifoConsumptionRequest.documentReference]?.netProfitChange()
         }
         val costChangeText = if (isSale) {
-            "Cost of goods sold goes from $oldCostText to $newCostText for the $quantityText taken from this delivery."
+            "Cost of goods sold goes from $oldCostText to $newCostText for the $quantityText taken from ${wording.thisSource}."
         } else {
-            "The cost of the $quantityText taken from this delivery goes from $oldCostText to $newCostText."
+            "The cost of the $quantityText taken from ${wording.thisSource} goes from $oldCostText to $newCostText."
         }
         val effect = listOfNotNull(
-            costChangeText, whyTheCostMoved(consumerReplayPlan, quantityBreakdown, replacementStockEntryId)
+            costChangeText, whyTheCostMoved(consumerReplayPlan, quantityBreakdown, replacementStockEntryId, wording)
         ).joinToString(" ")
         return RevisionPreviewItemDto(
             severity = RevisionPreviewSeverity.NOTE,
             documentReference = listOfNotNull(
                 fifoConsumptionRequest.documentReference, fifoConsumptionRequest.detailReference
             ).joinToString("/"),
-            description = "$consumerLabel that took $quantityText from this delivery.",
+            description = "$consumerLabel that took $quantityText from ${wording.thisSource}.",
             effect = effect,
             netProfitChange = netProfitChange,
         )

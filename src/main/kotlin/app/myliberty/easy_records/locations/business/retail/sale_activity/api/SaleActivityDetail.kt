@@ -23,7 +23,7 @@ enum class SaleActivityDetail(val key: String, val layout: SaleActivityDetailLay
     COMBINED_WITH("combinedWith", BLOCK),
     DISTRIBUTION("distribution", BLOCK),
     REASON("reason", BLOCK),
-    ;
+    BACKFILLED("backfilled", INLINE);
 
     companion object {
         private val BY_KEY = entries.associateBy { it.key }

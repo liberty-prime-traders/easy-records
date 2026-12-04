@@ -30,3 +30,12 @@ databaseChangeLog:
               - column:
                   name: reference_number
                   valueComputed: ${table_registry_ref}
+
+  - changeSet:
+      id: delete-entry-for-organization-feature-from-table-registry
+      author: ezra
+      labels: 2.0.0
+      changes:
+        - delete:
+            tableName: table_registry
+            where: table_name = 'organization_feature'

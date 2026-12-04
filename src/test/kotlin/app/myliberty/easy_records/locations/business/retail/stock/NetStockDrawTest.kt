@@ -51,7 +51,7 @@ class NetStockDrawTest {
     }
 
     @Test
-    fun `a sale revised twice reverses only what still sits on the live layer`() {
+    fun `a sale revised twice reverses only what still sits on the current layer`() {
         val firstLayerId = UUID.randomUUID()
         val secondLayerId = UUID.randomUUID()
         val thirdLayerId = UUID.randomUUID()

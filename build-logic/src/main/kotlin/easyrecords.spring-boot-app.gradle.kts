@@ -27,3 +27,11 @@ jib {
 afterEvaluate {
     jib.to.tags = setOf(version.toString())
 }
+
+// Jib 3.5.4 keeps a DefaultProject reference in its task and parameter objects, so the configuration cache cannot store
+// them (jib issue GoogleContainerTools/jib#3132, open). Opt the jib tasks out so the cache is skipped for them, not broken.
+tasks.configureEach {
+    if (name == "jib" || name == "jibDockerBuild" || name == "jibBuildTar") {
+        notCompatibleWithConfigurationCache("Jib 3.5.4 cannot serialize its project reference, see GoogleContainerTools/jib#3132")
+    }
+}

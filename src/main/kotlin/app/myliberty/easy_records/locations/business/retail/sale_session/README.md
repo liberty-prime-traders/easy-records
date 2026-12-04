@@ -39,6 +39,13 @@ Internal collaborators (do not call from outside `sale_session`):
   and removes lines (releasing the stock hold of a saved one); `SaleSessionLineHandler` decides the order
 - `SaleSessionLineActivityRecorder` — diffs the lines before and after a change and writes the line added, quantity
   changed, unit changed, removed and restored activity rows
+- `SaleSessionLineHandler.applyLineChanges` is one route that can refuse for several reasons, so each step tags its
+  `SaleFailure` with its own action (`LINE_ADDED` for an addition or the add-line guard, `LINE_QUANTITY_CHANGED` for updates,
+  `LINE_REMOVED` for removals) through `withActionIfUnset`; the route's `@RecordsSaleActivity` action is only the fallback for
+  a failure that names none
+- A refusal a user can cause must be a `SaleFailure` with a code, or the activity log records it as `UNEXP`.
+  `SaleFiscalPeriodGuard` (`sale_activity/api`) turns a date with no open fiscal period into
+  `SaleFailureCode.Sale.NO_OPEN_FISCAL_PERIOD`; `FiscalPeriodService.requireOpenForDate` is core and throws a plain exception
 - `SaleSessionLoader` — `loadFromSale` rehydrates an existing `SaleEntity` into
   the session shape via `DomainToSessionMapper`; `newSession` mints a fresh
   empty session
@@ -65,7 +72,7 @@ sale/         → knows nothing about sale_session (convention)
 three per-line storage quantities (`storageQuantityOnHand`, `storageQuantityReserved`,
 `storageQuantityAvailable`), held exact and unrounded; the response derives its `quantityOnHand` / `quantityReserved` /
 `quantityAvailable` (product base unit) from them. It calls `StockAvailabilityFetcher.fetch` (shared with
-`LocationProductForSaleAssembler` and `stock_transfer`'s
+`LocationProductWithAvailabilityAssembler` and `stock_transfer`'s
 `ReconciledTransferLineFetcher.draftLines`) for the sale-agnostic baseline —
 on-hand balance netted against the **total** of live reservations, no
 exclusion — then separately calls `StockReserver.loadReservationBreakdown`
@@ -266,6 +273,8 @@ the timestamp. This is what drives `SaleSessionSummaryDto.activeUser`.
 
 | When           | Who                      | What                                                                                                                                                                                                                                                                                                                |
 |----------------|--------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Every request  | `ModuleGateInterceptor` | The location holds the `SALES` module. `SaleSessionEndpoint` carries `@RequiresModule(Module.SALES)`, so a `STORE` location cannot start, edit, consolidate or void a session. |
+| Line addition  | `SaleSessionLineChangeApplier` | The product is active and has a default sale price (`SaleFailureCode.Line.NO_DEFAULT_PRICE`). `search-for-sale` hides unpriced products, but a client can send any location product id, so the line itself is checked. |
 | Every mutation | `SaleSessionValidator`   | Positive quantities, no duplicate products, valid adjustment line refs, adjustment reason + direction valid, positive payments, every line total, adjustment amount, the subtotal and the sale total within `Decimals.MAXIMUM_TRANSACTION_AMOUNT`, line + order discount ceilings                                                                                                                                                      |
 | Save Draft     | `DraftSalePersister`     | If any payments in the input, future-date guard + fiscal period open; stock availability for requested quantities (`SaleValidator.guardSufficientStockForSale`); optimistic `@Version` check on `SaleEntity` (existing sales only). Note: drafts do NOT enforce a payments-within-payable-total ceiling.              |
 | Confirm        | `ConfirmedSalePersister` | At least one line (enforced upstream by `SaleSessionValidator.guardNonEmptyLines`); future-date guard; fiscal period open; walk-in full coverage (enforced upstream); payments within payable total (enforced upstream); stock availability for requested quantities (`SaleValidator.guardSufficientStockForSale`); FIFO stock consumption; optimistic `@Version` check on `SaleEntity` (existing sales only). |

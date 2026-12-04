@@ -1,7 +1,7 @@
 # loan
 
 Money the organization borrows from a contact (an owner, a bank, a relative), recorded as a liability, and repayments
-made against a specific loan. Organization schema; every endpoint requires the `CHART_OF_ACCOUNTS` feature
+made against a specific loan. Organization schema; every endpoint requires the `LOANS` module
 (`secured/loans`). The shape mirrors an expense and its payments: the loan is the document, repayments are payments
 against it, and every void is its own append-only row.
 

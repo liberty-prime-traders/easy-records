@@ -48,6 +48,9 @@ import org.mockito.ArgumentMatchers.anyCollection
 import org.mockito.ArgumentMatchers.anyIterable
 import org.mockito.Mockito.`when`
 import org.mockito.Mockito.doAnswer
+import org.mockito.Mockito.doThrow
+import app.myliberty.easy_records.locations.business.retail.stock_transfer.ReconciledTransferLine
+import app.myliberty.easy_records.support.anyNonNull
 import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.mockingDetails
@@ -135,6 +138,108 @@ class StockTransferDispatchServiceTest {
         SessionContextProvider.clear()
     }
 
+    private fun givenSingleLineDraft(dispatchId: UUID, locationProductId: UUID, orgProductId: UUID, baseUnitId: UUID) {
+        val dispatchEntity = StockTransferDispatchEntity(orderReferenceNumber)
+            .also { it.id = dispatchId; it.referenceNumber = "DISPATCH-1" }
+        `when`(stockTransferOrderDataFetcher.getByReferenceNumber(orderReferenceNumber))
+            .thenReturn(order(StockTransferStatus.DRAFT))
+        `when`(stockTransferDraftDispatchFetcher.requireDraftDispatch(orderReferenceNumber)).thenReturn(dispatchEntity)
+        `when`(stockTransferDraftLineRepository.findByStockTransferDispatchId(dispatchId)).thenReturn(
+            listOf(
+                StockTransferDraftLineEntity(
+                    stockTransferDispatchId = dispatchId,
+                    locationProductId = locationProductId,
+                    userProvidedQuantity = BigDecimal("30.0000"),
+                    unitId = baseUnitId,
+                    storageUnitsPerUserProvidedUnit = 1L
+                )
+            )
+        )
+        `when`(locationProductDataFetcher.getOrgProductIds(listOf(locationProductId)))
+            .thenReturn(mapOf(locationProductId to orgProductId))
+        `when`(locationProductDataFetcher.findSummaryByIds(listOf(locationProductId))).thenReturn(
+            mapOf(
+                locationProductId to LocationProductSummaryDto(
+                    locationProductId, "P-1", orgProductId, "Rice", "Grain", baseUnitId
+                )
+            )
+        )
+        `when`(locationService.getSchemaByLocationId(destinationLocationId)).thenReturn("loc-destination")
+    }
+
+    @Test
+    fun `dispatch is refused when the destination does not stock the product, and nothing is consumed`() {
+        val dispatchId = UUID.randomUUID()
+        val locationProductId = UUID.randomUUID()
+        val orgProductId = UUID.randomUUID()
+        val pieceId = UUID.randomUUID()
+        givenSingleLineDraft(dispatchId, locationProductId, orgProductId, pieceId)
+        `when`(stockTransferSchemaGateway.readBaseUnitIdsByOrgProductId(anyCollection())).thenReturn(emptyMap())
+        val unitConversionGraph = mock(UnitConversionGraph::class.java)
+        `when`(unitConversionGraphFacade.getOrLoad()).thenReturn(unitConversionGraph)
+        `when`(unitConversionGraph.getStorageUnitId(pieceId)).thenReturn(UUID.randomUUID())
+
+        val refusal = assertThrows(LibertyGenericException::class.java) {
+            stockTransferDispatchService.dispatch(orderReferenceNumber)
+        }
+
+        assertEquals("The destination location does not stock product $orgProductId", refusal.message)
+        verifyNoInteractions(stockTransferStockUpdater, stockTransferDispatchedHandlerForKafka)
+    }
+
+    @Test
+    fun `dispatch is refused when the destination counts the product in another storage unit, and nothing is consumed`() {
+        val dispatchId = UUID.randomUUID()
+        val locationProductId = UUID.randomUUID()
+        val orgProductId = UUID.randomUUID()
+        val sourceBaseUnitId = UUID.randomUUID()
+        val destinationBaseUnitId = UUID.randomUUID()
+        givenSingleLineDraft(dispatchId, locationProductId, orgProductId, sourceBaseUnitId)
+        `when`(stockTransferSchemaGateway.readBaseUnitIdsByOrgProductId(anyCollection()))
+            .thenReturn(mapOf(orgProductId to destinationBaseUnitId))
+        val unitConversionGraph = mock(UnitConversionGraph::class.java)
+        `when`(unitConversionGraphFacade.getOrLoad()).thenReturn(unitConversionGraph)
+        `when`(unitConversionGraph.getStorageUnitId(sourceBaseUnitId)).thenReturn(UUID.randomUUID())
+        `when`(unitConversionGraph.getStorageUnitId(destinationBaseUnitId)).thenReturn(UUID.randomUUID())
+
+        val refusal = assertThrows(LibertyGenericException::class.java) {
+            stockTransferDispatchService.dispatch(orderReferenceNumber)
+        }
+
+        assertEquals(StockTransferDispatchService.SOURCE_AND_DESTINATION_STORAGE_UNITS_DIFFER, refusal.message)
+        verifyNoInteractions(stockTransferStockUpdater, stockTransferDispatchedHandlerForKafka)
+        verifyNoInteractions(stockTransferDispatchRepository)
+    }
+
+    @Test
+    fun `dispatch is refused for a transfer with no lines before any lock or stock event`() {
+        val dispatchId = UUID.randomUUID()
+        givenSingleLineDraft(dispatchId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID())
+        `when`(stockTransferDraftLineRepository.findByStockTransferDispatchId(dispatchId)).thenReturn(emptyList())
+
+        val refusal = assertThrows(LibertyGenericException::class.java) {
+            stockTransferDispatchService.dispatch(orderReferenceNumber)
+        }
+
+        assertEquals("Cannot dispatch a transfer with no lines", refusal.message)
+        verifyNoInteractions(stockTransferStockUpdater, stockTransferDispatchedHandlerForKafka)
+    }
+
+    @Test
+    fun `dispatch checks the stock on hand before any stock is consumed`() {
+        val dispatchId = UUID.randomUUID()
+        givenSingleLineDraft(dispatchId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID())
+        doThrow(LibertyGenericException("Not enough stock")).`when`(stockAvailabilityValidator)
+            .guardSufficientStock(anyNonNull(), anyNonNull())
+
+        val refusal = assertThrows(LibertyGenericException::class.java) {
+            stockTransferDispatchService.dispatch(orderReferenceNumber)
+        }
+
+        assertEquals("Not enough stock", refusal.message)
+        verifyNoInteractions(stockTransferStockUpdater, stockTransferDispatchLineRepository)
+    }
+
     private fun calls(vararg collaborators: Any, named: Set<String>): List<Invocation> =
         collaborators.flatMap { mockingDetails(it).invocations }
             .filter { it.method.name in named }
@@ -209,6 +314,12 @@ class StockTransferDispatchServiceTest {
         `when`(stockTransferOrderService.updateStatusToDispatched(orderReferenceNumber))
             .thenReturn(order(StockTransferStatus.DISPATCHED))
 
+        var responseLines: List<ReconciledTransferLine> = emptyList()
+        doAnswer { invocation ->
+            responseLines = invocation.getArgument(2)
+            null
+        }.`when`(stockTransferResponseAssembler).buildDispatchOnly(anyNonNull(), anyNonNull(), anyNonNull())
+
         stockTransferDispatchService.dispatch(orderReferenceNumber)
 
         val writes = calls(
@@ -237,6 +348,7 @@ class StockTransferDispatchServiceTest {
         val consumeRequest = (writes[4].arguments[0] as List<*>).single() as StockTransferDispatchLineStockRequest
         assertEquals("DISPATCH-1", consumeRequest.dispatchReference)
         assertEquals("DL-1", consumeRequest.dispatchLineReference)
+        assertEquals(1, responseLines.size)
         assertEquals(locationProductId, consumeRequest.locationProductId)
 
         val summary = writes[5].arguments

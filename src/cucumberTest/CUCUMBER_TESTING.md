@@ -13,6 +13,7 @@ Postgres, Redis and Kafka are managed automatically by Testcontainers with conta
 ./scripts/cucumber.sh                                    # all tests, 4 parallel workers (regression lane)
 ./scripts/cucumber.sh regression 8                       # all tests, 8 workers
 ./scripts/cucumber.sh folder locations/retail/sale 4     # one folder, split among 4 workers
+./scripts/cucumber.sh folder organizations/core,locations/retail/sale 6   # several folders, comma separated
 ./scripts/cucumber.sh smoke
 ./scripts/cucumber.sh kafka-producer
 ./scripts/cucumber.sh kafka-consumer
@@ -42,6 +43,8 @@ the last run), and evenly by count when it is missing.
 **`@publishes-to-kafka`** — asserts that an action publishes the right event to the topic. Before the scenario a Kafka consumer subscribes from latest; the step polls and asserts message shape. The application's own listeners are not running.
 
 **`@consumes-from-kafka`** — tests the full event pipeline. The application's listeners are started before the scenario, consumer offsets are reset to latest, and the test asserts the downstream effect (e.g. a product was synced to the location catalog). Slower and heavier than publish tests.
+
+**`@sale-activity-suppressed`** — `SaleActivityRepository` is a Spring spy in the shared context. For this tag `saveAll` is swallowed, so sales are made with no `sale_activity` rows while the Envers audit tables still fill; reads stay real. The spy is reset after the scenario. Used by the sale activity backfill feature.
 
 Other tags: `@ignore` to skip everywhere.
 

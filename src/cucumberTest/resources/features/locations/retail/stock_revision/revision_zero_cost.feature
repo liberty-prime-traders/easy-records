@@ -21,6 +21,7 @@ Feature: Revising a delivery line that cost nothing
     And a delivery is recorded on the purchase with lines:
       | product                           | quantity | unit cost | line          |
       | {{purchaseLineId:Sample sachet}}  | 10       | 5.00      | Sample sachet |
+    And the location product named "Sample sachet" should have "10" on hand
     And I POST to /secured/deliveries/line-revisions with payload:
       """json
       {

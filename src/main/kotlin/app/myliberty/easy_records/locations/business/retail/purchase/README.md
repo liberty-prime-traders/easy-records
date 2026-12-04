@@ -155,10 +155,11 @@ purchase with open lines falls back to `ORDERED`). Every delivered-total sum cou
 
 - A purchase is always tied to **exactly one supplier** (a contact). There
   is no walk-in equivalent — every purchase identifies a supplier.
-- `supplierId` is non-null on the entity. The service layer does not
-  currently call `contactService.guardExists` for the supplier — callers
-  are trusted to supply a valid id (and the FK would catch garbage at
-  insert time).
+- `supplierId` is non-null on the entity. `PurchaseService` calls
+  `ContactService.requireActiveSupplier` on create (draft and order) and
+  whenever an update carries a `supplierId`: the contact must exist, be `ACTIVE` and hold
+  `ContactType.SUPPLIER`. An unchanged supplier is not re-checked, so a supplier deactivated
+  later does not block edits to its existing purchases.
 
 ### orderedById
 

@@ -28,12 +28,16 @@ class StockTransferDraftService(
 
     fun applyLineChanges(
         orderReferenceNumber: String,
-        lineRequestDto: StockTransferLineRequestDto
+        requestedLineChanges: StockTransferLineRequestDto
     ): StockTransferResponse {
         val dispatch = stockTransferDraftDispatchFetcher.requireDraftDispatch(orderReferenceNumber)
         val existingLines = stockTransferDraftLineRepository.findByStockTransferDispatchId(dispatch.id!!)
         val existingLinesByReferenceNumber = existingLines.associateBy { it.requiredReference() }
-        guardUpdatesTargetExistingLines(lineRequestDto.updates, existingLinesByReferenceNumber)
+        guardLinesExist(
+            requestedLineChanges.updates.map { it.lineRef } + requestedLineChanges.removals,
+            existingLinesByReferenceNumber
+        )
+        val lineRequestDto = withoutUpdatesToRemovedLines(requestedLineChanges)
 
         val locationProductSummariesById = locationProductDataFetcher.findSummaryByIds(
             existingLines.map { it.locationProductId } + lineRequestDto.additions.map { it.locationProductId }
@@ -68,7 +72,15 @@ class StockTransferDraftService(
 
         stockTransferDraftLineRepository.saveAll(newDraftLines)
         stockTransferDraftLineRepository.saveAll(updatedExistingLines)
+        stockTransferDraftLineRepository.deleteAll(
+            lineRequestDto.removals.map { existingLinesByReferenceNumber.getValue(it) }
+        )
         return buildDraftResponse(orderReferenceNumber, dispatch)
+    }
+
+    private fun withoutUpdatesToRemovedLines(lineRequestDto: StockTransferLineRequestDto): StockTransferLineRequestDto {
+        val removedLineReferences = lineRequestDto.removals.toSet()
+        return lineRequestDto.copy(updates = lineRequestDto.updates.filterNot { it.lineRef in removedLineReferences })
     }
 
     private fun storageUnitRequests(
@@ -89,12 +101,11 @@ class StockTransferDraftService(
         }
     }
 
-    private fun guardUpdatesTargetExistingLines(
-        updates: List<StockTransferLineUpdateDto>,
+    private fun guardLinesExist(
+        lineReferences: List<String>,
         existingLinesByReferenceNumber: Map<String, StockTransferDraftLineEntity>
     ) {
-        val missingReferenceNumbers = updates.map { it.lineRef }
-            .filterNot { existingLinesByReferenceNumber.containsKey(it) }
+        val missingReferenceNumbers = lineReferences.filterNot { existingLinesByReferenceNumber.containsKey(it) }
         if (missingReferenceNumbers.isNotEmpty()) {
             throw LibertyGenericException("Line(s) not found on this draft: ${missingReferenceNumbers.joinToString()}")
         }
@@ -116,13 +127,6 @@ class StockTransferDraftService(
         }
     }
 
-    fun removeLine(orderReferenceNumber: String, lineRef: String): StockTransferResponse {
-        val dispatch = stockTransferDraftDispatchFetcher.requireDraftDispatch(orderReferenceNumber)
-        val draftLine = requireDraftLine(lineRef, dispatch.id!!)
-        stockTransferDraftLineRepository.delete(draftLine)
-        return buildDraftResponse(orderReferenceNumber, dispatch)
-    }
-
     private fun buildDraftResponse(
         orderReferenceNumber: String,
         dispatch: StockTransferDispatchEntity
@@ -130,15 +134,6 @@ class StockTransferDraftService(
         val order = stockTransferOrderDataFetcher.getByReferenceNumber(orderReferenceNumber)
         val draftLines = reconciledTransferLineFetcher.draftLines(dispatch.id!!)
         return stockTransferResponseAssembler.buildDispatchOnly(order, dispatch, draftLines)
-    }
-
-    private fun requireDraftLine(lineRef: String, dispatchId: UUID): StockTransferDraftLineEntity {
-        val draftLine = stockTransferDraftLineRepository.findByReferenceNumber(lineRef)
-            ?: throw LibertyGenericException("Draft line $lineRef not found")
-        if (draftLine.stockTransferDispatchId != dispatchId) {
-            throw LibertyGenericException("Line $lineRef does not belong to the specified dispatch")
-        }
-        return draftLine
     }
 
 }

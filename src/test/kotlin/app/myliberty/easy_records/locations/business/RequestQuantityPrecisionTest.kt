@@ -35,7 +35,7 @@ class RequestQuantityPrecisionTest {
         { read<PurchaseLineUpdateDto>("""{"id":"$id","quantityOrdered":$quantity,"unitId":"$id","unitCost":1.00}""") },
         { read<PurchaseCancelLinesDto>("""{"purchaseLineId":"$id","quantityCanceled":$quantity}""") },
         { read<PurchaseDeliveryLineCreateDto>("""{"purchaseLineId":"$id","quantityDelivered":$quantity,"unitId":"$id","unitCost":1.00}""") },
-        { read<OpeningStockLineDto>("""{"locationProductId":"$id","quantity":$quantity,"unitId":"$id","unitCost":1.00}""") },
+        { read<OpeningStockLineDto>("""{"locationProductId":"$id","quantity":$quantity,"quantityUnitId":"$id","unitCost":1.00}""") },
         {
             read<StockAdjustmentCreateDto>(
                 """{"locationProductId":"$id","category":"OTHER","quantity":$quantity,"unitId":"$id"}"""

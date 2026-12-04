@@ -14,4 +14,14 @@ class AuthContext {
   fun authenticateAsPlatformAdmin() {
     authToken = TestConstants.Tokens.PLATFORM_ADMIN
   }
+
+  fun <RESULT> runAsPlatformAdmin(action: () -> RESULT): RESULT {
+    val tokenBeforeAction = authToken
+    authenticateAsPlatformAdmin()
+    try {
+      return action()
+    } finally {
+      authToken = tokenBeforeAction
+    }
+  }
 }

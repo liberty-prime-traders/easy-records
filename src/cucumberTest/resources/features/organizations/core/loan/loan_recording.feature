@@ -1,7 +1,11 @@
+@changes-modules
 Feature: Recording a loan
   As an authenticated organization user
   I want to record money borrowed from a lender
   So that loans payable shows what the business owes
+
+  Background:
+    Given the module LOANS is active
 
   Scenario: A loan is saved and raises loans payable, the cash account and the lender's payable balance
     Given a lender named "First Bank" exists

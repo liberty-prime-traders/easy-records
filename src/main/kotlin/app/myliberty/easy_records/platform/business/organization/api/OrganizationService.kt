@@ -9,6 +9,7 @@ import app.myliberty.easy_records.organizations.business.core.organization_admin
 import app.myliberty.easy_records.organizations.business.core.organization_user.api.OrganizationUserService
 import app.myliberty.easy_records.platform.business.authorization_pass.api.AuthorizationPassService
 import app.myliberty.easy_records.platform.business.authorization_pass.api.PassType
+import app.myliberty.easy_records.platform.business.module.api.ModuleGrantService
 import app.myliberty.easy_records.platform.business.organization.OrganizationCache
 import app.myliberty.easy_records.platform.business.organization.OrganizationMapper
 import app.myliberty.easy_records.platform.business.organization.OrganizationSchemaService
@@ -37,7 +38,8 @@ class OrganizationService(
     private val organizationSchemaService: OrganizationSchemaService,
     private val organizationUserService: OrganizationUserService,
     private val authorizationPassService: AuthorizationPassService,
-    private val orgProfileService: OrgProfileService
+    private val orgProfileService: OrgProfileService,
+    private val moduleGrantService: ModuleGrantService,
 ) {
 
     @TransactionalOnPlatformSchema(readOnly = true)
@@ -69,6 +71,7 @@ class OrganizationService(
             SessionContextProvider.initOrganization(saved)
             organizationAdminService.registerFounder(saved.createdById)
             organizationUserService.registerFounder(saved.createdById)
+            moduleGrantService.applySignupTemplate(saved.id, dto.signupTemplate)
             orgProfileService.applySeedDefaults()
             return organizationMapper.toResponseDto(saved)
         } catch (e: Exception) {

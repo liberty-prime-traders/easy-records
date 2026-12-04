@@ -17,5 +17,5 @@ data class OrganizationResponseDto(
     val currentDbVersion: String?,
     val creationPassReferenceNumber: String?,
     val subdomain: String?,
-    val referenceNumber: String?
+    val referenceNumber: String?,
 ) : Serializable

@@ -1,6 +1,7 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.api
 
 import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocationSchema
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityAction
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineActivityRecorder
@@ -29,19 +30,28 @@ class SaleSessionLineHandler(
         val lineRequestDto = withoutUpdatesToRemovedLines(requestedLineChanges)
         saleSessionValidator.guardAllowed(saleSession, SaleSessionAction.EDIT_LINES)
         if (lineRequestDto.additions.isNotEmpty()) {
-            saleSessionValidator.guardAllowed(saleSession, SaleSessionAction.ADD_LINE)
+            failingAs(SaleActivityAction.LINE_ADDED) {
+                saleSessionValidator.guardAllowed(saleSession, SaleSessionAction.ADD_LINE)
+            }
         }
 
         val saleSessionLinesByKey = saleSession.saleLines.associateBy { it.identity.key() }
-        guardUpdatesTargetExistingLines(lineRequestDto.updates, saleSessionLinesByKey)
+        failingAs(SaleActivityAction.LINE_QUANTITY_CHANGED) {
+            guardUpdatesTargetExistingLines(lineRequestDto.updates, saleSessionLinesByKey)
+        }
 
         val sessionWithEditedLines = if (lineRequestDto.additions.isEmpty() && lineRequestDto.updates.isEmpty()) {
             saleSession
         } else {
-            saleSessionLineChangeApplier.applyAdditionsAndUpdates(saleSession, lineRequestDto, saleSessionLinesByKey)
+            failingAs(actionOfAdditionsAndUpdates(lineRequestDto)) {
+                saleSessionLineChangeApplier.applyAdditionsAndUpdates(
+                    saleSession, lineRequestDto, saleSessionLinesByKey
+                )
+            }
         }
-        val sessionWithoutRemovedLines =
+        val sessionWithoutRemovedLines = failingAs(SaleActivityAction.LINE_REMOVED) {
             saleSessionLineChangeApplier.removeLines(sessionWithEditedLines, lineRequestDto.removals)
+        }
         val updatedSaleSession = sessionWithoutRemovedLines.copy(productsVersion = saleSession.productsVersion + 1)
         saleSessionLineActivityRecorder.recordLineChanges(saleSession, updatedSaleSession.saleLines)
         return saleSessionUpdateFinalizer.finalize(saleSessionStockOverlay.populate(updatedSaleSession))
@@ -56,6 +66,20 @@ class SaleSessionLineHandler(
         val restoredLine = updatedSaleSession.saleLines.first { it.lineKey == targetLineKey }
         saleSessionLineActivityRecorder.recordLineRestored(saleSession, restoredLine)
         return saleSessionUpdateFinalizer.finalize(saleSessionStockOverlay.populate(updatedSaleSession))
+    }
+
+    // The route records one default action for a refused call; a failure that names no action takes the step's own.
+    private fun <Result> failingAs(saleActivityAction: SaleActivityAction, step: () -> Result): Result {
+        try {
+            return step()
+        } catch (saleFailure: SaleFailure) {
+            throw saleFailure.withActionIfUnset(saleActivityAction)
+        }
+    }
+
+    private fun actionOfAdditionsAndUpdates(lineRequestDto: SaleSessionLineRequestDto): SaleActivityAction {
+        val onlyAdditions = lineRequestDto.updates.isEmpty()
+        return if (onlyAdditions) SaleActivityAction.LINE_ADDED else SaleActivityAction.LINE_QUANTITY_CHANGED
     }
 
     private fun guardUpdatesTargetExistingLines(

@@ -9,38 +9,44 @@ import app.myliberty.easy_records.util.quantity.QuantityBreakdown
 
 object RevisionGuidanceWriter {
 
-    private val possibleExplanations = listOf(
+    private fun possibleExplanations(wording: RevisionSourceWording) = listOf(
         "Check which of these is true:",
-        "• You received more than you have entered: check the delivery note and enter the real quantity.",
+        wording.overstatedCause,
         "• One of these sales was recorded incorrectly: correct or void it first, then come back to this change.",
-        "• There was stock that came from another delivery that was never recorded:" +
-                " record that delivery first so it can cover the stranded sales."
+        wording.unrecordedCause
     ).map { plainParagraphOf(it) }
 
-    fun write(assessment: DeliveryLineRevisionAssessment): List<GuidanceParagraphDto> {
-        if (assessment.replayResult.problems.isNotEmpty()) {
-            return if (onlySalesAreUncovered(assessment)) uncoveredRecordsGuidance(assessment) else emptyList()
+    fun write(
+        layerRevisionAssessment: LayerRevisionAssessment,
+        wording: RevisionSourceWording = RevisionSourceWording.DELIVERY
+    ): List<GuidanceParagraphDto> {
+        if (layerRevisionAssessment.replayResult.problems.isNotEmpty()) {
+            val onlySalesAreUncovered = onlySalesAreUncovered(layerRevisionAssessment)
+            return if (onlySalesAreUncovered) uncoveredRecordsGuidance(layerRevisionAssessment, wording) else emptyList()
         }
-        val reservationShortfall = assessment.reservationShortfall
+        val reservationShortfall = layerRevisionAssessment.reservationShortfall
         if (reservationShortfall != null) {
-            return listOf(draftSalesGuidance(reservationShortfall, assessment.quantityBreakdown))
+            return listOf(draftSalesGuidance(reservationShortfall, layerRevisionAssessment.quantityBreakdown, wording))
         }
         return emptyList()
     }
 
-    private fun onlySalesAreUncovered(assessment: DeliveryLineRevisionAssessment): Boolean {
-        val uncoveredMovementTypes = assessment.replayResult.movementTypesOfUncoveredConsumers
+    private fun onlySalesAreUncovered(layerRevisionAssessment: LayerRevisionAssessment): Boolean {
+        val uncoveredMovementTypes = layerRevisionAssessment.replayResult.movementTypesOfUncoveredConsumers
         return uncoveredMovementTypes.isNotEmpty() && uncoveredMovementTypes.all { it == MovementType.SALE }
     }
 
-    private fun uncoveredRecordsGuidance(assessment: DeliveryLineRevisionAssessment): List<GuidanceParagraphDto> {
-        val replacementStorageQuantity = assessment.validatedDeliveryLineRevision.replacementStorageQuantity
-        val quantityTheRecordsTook = assessment.replayResult.totalTakenByConsumers
-        val quantityBreakdown = assessment.quantityBreakdown
+    private fun uncoveredRecordsGuidance(
+        layerRevisionAssessment: LayerRevisionAssessment,
+        wording: RevisionSourceWording
+    ): List<GuidanceParagraphDto> {
+        val replacementStorageQuantity = layerRevisionAssessment.replacementStorageQuantity
+        val quantityTheRecordsTook = layerRevisionAssessment.replayResult.totalTakenByConsumers
+        val quantityBreakdown = layerRevisionAssessment.quantityBreakdown
         val explanation = GuidanceParagraphDto(
             buildList {
-                addAll(referenceSegments(assessment.replayResult.problems))
-                add(TextSegmentDto(" cannot be fully covered. Together, the records that drew from this delivery "))
+                addAll(referenceSegments(layerRevisionAssessment.replayResult.problems))
+                add(TextSegmentDto(" cannot be fully covered. Together, the records that drew from ${wording.thisSource} "))
                 add(TextSegmentDto("took "))
                 add(TextSegmentDto(quantityBreakdown.render(quantityTheRecordsTook), emphasis = true))
                 add(TextSegmentDto(", and your change leaves "))
@@ -48,18 +54,19 @@ object RevisionGuidanceWriter {
                 add(TextSegmentDto("."))
             }
         )
-        if (replacementStorageQuantity > ExactQuantity.ZERO) return listOf(explanation) + possibleExplanations
-        val voidingFirst = plainParagraphOf("If this delivery never happened, the sales above must be voided first.")
+        if (replacementStorageQuantity > ExactQuantity.ZERO) return listOf(explanation) + possibleExplanations(wording)
+        val voidingFirst = plainParagraphOf(wording.neverHappened)
         return buildList {
             add(explanation)
-            addAll(possibleExplanations)
+            addAll(possibleExplanations(wording))
             add(voidingFirst)
         }
     }
 
     private fun draftSalesGuidance(
         reservationShortfall: ReservationShortfall,
-        quantityBreakdown: QuantityBreakdown
+        quantityBreakdown: QuantityBreakdown,
+        wording: RevisionSourceWording
     ): GuidanceParagraphDto {
         val isOneDraft = reservationShortfall.blockingProblems.size == 1
         val heldBetweenThem = if (isOneDraft) "" else " between them"
@@ -75,7 +82,7 @@ object RevisionGuidanceWriter {
                 add(TextSegmentDto("leave only "))
                 add(TextSegmentDto(quantityBreakdown.render(reservationShortfall.quantityLeftInStock), emphasis = true))
                 add(TextSegmentDto(" in stock. Nothing has been sold on $them yet. Reduce or remove the product on "))
-                add(TextSegmentDto("$drafts, or check that the quantity you are updating on this delivery is right."))
+                add(TextSegmentDto("$drafts, or check that the quantity you are updating on ${wording.thisSource} is right."))
             }
         )
     }

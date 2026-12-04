@@ -1,0 +1,33 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-entry-for-module-grant-in-table-registry
+      author: ezra
+      labels: 2.0.0
+      changes:
+        - insert:
+            tableName: table_registry
+            columns:
+              - column:
+                  name: id
+                  valueComputed: ${uuid_function}
+              - column:
+                  name: table_name
+                  value: module_grant
+              - column:
+                  name: default_prefix
+                  value: MODGR
+              - column:
+                  name: minimum_version_id
+                  valueComputed: ${version_2_id}
+              - column:
+                  name: schema_level
+                  value: PLT
+              - column:
+                  name: display_name
+                  value: Module Grant
+              - column:
+                  name: description
+                  value: Modules switched on for an organization or one of its locations, with the period each was held
+              - column:
+                  name: reference_number
+                  valueComputed: ${table_registry_ref}

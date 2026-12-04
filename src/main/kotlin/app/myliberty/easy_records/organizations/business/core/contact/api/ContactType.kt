@@ -9,5 +9,6 @@ enum class ContactType(override val code: String) : HasCode {
     EMPLOYEE("EMP"),
     GOVERNMENT("GOV"),
     LENDER("LEND"),
-    OTHER("OTH")
+    OTHER("OTH"),
+    SYSTEM("SYS")
 }

@@ -1,3 +1,4 @@
+@changes-modules
 @consumes-from-kafka
 Feature: Tax when a taxed confirmed sale is combined
   As an accountant
@@ -6,8 +7,7 @@ Feature: Tax when a taxed confirmed sale is combined
 
   Background:
     Given I am authenticated as a platform admin
-    And the platform admin is an organization admin
-    And tax configuration is active
+    And the module TAXES is active
     And a jurisdiction type named "Country" exists
     And a jurisdiction named "Kenya" exists
     And a transaction level tax type named "TOT" exists

@@ -1,10 +1,10 @@
 package app.myliberty.easy_records.locations.business.retail.location_product.api
 
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductEnricher
-import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductForSaleAssembler
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductIdentityView
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductPagedSearch
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductRepository
+import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductWithAvailabilityAssembler
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.UnitConversionGraph
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.UnitConversionGraphFacade
 import app.myliberty.easy_records.organizations.business.retail.unitvalue.api.UnitPlacement
@@ -44,7 +44,7 @@ class LocationProductStorageUnitTest {
         unitConversionGraphFacade,
         mock(LocationProductPagedSearch::class.java),
         mock(LocationProductEnricher::class.java),
-        mock(LocationProductForSaleAssembler::class.java),
+        mock(LocationProductWithAvailabilityAssembler::class.java),
     )
 
     private fun productWithBaseUnit(baseUnitId: UUID): UUID {

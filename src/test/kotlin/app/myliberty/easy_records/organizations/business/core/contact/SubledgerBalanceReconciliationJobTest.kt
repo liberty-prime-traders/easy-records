@@ -53,6 +53,6 @@ class SubledgerBalanceReconciliationJobTest {
         referenceNumber = "OR000001",
         name = "Org ${schemaName ?: "pending"}",
         schemaName = schemaName,
-        timezone = "UTC"
+        timezone = "UTC",
     )
 }

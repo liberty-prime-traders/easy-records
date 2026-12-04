@@ -10,7 +10,8 @@ import app.myliberty.easy_records.util.quantity.QuantityBreakdown
 data class ReplayRequest(
     val stockRevisionReferenceNumber: String,
     val consumptionsOnReplacedLayer: List<StockEntryConsumption>,
-    val productBeingReplayed: ProductBeingReplayed
+    val productBeingReplayed: ProductBeingReplayed,
+    val sourceWording: RevisionSourceWording = RevisionSourceWording.DELIVERY,
 )
 
 data class ProductBeingReplayed(

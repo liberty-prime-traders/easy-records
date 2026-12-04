@@ -19,6 +19,7 @@ Feature: Revising a delivery line whose stock was taken by stock adjustments
     And a delivery is recorded on the purchase with lines:
       | product                  | quantity | unit cost | line  |
       | {{purchaseLineId:Honey}} | 20       | 8.00      | Honey |
+    And the location product named "Honey" should have "20" on hand
     And I POST to /secured/stock-movement-reasons with payload:
       """json
       {"name": "Spoiled", "movementTypes": ["STOCK_ADJUSTMENT_DECREASE"]}

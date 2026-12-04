@@ -11,6 +11,16 @@ class ContactValidatorTest {
     private val contactValidator = ContactValidator(mock(ContactCache::class.java))
 
     @Test
+    fun `the system type can never be assigned by a user`() {
+        assertThrows(LibertyGenericException::class.java) {
+            contactValidator.validateContactTypes(setOf(ContactType.SYSTEM))
+        }
+        assertThrows(LibertyGenericException::class.java) {
+            contactValidator.validateContactTypes(setOf(ContactType.SYSTEM, ContactType.SUPPLIER))
+        }
+    }
+
+    @Test
     fun `a lender may hold other business types but never other`() {
         contactValidator.validateContactTypes(setOf(ContactType.LENDER))
         contactValidator.validateContactTypes(setOf(ContactType.LENDER, ContactType.SUPPLIER))
