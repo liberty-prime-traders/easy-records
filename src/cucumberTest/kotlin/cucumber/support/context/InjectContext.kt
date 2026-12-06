@@ -86,6 +86,7 @@ class InjectContext {
     if (token == HALF_DAY_AGO) return TestDates.now().minusHours(12).toString()
     if (token == TWO_DAYS_AGO) return TestDates.now().minusDays(2).toString()
     if (token == DAY_AHEAD) return TestDates.now().plusDays(1).toString()
+    if (token == OFFSET_DATE_TIME) return OFFSET_DATE_TIME_PATTERN
     if (token.contains(':')) {
       val kindToken = token.substringBefore(':')
       val kind = KEY_LOOKUP[kindToken] as? TransientKey ?: error("Unknown named fixture kind '$kindToken'")
@@ -128,6 +129,12 @@ class InjectContext {
     private const val HALF_DAY_AGO = "halfDayAgo"
     private const val TWO_DAYS_AGO = "twoDaysAgo"
     private const val DAY_AHEAD = "dayAhead"
+    private const val OFFSET_DATE_TIME = "offsetDateTime"
+
+    // A matcher regex, not a value: it only means something where JSON expectations are matched. Character classes
+    // in place of \d keep it valid inside a JSON string without escaping.
+    private const val OFFSET_DATE_TIME_PATTERN =
+      "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
     private val PLACEHOLDER_PATTERN = Regex("\\{\\{([^{}]+)}}")
     private val KEY_LOOKUP: Map<String, ContextKey> = buildKeyLookupRejectingDuplicateKeyStrings()
 

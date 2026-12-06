@@ -1,0 +1,34 @@
+databaseChangeLog:
+  - changeSet:
+      id: 'create-unique-index-product-barcode-value-active'
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                indexName: idx_product_barcode_value_active_unique
+      changes:
+        - sql:
+            sql: CREATE UNIQUE INDEX idx_product_barcode_value_active_unique ON product_barcode (barcode_value) WHERE end_on IS NULL;
+      rollback:
+        - dropIndex:
+            tableName: product_barcode
+            indexName: idx_product_barcode_value_active_unique
+
+  - changeSet:
+      id: 'create-index-product-barcode-product-id-active'
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                indexName: idx_product_barcode_product_id_active
+      changes:
+        - sql:
+            sql: CREATE INDEX idx_product_barcode_product_id_active ON product_barcode (product_id) WHERE end_on IS NULL;
+      rollback:
+        - dropIndex:
+            tableName: product_barcode
+            indexName: idx_product_barcode_product_id_active

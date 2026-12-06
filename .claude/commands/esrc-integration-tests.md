@@ -87,6 +87,12 @@ Feature names describe business behavior, not endpoints.
   punctuation), never two rows through the same branch. Put the varying value in the payload and the expected message.
   A rule over seeded data gets one row per seeded row.
 - `{"field": null}` in expected JSON only matches if the response writes the null. Prefer a populated field.
+- A timestamp the scenario cannot know (`endOn`, `createdOn`) is asserted with `{{offsetDateTime}}`, a regex for an
+  ISO offset date-time, never a loose `"^.+$"`. It works only inside JSON expectations, where regexes are matched. To
+  prove a stored timestamp did not change, remember it from the row and compare it with the stored value afterwards:
+  `X should match example, remembering its "endOn" as "firstEndOn":` takes a one-row example and stores the field.
+- `{dataSourcePackage}` matches any text, so a new database step whose wording starts like an existing one makes both
+  match. Extend an existing step with a suffix after its fixed words instead.
 
 ## State and cleaning
 
@@ -220,6 +226,11 @@ Report the sweep: the grep used, how many places, how many fixed.
 - Take dates from `DateTimes`, never `LocalDate.now()` or `ZoneOffset.UTC`, in steps, fixtures and unit tests alike. A
   rule about "today" must use the organization's today.
 - A step that fails to parse a response hides the cause. Check the status first and put the body in the failure message.
+- `{path}` and `{databaseId}` match `\S+`, so a placeholder with a space (`{{product:Whole Milk}}`) breaks the step. Name
+  a fixture that lands in a path with one word (`Milk`); placeholders with spaces are fine inside JSON doc strings.
+- A refusal that lists several problems sends a short headline as `message` and the problems as a list in `body`
+  (`BlockedChangeException`, barcode conflicts). Assert the headline with `the response error message should be` and
+  the list with `response contains details:`; never build one long message to assert.
 - A closing quote missing from an expected message (`'extra-long-group-nam-base'`) cost a run. Copy exact strings from
   source; never retype them.
 - `KAFKA_ENABLED=false` in the developer environment swaps in a no-op producer. The initializer pins `esr.kafka.enabled`,

@@ -13,6 +13,12 @@ Apply these rules to every Liquibase, entity, or repository change.
   Clean the dev databases with `/pre-deploy-migrate`.
 - Blank lines between changesets and between column definitions.
 
+## Column types
+
+- Use portable Liquibase types. Text columns are `varchar(n)`, never `nvarchar2`: `nvarchar2` is Oracle's type, and existing
+  `nvarchar2` columns stay as they are because their changesets are immutable. New changesets never copy it.
+- Audit every new or edited changeset for `nvarchar2` before handing over: `grep -rn nvarchar2` over the changed files.
+
 ## Constraint naming
 
 - Unique constraints: `uq_<tblname>_<colname>`

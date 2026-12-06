@@ -1,5 +1,7 @@
 package app.myliberty.easy_records.organizations.business.retail.product
 
+import app.myliberty.easy_records.organizations.business.retail.product.api.OrganizationProductReference
+import app.myliberty.easy_records.organizations.business.retail.product.api.ProductStatus
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
@@ -22,6 +24,14 @@ interface OrganizationProductRepository: JpaRepository<OrganizationProductEntity
             " FROM OrganizationProductEntity p WHERE p.id IN :productIds"
     )
     fun findProductGroupNamesByIdIn(productIds: Collection<UUID>): List<ProductGroupNameProjection>
+
+    @Query("" +
+            "SELECT new app.myliberty.easy_records.organizations.business.retail.product.api.OrganizationProductReference(p.id, p.productName, p.referenceNumber)" +
+            " FROM OrganizationProductEntity p WHERE p.id IN :productIds"
+    )
+    fun findReferencesByIdIn(productIds: Collection<UUID>): List<OrganizationProductReference>
+
+    fun existsByIdAndStatus(id: UUID, status: ProductStatus): Boolean
 
 }
 

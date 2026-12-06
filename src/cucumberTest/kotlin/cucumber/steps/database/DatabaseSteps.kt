@@ -39,6 +39,11 @@ class DatabaseSteps(
   @ParameterType("\\S+")
   fun databaseId(raw: String): String = injectContext.inject(raw)
 
+  // Optional as a whole: without the suffix both groups are null and the step only matches
+  @ParameterType("(?:, remembering its \"([^\"]+)\" as \"([^\"]+)\")?")
+  fun fieldToRemember(fieldName: String?, keyName: String?): FieldToRemember? =
+    if (fieldName == null || keyName == null) null else FieldToRemember(fieldName, keyName)
+
   @Then("{dataSourcePackage} {should} exist in database with id {databaseId}")
   fun checkIfExists(pkg: DataSourcePackage, should: Boolean, id: String) = inSchema(pkg) {
     val entity = pkg.findById(id)
@@ -63,10 +68,12 @@ class DatabaseSteps(
   }
 
   // Array records claim distinct rows, so a duplicate needs a second row; arrays are polled for async writes
-  @Then("{dataSourcePackage} {should} match example:")
-  fun checkMatchExample(pkg: DataSourcePackage, should: Boolean, detail: String) {
+  @Then("{dataSourcePackage} {should} match example{fieldToRemember}:")
+  fun checkMatchExample(pkg: DataSourcePackage, should: Boolean, fieldToRemember: FieldToRemember?, detail: String) {
     val expected = readTree(detail)
-    if (expected.isArray) {
+    if (fieldToRemember != null) {
+      rememberFieldOfSoleMatch(pkg, should, expected, fieldToRemember)
+    } else if (expected.isArray) {
       assertTrue(should, "${pkg.displayName} array example takes only 'should'; use a single object for 'should not'")
       AsyncPosting.untilAsserted("${pkg.displayName} match example") {
         inSchema(pkg) {
@@ -145,6 +152,28 @@ class DatabaseSteps(
     )
   }
 
+  // Exactly one row may match, or the remembered value would depend on row order
+  private fun rememberFieldOfSoleMatch(
+    pkg: DataSourcePackage,
+    should: Boolean,
+    expected: JsonNode,
+    fieldToRemember: FieldToRemember,
+  ) {
+    assertTrue(should, "${pkg.displayName} example takes only 'should' when it remembers a field")
+    assertTrue(expected.isObject, "${pkg.displayName} example that remembers a field must be a single object")
+    AsyncPosting.untilAsserted("${pkg.displayName} match example remembering ${fieldToRemember.fieldName}") {
+      inSchema(pkg) {
+        val matches = pkg.repository.findAll().map { objectMapper.valueToTree<JsonNode>(it) }
+          .filter { actualRow -> JsonSubsetMatcher.isJsonSubset(expected, actualRow) }
+        assertEquals(1, matches.size, "Expected exactly one ${pkg.displayName} row matching:\n$expected")
+        val (fieldName, keyName) = fieldToRemember
+        val storedFieldValue = matches.single()[fieldName]?.takeUnless { fieldValue -> fieldValue.isNull }
+        assertNotNull(storedFieldValue, "${pkg.displayName} row matching $expected has no value in '$fieldName'")
+        injectContext.rememberText(keyName, storedFieldValue.asText())
+      }
+    }
+  }
+
   private fun inSchema(pkg: DataSourcePackage, assertions: () -> Unit) {
     schemaScopedRunner.run(pkg.entityClass, assertions)
   }
@@ -165,3 +194,5 @@ class DatabaseSteps(
   private fun readTree(detail: String): JsonNode =
     objectMapper.readTree(injectContext.inject(detail))
 }
+
+data class FieldToRemember(val fieldName: String, val keyName: String)

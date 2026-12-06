@@ -38,6 +38,15 @@ enum class EsrRole(
         )
     ),
 
+    MANAGE_PRODUCT_BARCODES(
+        "MPBC",
+        SchemaLevel.ORGANIZATION,
+        permissions = setOf(
+            EsrPermission.REGISTER_NEW_BARCODE,
+            EsrPermission.EXPIRE_REGISTERED_BARCODE
+        )
+    ),
+
     LIBERTY_ADMIN(
         "LBAR",
         SchemaLevel.ORGANIZATION,
