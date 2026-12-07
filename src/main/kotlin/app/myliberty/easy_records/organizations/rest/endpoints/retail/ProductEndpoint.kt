@@ -40,8 +40,9 @@ class ProductEndpoint(
 
     @PostMapping("with-barcodes")
     @PreAuthorize("hasAuthority('${EsrPermissionNames.REGISTER_NEW_BARCODE}')")
-    fun createProductWithBarcodes(@RequestBody productWithBarcodesInsertDto: OrganizationProductWithBarcodesInsertDto): OrganizationProductResponseDto =
-        organizationProductService.createProductWithBarcodes(productWithBarcodesInsertDto)
+    fun createProductWithBarcodes(
+        @RequestBody productWithBarcodesInsertDto: OrganizationProductWithBarcodesInsertDto
+    ): OrganizationProductResponseDto = organizationProductService.createProductWithBarcodes(productWithBarcodesInsertDto)
 
     @PostMapping("bulk")
     @ResponseStatus(HttpStatus.OK)

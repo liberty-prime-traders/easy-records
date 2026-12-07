@@ -495,7 +495,32 @@ decimals (`QuantityLimits`), and a typed price is rejected beyond the money scal
   point produced the state (line update, adjustment add, load-from-DB). It also keeps a percentage adjustment, whose
   base is the gross total, from stacking on an override.
 
-## 10. Where Things Live
+## 10. Barcode Scans
+
+A line request may carry `barcodeToAddOrIncrement` beside its additions, updates and removals.
+`SaleSessionBarcodeLineFolder` turns it into one more unit of the scanned product before the request applies, so the scan
+and the pending edits go through `applyLineChanges` as one change. The barcode is trimmed and resolved through
+`ProductBarcodeDataFetcher` (organization `product_barcode/api`), which knows only active barcodes, then to this location's
+product. The extra one lands on the first of:
+
+- the update already pending for the product's line: its quantity goes up by one, keeping the unit and price it carries;
+- the product's line itself: an update of its quantity plus one, in the line's own unit, with no `unitPriceOverride`, so
+  the price is unchanged;
+- an addition of the product in the same request: its quantity goes up by one;
+- otherwise, a new addition of one.
+
+A line removed in the same request stays removed, and the scan starts a fresh line of one.
+
+A refused scan fails the whole request, tagged `LINE_ADDED`, and nothing in it applies; the client keeps its unsaved
+edits and resends them. `LIN10` (`BARCODE_INVALID`) carries the format problem, `LIN11` (`BARCODE_NOT_REGISTERED`) covers
+an unknown or expired barcode and returns `UnregisteredBarcode` as the error body (`body.unregisteredBarcodeValue`), and
+`LIN12` (`BARCODE_PRODUCT_NOT_AT_LOCATION`) covers a product with no location product here or an inactive one. The body's
+`canRegisterBarcode` says whether the caller holds `REGISTER_NEW_BARCODE`; when true it is the client's cue to offer
+registering the barcode to a product, and the client never works the permission out itself. Registering is a separate
+barcode attach call, which enforces the same permission; the client then resends its lines with the product added the
+normal way.
+
+## 11. Where Things Live
 
 | Topic                           | Class(es)                                                                                                                                                                                                                          |
 |---------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -504,6 +529,7 @@ decimals (`QuantityLimits`), and a typed price is rejected beyond the money scal
 | Storage                         | `SaleSessionStore`, `SaleSessionRedisStore`, `SaleSessionInMemoryStore`                                                                                                                                                            |
 | Validation                      | `SaleSessionValidator`                                                                                                                                                                                                             |
 | Price override reconciliation   | `PriceOverrideReconciler`                                                                                                                                                                                                          |
+| Barcode scans                   | `SaleSessionBarcodeLineFolder`, `UnregisteredBarcode`                                                                                                                                                                              |
 | Totals                          | `SaleSessionTotalsCalculator`                                                                                                                                                                                                      |
 | Load / mint / copy              | `SaleSessionLoader`, `SaleSessionCopier`, `DomainToSessionMapper`                                                                                                                                                                                       |
 | Line merge (consolidation)      | `consolidation/`: `SaleLineMerger`, `PerProductLinesMerger`, `MergedQuantityCalculator`, `MergedAdjustmentsBuilder`, `MergedPriceOverrideBuilder`, `EffectiveLineTotal` (package `line_merge`)                                                          |
@@ -515,7 +541,7 @@ decimals (`QuantityLimits`), and a typed price is rejected beyond the money scal
 | Session→SaleSaveRequest mapping | `SessionToSaveRequestMapper`                                                                                                                                                                                                       |
 | REST entry point                | `SaleSessionEndpoint` at `/secured/sale-sessions`                                                                                                                                                                                  |
 
-## 11. Consolidation
+## 12. Consolidation
 
 Consolidating sales has its own package and README: `consolidation/README.md` covers the line merge, the pending
 consolidation session and how sales are selected and generated into one draft. This package supplies what it builds on

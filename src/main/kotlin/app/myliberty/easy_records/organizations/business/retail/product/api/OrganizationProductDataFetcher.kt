@@ -23,7 +23,9 @@ class OrganizationProductDataFetcher(
 
     @TransactionalOnOrganizationSchema(readOnly = true)
     fun findProductDtoById(orgProductId: UUID): OrganizationProductDto? =
-        organizationProductRepository.findById(orgProductId).map { organizationProductMapper.toDomainDto(it) }.orElse(null)
+        organizationProductRepository.findById(orgProductId)
+            .map { organizationProductEntity -> organizationProductMapper.toDomainDto(organizationProductEntity) }
+            .orElse(null)
 
     @TransactionalOnOrganizationSchema(readOnly = true)
     fun isExistingProduct(orgProductId: UUID): Boolean = organizationProductRepository.existsById(orgProductId)

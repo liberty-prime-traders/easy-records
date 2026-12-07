@@ -58,5 +58,6 @@ class OrganizationProductValidator(
         const val NAME_ALREADY_EXISTS = "A product with the name %s already exists."
         const val PRODUCT_GROUP_CANNOT_BE_EMPTY = "If a product group is provided, it cannot be empty."
         const val PRODUCT_GROUP_DOES_NOT_EXIST = "The product group ID provided does not exist."
-        const val BASE_UNIT_DOES_NOT_EXIST = "The base unit ID provided does not exist."    }
+        const val BASE_UNIT_DOES_NOT_EXIST = "The base unit ID provided does not exist."
+    }
 }

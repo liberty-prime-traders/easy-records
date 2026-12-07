@@ -54,7 +54,7 @@ class ProductBarcodeValidatorTest {
             productBarcodeValidator.validateNewProductBarcodes(barcodeValues)
         }
 
-        assertEquals("2 barcodes are already used by other products.", libertyGenericException.message)
+        assertEquals("Already in use: 2 barcodes", libertyGenericException.message)
         assertEquals(
             listOf(
                 BarcodeConflict(yogurtBarcodeValue, yogurt.id, "Yogurt", "PRD000002"),
@@ -65,23 +65,21 @@ class ProductBarcodeValidatorTest {
     }
 
     @Test
-    fun `a single conflict gets the singular headline`() {
+    fun `a single conflict gets the singular headline, and the conflict names its barcode and owner`() {
         `when`(organizationProductDataFetcher.isExistingProduct(yogurt.id)).thenReturn(true)
-        `when`(productBarcodeRepository.findActiveByBarcodeValueIn(listOf(butterBarcodeValue))).thenReturn(
-            listOf(ProductBarcodeEntity(butter.id, butterBarcodeValue, BarcodeType.EAN_13))
-        )
+        val butterProductBarcodeEntity = ProductBarcodeEntity(butter.id, butterBarcodeValue, BarcodeType.EAN_13)
         `when`(organizationProductDataFetcher.findProductReferencesById(setOf(butter.id)))
             .thenReturn(mapOf(butter.id to butter))
 
         val libertyGenericException = assertThrows(LibertyGenericException::class.java) {
-            productBarcodeValidator.validateAttach(yogurt.id, butterBarcodeValue)
+            productBarcodeValidator.validateAttach(yogurt.id, butterBarcodeValue, butterProductBarcodeEntity)
         }
 
-        assertEquals("1 barcode is already used by another product.", libertyGenericException.message)
-        assertEquals(
-            listOf(BarcodeConflict(butterBarcodeValue, butter.id, "Butter", "PRD000001")),
-            libertyGenericException.payload
-        )
+        assertEquals("Already in use: 1 barcode", libertyGenericException.message)
+        val butterConflict = BarcodeConflict(butterBarcodeValue, butter.id, "Butter", "PRD000001")
+        assertEquals(listOf(butterConflict), libertyGenericException.payload)
+        assertEquals("Barcode $butterBarcodeValue is already used by PRD000001 - Butter", butterConflict.message)
+        verify(productBarcodeRepository, never()).findActiveByBarcodeValueIn(anyCollection())
     }
 
     @Test
@@ -118,7 +116,7 @@ class ProductBarcodeValidatorTest {
         `when`(organizationProductDataFetcher.isExistingProduct(yogurt.id)).thenReturn(false)
 
         assertThrows(UpdatingNonExistingRecordException::class.java) {
-            productBarcodeValidator.validateAttach(yogurt.id, "not a barcode")
+            productBarcodeValidator.validateAttach(yogurt.id, "not a barcode", null)
         }
         verify(productBarcodeRepository, never()).findActiveByBarcodeValueIn(anyCollection())
     }

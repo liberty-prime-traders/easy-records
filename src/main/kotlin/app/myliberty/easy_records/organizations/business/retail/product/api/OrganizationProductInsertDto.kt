@@ -10,7 +10,6 @@ data class OrganizationProductInsertDto(
     val tagsToAdd: Set<UUID> = emptySet()
 )
 
-
 data class OrganizationProductWithBarcodesInsertDto(
     val productName: String,
     val description: String? = null,

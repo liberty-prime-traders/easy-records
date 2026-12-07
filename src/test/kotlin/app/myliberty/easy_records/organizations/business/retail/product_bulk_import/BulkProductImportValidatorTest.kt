@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
@@ -43,7 +44,7 @@ class BulkProductImportValidatorTest {
         `when`(productCategoryService.getAllCategoryDtos()).thenReturn(emptyList())
         `when`(productGroupDataFetcher.getAllGroupDtos()).thenReturn(emptyList())
         `when`(unitValueFetcher.getAllUnitValues()).thenReturn(emptyList())
-        `when`(organizationProductDataFetcher.isDuplicateProductName(org.mockito.ArgumentMatchers.anyString())).thenReturn(false)
+        `when`(organizationProductDataFetcher.isDuplicateProductName(anyString())).thenReturn(false)
     }
 
     private fun categoryDto(name: String) = ProductCategoryDto(

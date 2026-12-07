@@ -118,7 +118,7 @@ Feature: Attaching a barcode to an existing product
       {"barcodeValue": "4006381333931"}
       """
     Then the response status should be 400
-    And the response error message should be "1 barcode is already used by another product."
+    And the response error message should be "Already in use: 1 barcode"
     And response contains details with exact lists:
       """json
       {
@@ -127,7 +127,8 @@ Feature: Attaching a barcode to an existing product
             "barcodeValue": "4006381333931",
             "owningProductId": "{{product:Butter}}",
             "owningProductName": "Butter",
-            "owningProductReference": "{{productReference:Butter}}"
+            "owningProductReference": "{{productReference:Butter}}",
+            "message": "Barcode 4006381333931 is already used by {{productReference:Butter}} - Butter"
           }
         ]
       }

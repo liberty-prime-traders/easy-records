@@ -2,9 +2,11 @@ package app.myliberty.easy_records.organizations.business.retail.product_barcode
 
 import app.myliberty.easy_records.organizations.business.retail.product.api.OrganizationProductDataFetcher
 import app.myliberty.easy_records.organizations.business.retail.product_barcode.api.BarcodeConflict
+import app.myliberty.easy_records.util.business.DisplayFormatters
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import app.myliberty.easy_records.util.exceptions.UpdatingNonExistingRecordException
 import org.springframework.stereotype.Component
+import java.math.BigDecimal
 import java.util.UUID
 
 @Component
@@ -13,11 +15,12 @@ class ProductBarcodeValidator(
     private val organizationProductDataFetcher: OrganizationProductDataFetcher
 ) {
 
-    fun validateAttach(orgProductId: UUID, barcodeValue: String) {
+    fun validateAttach(orgProductId: UUID, barcodeValue: String, activeProductBarcodeEntity: ProductBarcodeEntity?) {
         if (!organizationProductDataFetcher.isExistingProduct(orgProductId)) {
             throw UpdatingNonExistingRecordException()
         }
-        requireRegistrable(listOf(barcodeValue))
+        validateFormat(barcodeValue)
+        requireUnowned(listOf(barcodeValue), listOfNotNull(activeProductBarcodeEntity))
     }
 
     fun validateNewProductBarcodes(barcodeValues: List<String>) {
@@ -33,7 +36,10 @@ class ProductBarcodeValidator(
 
     private fun requireRegistrable(barcodeValues: List<String>) {
         barcodeValues.forEach { barcodeValue -> validateFormat(barcodeValue) }
-        val owningProductBarcodeEntities = productBarcodeRepository.findActiveByBarcodeValueIn(barcodeValues)
+        requireUnowned(barcodeValues, productBarcodeRepository.findActiveByBarcodeValueIn(barcodeValues))
+    }
+
+    private fun requireUnowned(barcodeValues: List<String>, owningProductBarcodeEntities: List<ProductBarcodeEntity>) {
         if (owningProductBarcodeEntities.isEmpty()) return
         val owningProductsById = organizationProductDataFetcher.findProductReferencesById(
             owningProductBarcodeEntities.map(ProductBarcodeEntity::orgProductId).toSet()
@@ -56,11 +62,11 @@ class ProductBarcodeValidator(
 
     companion object {
         const val BARCODE_ENTERED_MORE_THAN_ONCE = "The same barcode was entered more than once"
-        const val ONE_BARCODE_ALREADY_USED = "1 barcode is already used by another product."
-        const val BARCODES_ALREADY_USED = "%d barcodes are already used by other products."
+        const val BARCODES_ALREADY_USED = "Already in use: %d %s"
 
-        fun headlineOf(barcodeConflicts: List<BarcodeConflict>): String =
-            if (barcodeConflicts.size == 1) ONE_BARCODE_ALREADY_USED
-            else String.format(BARCODES_ALREADY_USED, barcodeConflicts.size)
+        fun headlineOf(barcodeConflicts: List<BarcodeConflict>): String {
+            val barcodeWord = DisplayFormatters.pluralize("barcode", BigDecimal(barcodeConflicts.size))
+            return String.format(BARCODES_ALREADY_USED, barcodeConflicts.size, barcodeWord)
+        }
     }
 }

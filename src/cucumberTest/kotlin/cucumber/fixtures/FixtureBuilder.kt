@@ -25,7 +25,9 @@ abstract class FixtureBuilder<INSERT_DTO>(
       throw IllegalStateException("${this::class.simpleName} prerequisite missing: ${e.message}", e)
     }
     val response = apiClient.post(endpoint, resolvedDto)
-    check(response.statusCode == 200) { "Failed to create fixture at $endpoint: ${response.asString()}" }
+    check(response.statusCode == 200) {
+      "Failed to create fixture at $endpoint: ${response.statusCode} ${response.asString()}"
+    }
     return response
   }
 

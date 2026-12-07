@@ -26,7 +26,8 @@ interface OrganizationProductRepository: JpaRepository<OrganizationProductEntity
     fun findProductGroupNamesByIdIn(productIds: Collection<UUID>): List<ProductGroupNameProjection>
 
     @Query("" +
-            "SELECT new app.myliberty.easy_records.organizations.business.retail.product.api.OrganizationProductReference(p.id, p.productName, p.referenceNumber)" +
+            "SELECT new app.myliberty.easy_records.organizations.business.retail.product.api.OrganizationProductReference(" +
+            "p.id, p.productName, p.referenceNumber)" +
             " FROM OrganizationProductEntity p WHERE p.id IN :productIds"
     )
     fun findReferencesByIdIn(productIds: Collection<UUID>): List<OrganizationProductReference>

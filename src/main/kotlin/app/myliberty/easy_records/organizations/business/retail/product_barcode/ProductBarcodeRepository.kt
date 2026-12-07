@@ -21,7 +21,9 @@ interface ProductBarcodeRepository : JpaRepository<ProductBarcodeEntity, UUID> {
         WHERE pb.barcodeValue IN :barcodeValues
         AND pb.endOn IS NULL
     """)
-    fun findActiveByBarcodeValueIn(@Param("barcodeValues") barcodeValues: Collection<String>): List<ProductBarcodeEntity>
+    fun findActiveByBarcodeValueIn(
+        @Param("barcodeValues") barcodeValues: Collection<String>
+    ): List<ProductBarcodeEntity>
 
     fun findAllByOrgProductId(orgProductId: UUID): List<ProductBarcodeEntity>
 }

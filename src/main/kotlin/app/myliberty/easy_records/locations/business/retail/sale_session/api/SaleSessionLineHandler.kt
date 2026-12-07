@@ -4,6 +4,7 @@ import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocati
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityAction
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
+import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionBarcodeLineFolder
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineActivityRecorder
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineChangeApplier
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionStockOverlay
@@ -22,13 +23,16 @@ class SaleSessionLineHandler(
     private val saleSessionStockOverlay: SaleSessionStockOverlay,
     private val saleSessionLineChangeApplier: SaleSessionLineChangeApplier,
     private val saleSessionLineActivityRecorder: SaleSessionLineActivityRecorder,
+    private val saleSessionBarcodeLineFolder: SaleSessionBarcodeLineFolder,
 ) {
 
     @TransactionalOnLocationSchema
     fun applyLineChanges(sessionId: UUID, requestedLineChanges: SaleSessionLineRequestDto): SaleSessionResponseDto {
         val saleSession = saleSessionStore.load(sessionId)
-        val lineRequestDto = withoutUpdatesToRemovedLines(requestedLineChanges)
         saleSessionValidator.guardAllowed(saleSession, SaleSessionAction.EDIT_LINES)
+        val lineRequestDto = failingAs(SaleActivityAction.LINE_ADDED) {
+            saleSessionBarcodeLineFolder.fold(saleSession, withoutUpdatesToRemovedLines(requestedLineChanges))
+        }
         if (lineRequestDto.additions.isNotEmpty()) {
             failingAs(SaleActivityAction.LINE_ADDED) {
                 saleSessionValidator.guardAllowed(saleSession, SaleSessionAction.ADD_LINE)

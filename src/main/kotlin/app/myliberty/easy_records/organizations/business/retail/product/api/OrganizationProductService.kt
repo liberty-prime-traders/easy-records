@@ -43,11 +43,14 @@ class OrganizationProductService(
         return organizationProductMapper.toResponseDto(savedDto, unitValueFetcher.requiredUnitName(savedDto.baseUnitId))
     }
 
-    fun createProductWithBarcodes(productWithBarcodesInsertDto: OrganizationProductWithBarcodesInsertDto): OrganizationProductResponseDto {
+    fun createProductWithBarcodes(
+        productWithBarcodesInsertDto: OrganizationProductWithBarcodesInsertDto
+    ): OrganizationProductResponseDto {
         val productInsertDto = productWithBarcodesInsertDto.toProductInsertDto()
         organizationProductValidator.validateProductInsert(productInsertDto)
         val savedDto = insertProduct(productInsertDto)
-        val createdBarcodes = productBarcodeService.registerBarcodesOfNewProduct(savedDto.id, productWithBarcodesInsertDto.barcodeValues)
+        val createdBarcodes =
+            productBarcodeService.registerBarcodesOfNewProduct(savedDto.id, productWithBarcodesInsertDto.barcodeValues)
         return organizationProductMapper.toResponseDto(savedDto, unitValueFetcher.requiredUnitName(savedDto.baseUnitId))
             .copy(persistedBarcodes = createdBarcodes)
     }

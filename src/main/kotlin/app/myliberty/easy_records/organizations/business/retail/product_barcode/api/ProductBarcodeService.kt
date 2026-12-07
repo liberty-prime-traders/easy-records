@@ -27,18 +27,10 @@ class ProductBarcodeService(
             .map { productBarcodeEntity -> productBarcodeMapper.toResponseDto(productBarcodeEntity) }
 
     @TransactionalOnOrganizationSchema(readOnly = true)
-    fun lookup(rawBarcodeValue: String): BarcodeLookupResponseDto {
-        val barcodeValue = StringUtils.normalize(rawBarcodeValue)
-        productBarcodeValidator.validateFormat(barcodeValue)
-        val owningProductBarcodeEntity = productBarcodeRepository.findActiveByBarcodeValue(barcodeValue)
-        return BarcodeLookupResponseDto(
-            barcodeValue = barcodeValue,
-            barcodeType = BarcodeType.requiredForBarcodeValue(barcodeValue),
-            owningBarcode = owningProductBarcodeEntity?.let { productBarcodeMapper.toResponseDto(it) },
-            owningProductId = owningProductBarcodeEntity?.orgProductId,
-            canRegister = owningProductBarcodeEntity == null
-        )
-    }
+    fun findAllBarcodes(): List<ProductBarcodeResponseDto> =
+        productBarcodeRepository.findAll()
+            .sortedWith(ACTIVE_BEFORE_EXPIRED_THEN_OLDEST_FIRST)
+            .map { productBarcodeEntity -> productBarcodeMapper.toResponseDto(productBarcodeEntity) }
 
     fun attachBarcode(orgProductId: UUID, productBarcodeAttachDto: ProductBarcodeAttachDto): ProductBarcodeResponseDto {
         val barcodeValue = StringUtils.normalize(productBarcodeAttachDto.barcodeValue)
@@ -46,7 +38,7 @@ class ProductBarcodeService(
         if (activeProductBarcodeEntity?.orgProductId == orgProductId) {
             return productBarcodeMapper.toResponseDto(activeProductBarcodeEntity)
         }
-        productBarcodeValidator.validateAttach(orgProductId, barcodeValue)
+        productBarcodeValidator.validateAttach(orgProductId, barcodeValue, activeProductBarcodeEntity)
         return saveNew(orgProductId, listOf(barcodeValue)).single()
     }
 
@@ -55,9 +47,7 @@ class ProductBarcodeService(
         rawBarcodeValues: List<String>
     ): List<ProductBarcodeResponseDto> {
         if (rawBarcodeValues.isEmpty()) return emptyList()
-        // distinct, not a Set: conflicts are reported in the order the values were entered
-        val barcodeValues = rawBarcodeValues.distinct()
-            .map { rawBarcodeValue -> StringUtils.normalize(rawBarcodeValue) }
+        val barcodeValues = rawBarcodeValues.map { rawBarcodeValue -> StringUtils.normalize(rawBarcodeValue) }
         productBarcodeValidator.validateNewProductBarcodes(barcodeValues)
         return saveNew(orgProductId, barcodeValues)
     }

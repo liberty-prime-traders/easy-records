@@ -146,39 +146,25 @@ Feature: Registering barcodes while creating a product
       ]
       """
 
-  Scenario: The same barcode listed twice is registered once
+  Scenario Outline: The same barcode entered twice, <entries>, is refused and nothing is saved
     When I POST to /secured/products/with-barcodes with payload:
       """json
       {
         "productName": "Whole Milk",
         "productGroupId": "{{productGroup}}",
         "baseUnitId": "{{unitValue}}",
-        "barcodeValues": ["4006381333931", "4006381333931"]
-      }
-      """
-    Then the response status should be 200
-    And I remember the response field "id" as "wholeMilk"
-    And Product_Barcode table should contain exactly these records:
-      """json
-      [
-        {"orgProductId": "{{wholeMilk}}", "barcodeValue": "4006381333931"}
-      ]
-      """
-
-  Scenario: Two entries that trim to the same barcode are refused and nothing is saved
-    When I POST to /secured/products/with-barcodes with payload:
-      """json
-      {
-        "productName": "Whole Milk",
-        "productGroupId": "{{productGroup}}",
-        "baseUnitId": "{{unitValue}}",
-        "barcodeValues": ["4006381333931", " 4006381333931"]
+        "barcodeValues": <barcodeValues>
       }
       """
     Then the response status should be 400
     And the response error message should be "The same barcode was entered more than once"
     And Organization_Product table should have no records in database
     And Product_Barcode table should have no records in database
+
+    Examples:
+      | entries                       | barcodeValues                         |
+      | exactly alike                 | ["4006381333931", "4006381333931"]    |
+      | alike once spaces are trimmed | ["4006381333931", " 4006381333931"]   |
 
   Scenario: One barcode with a wrong check digit rolls back the product and its valid barcodes
     When I POST to /secured/products/with-barcodes with payload:
@@ -208,7 +194,7 @@ Feature: Registering barcodes while creating a product
       }
       """
     Then the response status should be 400
-    And the response error message should be "2 barcodes are already used by other products."
+    And the response error message should be "Already in use: 2 barcodes"
     And response contains details with exact lists in order:
       """json
       {

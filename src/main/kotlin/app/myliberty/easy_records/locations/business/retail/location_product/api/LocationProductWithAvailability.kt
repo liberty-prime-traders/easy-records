@@ -5,6 +5,7 @@ import java.util.UUID
 
 data class LocationProductWithAvailability(
     val id: UUID,
+    val orgProductId: UUID,
     val referenceNumber: String,
     val productName: String,
     val productGroupName: String,

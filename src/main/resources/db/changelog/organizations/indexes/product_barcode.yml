@@ -17,18 +17,22 @@ databaseChangeLog:
             indexName: idx_product_barcode_value_active_unique
 
   - changeSet:
-      id: 'create-index-product-barcode-product-id-active'
+      id: 'create-index-product-barcode-product-id'
       author: ezra
       labels: 2.0.0
       preConditions:
         - onFail: MARK_RAN
         - not:
             - indexExists:
-                indexName: idx_product_barcode_product_id_active
+                indexName: idx_product_barcode_product_id
       changes:
-        - sql:
-            sql: CREATE INDEX idx_product_barcode_product_id_active ON product_barcode (product_id) WHERE end_on IS NULL;
+        - createIndex:
+            tableName: product_barcode
+            indexName: idx_product_barcode_product_id
+            columns:
+              - column:
+                  name: product_id
       rollback:
         - dropIndex:
             tableName: product_barcode
-            indexName: idx_product_barcode_product_id_active
+            indexName: idx_product_barcode_product_id

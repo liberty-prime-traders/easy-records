@@ -1,7 +1,6 @@
 package app.myliberty.easy_records.organizations.rest.endpoints.retail
 
 import app.myliberty.easy_records.cross_tier.core.module.Module
-import app.myliberty.easy_records.organizations.business.retail.product_barcode.api.BarcodeLookupResponseDto
 import app.myliberty.easy_records.organizations.business.retail.product_barcode.api.ProductBarcodeAttachDto
 import app.myliberty.easy_records.organizations.business.retail.product_barcode.api.ProductBarcodeResponseDto
 import app.myliberty.easy_records.organizations.business.retail.product_barcode.api.ProductBarcodeService
@@ -29,9 +28,8 @@ class ProductBarcodeEndpoint(
     fun findBarcodes(@RequestParam orgProductId: UUID): List<ProductBarcodeResponseDto> =
         productBarcodeService.findBarcodesByOrgProductId(orgProductId)
 
-    @GetMapping("lookup")
-    fun lookupBarcode(@RequestParam barcodeValue: String): BarcodeLookupResponseDto =
-        productBarcodeService.lookup(barcodeValue)
+    @GetMapping("all")
+    fun findAllBarcodes(): List<ProductBarcodeResponseDto> = productBarcodeService.findAllBarcodes()
 
     @PostMapping("{orgProductId}")
     @PreAuthorize("hasAuthority('${EsrPermissionNames.REGISTER_NEW_BARCODE}')")
