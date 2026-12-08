@@ -26,6 +26,12 @@ class SaleActivityLog(
             .map { it.toEntry(saleActivityLabels) }
     }
 
+    // The sale a session's first draft save created, found even when the session store lost that save.
+    @TransactionalOnLocationSchema(readOnly = true)
+    fun draftSaleIdOfSession(sessionId: UUID): UUID? =
+        saleActivityRepository.findSavedSaleIds(sessionId, SaleActivityAction.DRAFT_SAVED, SaleActivityOutcome.SUCCEEDED)
+            .singleOrNull()
+
     private fun SaleActivityEntity.toEntry(saleActivityLabels: SaleActivityLabels) = SaleActivityEntry(
         id = id!!,
         action = action,

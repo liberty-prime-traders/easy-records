@@ -2,6 +2,7 @@ package app.myliberty.easy_records.cucumber.support.context
 
 import app.myliberty.easy_records.cucumber.support.CucumberWorker
 import app.myliberty.easy_records.cucumber.support.TestDates
+import app.myliberty.easy_records.util.enums.SystemContact
 import org.springframework.stereotype.Component
 import java.util.UUID
 
@@ -78,6 +79,7 @@ class InjectContext {
     if (token == LOCATION_NAME) return testLocationName()
     if (token == LOCATION_NAME_LOWER_CASE) return testLocationName().lowercase()
     if (token == LOCATION_NAME_WITHOUT_SPACES) return testLocationName().replace(" ", "")
+    if (token == WALK_IN_CUSTOMER_ID) return SystemContact.WALK_IN.id.toString()
     if (token == TODAY) return TestDates.today().toString()
     if (token == YESTERDAY) return TestDates.today().minusDays(1).toString()
     if (token == TOMORROW) return TestDates.today().plusDays(1).toString()
@@ -121,6 +123,7 @@ class InjectContext {
     private const val LOCATION_NAME_LOWER_CASE = "locationNameLowerCase"
     private const val LOCATION_NAME_WITHOUT_SPACES = "locationNameWithoutSpaces"
     private const val TEST_LOCATION_NAME = "Test Location"
+    private const val WALK_IN_CUSTOMER_ID = "walkInCustomerId"
     private const val TODAY = "today"
     private const val YESTERDAY = "yesterday"
     private const val TOMORROW = "tomorrow"

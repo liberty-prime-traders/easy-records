@@ -22,6 +22,8 @@ sealed interface SaleFailureCode : HasCode {
         START_WITHOUT_SOURCE("SES07"),
         EDIT_AND_COPY("SES08"),
         ACTION_NOT_ALLOWED("SES09"),
+        BUSY("SES10"),
+        STORE_NOT_UPDATED("SES11"),
     }
 
     enum class Line(override val code: String) : SaleFailureCode {
@@ -67,8 +69,13 @@ sealed interface SaleFailureCode : HasCode {
         VOID_PAYMENT_MISSING("PAY14"),
     }
 
+    enum class PaymentIntent(override val code: String) : SaleFailureCode {
+        INVALID_TRANSITION("PIN01"),
+    }
+
     enum class Header(override val code: String) : SaleFailureCode {
         CONTACT_CANNOT_BE_CLEARED("HDR01"),
+        CONTACT_LOCKED_BY_PAYMENTS("HDR02"),
     }
 
     enum class Sale(override val code: String) : SaleFailureCode {
@@ -99,6 +106,5 @@ sealed interface SaleFailureCode : HasCode {
         SALE_CHANGED_AFTER_SELECTION("CON06"),
         PRODUCTS_NOT_COMBINABLE_FIX("CON07"),
         ORDER_LEVEL_NOT_EXACT("CON08"),
-        DRAFT_NOT_OPENED("CON09"),
     }
 }

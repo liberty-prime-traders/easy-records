@@ -96,6 +96,7 @@ object TableNames {
     const val SALE_LINE_COGS = "sale_line_cogs"
     const val SALE_LINE_STOCK_RESERVATION = "sale_line_stock_reservation"
     const val SALE_PAYMENT = "sale_payment"
+    const val SALE_PAYMENT_INTENT = "sale_payment_intent"
     const val SALE_PAYMENT_VOID = "sale_payment_void"
     const val SALE_VOID = "sale_void"
     const val STOCK_ADJUSTMENT = "stock_adjustment"

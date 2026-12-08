@@ -1,5 +1,6 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.api
 
+import app.myliberty.easy_records.locations.business.retail.sale_session.payment.StagedPaymentPoster
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleUpdater
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityAction
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityDetail
@@ -18,6 +19,10 @@ import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import java.util.Optional
 import java.util.UUID
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionHeaderUpdateDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.handler.SaleSessionHeaderHandler
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionHeader
 
 @WithDefaultLocationSession
 class SaleSessionHeaderHandlerActivityTest {
@@ -32,6 +37,7 @@ class SaleSessionHeaderHandlerActivityTest {
         contactService = mock(ContactService::class.java),
         saleSessionUpdateFinalizer = mock(SaleSessionUpdateFinalizer::class.java),
         saleUpdater = mock(SaleUpdater::class.java),
+        stagedPaymentPoster = mock(StagedPaymentPoster::class.java) { it.getArgument<SaleSession>(0) },
         saleActivityRecorder = saleActivityRecorder,
     )
 

@@ -12,7 +12,7 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSes
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionValidator
 import app.myliberty.easy_records.locations.business.retail.sale_session.SessionToSaveRequestMapper
 import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.api.AdjustmentDirection
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionAdjustment
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionAdjustment
 import app.myliberty.easy_records.locations.business.retail.sale_adjustment.api.PriceAdjustmentMethod
 import app.myliberty.easy_records.configuration.session.LocationSession
 import app.myliberty.easy_records.configuration.session.OrgSession
@@ -30,18 +30,17 @@ import app.myliberty.easy_records.locations.business.retail.sale_payment.api.Sal
 import app.myliberty.easy_records.locations.business.retail.sale_payment.api.SalePaymentService
 import app.myliberty.easy_records.locations.business.retail.sale_payment.api.SalePaymentSnapshot
 import app.myliberty.easy_records.locations.business.retail.sale_payment.api.SalePaymentVoidCreateDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.ConsolidationSourceSale
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionHeader
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionPayment
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionResponseDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.ConsolidationSourceSale
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionHeader
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionPayment
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionResponseDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.line_merge.ConsolidationProblem
 import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.line_merge.ConsolidationProblemKind
 import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.line_merge.SaleLineMergeResult
 import app.myliberty.easy_records.support.WithDefaultOrganizationSession
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -56,7 +55,6 @@ import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
-import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -111,12 +109,6 @@ class SaleConsolidationGeneratorTest {
                 location = LocationSession(id = UUID.randomUUID(), schemaName = "loc-1"),
             )
         )
-        TransactionSynchronizationManager.initSynchronization()
-    }
-
-    @AfterEach
-    fun clearTransactionSynchronization() {
-        TransactionSynchronizationManager.clearSynchronization()
     }
 
     @Test
@@ -179,7 +171,7 @@ class SaleConsolidationGeneratorTest {
     }
 
     @Test
-    fun `redis sessions are replaced only after the commit`() {
+    fun `the open sessions of the sources and the pending session are replaced by the new one in that order`() {
         val sources = listOf(header("SALE01", SaleStatus.DRAFT), header("SALE02", SaleStatus.DRAFT))
         stubHappyPath(sources)
         val sourceOpenSession = sessionOf(sources.first().id)
@@ -188,12 +180,10 @@ class SaleConsolidationGeneratorTest {
 
         saleConsolidationGenerator.generate(input(*sources.toTypedArray()).copy(pendingSessionId = pendingSessionId))
 
-        verify(saleSessionStore, never()).save(anyNonNull(SaleSession::class.java))
-        verify(saleSessionStore, never()).delete(anyNonNull(UUID::class.java))
-        TransactionSynchronizationManager.getSynchronizations().forEach { it.afterCommit() }
-        verify(saleSessionStore).save(newSession())
-        verify(saleSessionStore).delete(sourceOpenSession.sessionId)
-        verify(saleSessionStore).delete(pendingSessionId)
+        val callOrder = inOrder(saleSessionStore)
+        callOrder.verify(saleSessionStore).delete(sourceOpenSession.sessionId)
+        callOrder.verify(saleSessionStore).delete(pendingSessionId)
+        callOrder.verify(saleSessionStore).save(newSession())
     }
 
     @Test

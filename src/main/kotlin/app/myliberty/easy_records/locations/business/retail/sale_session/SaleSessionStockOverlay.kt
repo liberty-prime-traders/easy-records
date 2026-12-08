@@ -1,9 +1,9 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session
 
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLine
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.StockHeldBySales
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionLine
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.StockHeldBySales
 import app.myliberty.easy_records.locations.business.retail.stock.api.availability.StockAvailabilityFetcher
 import app.myliberty.easy_records.locations.business.retail.stock_reservation.api.ProductReservations
 import app.myliberty.easy_records.locations.business.retail.stock_reservation.api.StockReserver
