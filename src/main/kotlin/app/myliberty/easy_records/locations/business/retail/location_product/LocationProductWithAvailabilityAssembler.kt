@@ -39,6 +39,7 @@ class LocationProductWithAvailabilityAssembler(
             val quantityBreakdown = breakdownByBaseUnitId.getValue(locationProductDto.baseUnitId)
             LocationProductWithAvailability(
                 id = locationProductDto.id,
+                orgProductId = locationProductDto.orgProductId,
                 referenceNumber = locationProductDto.referenceNumber,
                 productName = locationProductDto.productName,
                 productGroupName = locationProductDto.productGroupName,

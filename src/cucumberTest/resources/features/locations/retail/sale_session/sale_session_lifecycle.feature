@@ -40,10 +40,33 @@ Feature: Opening, reopening and abandoning a sale session
       """json
       {"id": "{{saleSessionId}}", "contactLabel": "Mara Traders", "saleStatus": "DRAFT"}
       """
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "originalStatus": "DRAFT",
+        "saleId": null,
+        "header": {
+          "contactId": "{{customerId:Mara Traders}}"
+        },
+        "saleLines": [],
+        "saleAdjustments": [],
+        "salePayments": [],
+        "totals": {
+          "subtotal": 0,
+          "receivableTotal": 0,
+          "balance": 0
+        }
+      }
+      """
     And Sale activity table should contain exactly these records:
       """json
       [
-        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "sessionId": "{{saleSessionId}}", "saleId": null}
+        {
+          "action": "SALE_STARTED",
+          "outcome": "SUCCEEDED",
+          "sessionId": "{{saleSessionId}}",
+          "saleId": null
+        }
       ]
       """
 
@@ -60,6 +83,7 @@ Feature: Opening, reopening and abandoning a sale session
       """
     When I DELETE to /secured/sale-sessions/unsaved/{{saleSessionId}}
     Then the response status should be 200
+    And the Redis sale session {{saleSessionId}} is not stored
     When I GET from /secured/sale-sessions/unsaved
     Then response contains no item with details:
       """json
@@ -69,8 +93,18 @@ Feature: Opening, reopening and abandoning a sale session
     And Sale activity table should contain exactly these records:
       """json
       [
-        {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "sessionId": "{{saleSessionId}}", "saleId": null},
-        {"action": "SESSION_ABANDONED", "outcome": "SUCCEEDED", "sessionId": "{{saleSessionId}}", "saleId": null}
+        {
+          "action": "SALE_STARTED",
+          "outcome": "SUCCEEDED",
+          "sessionId": "{{saleSessionId}}",
+          "saleId": null
+        },
+        {
+          "action": "SESSION_ABANDONED",
+          "outcome": "SUCCEEDED",
+          "sessionId": "{{saleSessionId}}",
+          "saleId": null
+        }
       ]
       """
 
@@ -84,6 +118,7 @@ Feature: Opening, reopening and abandoning a sale session
     When I GET from /secured/sale-sessions/{{saleSessionId}}
     Then the response status should be 400
     And the response error message should be "Sale session {{saleSessionId}} not found or expired"
+    And the Redis sale session {{saleSessionId}} is not stored
     When I GET from /secured/sale-sessions/unsaved
     Then response contains no item with details:
       """json

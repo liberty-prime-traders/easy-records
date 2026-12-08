@@ -1,7 +1,7 @@
 package app.myliberty.easy_records.organizations.business.retail.product_group.api
 
 import app.myliberty.easy_records.organizations.business.retail.product.api.OrganizationProductDataFetcher
-import app.myliberty.easy_records.organizations.business.retail.product_category.api.ProductCategoryService
+import app.myliberty.easy_records.organizations.business.retail.product_category.api.ProductCategoryDataFetcher
 import app.myliberty.easy_records.organizations.business.retail.product_group.ProductGroupCache
 import app.myliberty.easy_records.organizations.business.retail.product_group.ProductGroupMapper
 import app.myliberty.easy_records.organizations.business.retail.product_group.ProductGroupRepository
@@ -25,7 +25,7 @@ class ProductGroupServiceDeleteTest {
         productGroupCache,
         mock(ProductGroupRepository::class.java),
         mock(ProductGroupValidator::class.java),
-        mock(ProductCategoryService::class.java),
+        mock(ProductCategoryDataFetcher::class.java),
         organizationProductDataFetcher
     )
 

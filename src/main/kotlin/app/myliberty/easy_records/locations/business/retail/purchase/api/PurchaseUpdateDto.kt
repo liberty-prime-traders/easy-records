@@ -12,5 +12,6 @@ data class PurchaseUpdateDto(
   val dateOrdered: Optional<OffsetDateTime>? = null,
   val orderedById: Optional<UUID>? = null,
   val linesToAdd: List<PurchaseLineCreateDto> = emptyList(),
-  val linesToUpdate: List<PurchaseLineUpdateDto> = emptyList()
+  val linesToUpdate: List<PurchaseLineUpdateDto> = emptyList(),
+  val linesToRemove: Set<UUID> = emptySet()
 ) : Serializable

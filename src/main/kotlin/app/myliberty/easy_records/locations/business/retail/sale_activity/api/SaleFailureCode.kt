@@ -36,6 +36,9 @@ sealed interface SaleFailureCode : HasCode {
         UPDATE_NOT_IN_SESSION("LIN07"),
         NO_DEFAULT_PRICE("LIN08"),
         REMOVED_NOT_ON_SESSION("LIN09"),
+        BARCODE_INVALID("LIN10"),
+        BARCODE_NOT_REGISTERED("LIN11"),
+        BARCODE_PRODUCT_NOT_AT_LOCATION("LIN12"),
     }
 
     enum class Adjustment(override val code: String) : SaleFailureCode {

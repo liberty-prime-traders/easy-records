@@ -3,7 +3,7 @@ package app.myliberty.easy_records.organizations.business.retail.product
 import app.myliberty.easy_records.organizations.business.retail.product.api.OrganizationProductInsertDto
 import app.myliberty.easy_records.organizations.business.retail.product.api.OrganizationProductUpdateDto
 import app.myliberty.easy_records.organizations.business.retail.product_group.api.ProductGroupDto
-import app.myliberty.easy_records.organizations.business.retail.product_group.api.ProductGroupService
+import app.myliberty.easy_records.organizations.business.retail.product_group.api.ProductGroupDataFetcher
 import app.myliberty.easy_records.organizations.business.retail.unitvalue.api.UnitValueFetcher
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
@@ -29,12 +29,14 @@ class OrganizationProductValidatorTest {
     @BeforeEach
     fun setUp() {
         val organizationProductRepository = mock(OrganizationProductRepository::class.java)
-        val productGroupService = mock(ProductGroupService::class.java)
+        val productGroupDataFetcher = mock(ProductGroupDataFetcher::class.java)
         val unitValueFetcher = mock(UnitValueFetcher::class.java)
-        `when`(productGroupService.getAllGroupDtos()).thenReturn(listOf(group))
+        `when`(productGroupDataFetcher.getAllGroupDtos()).thenReturn(listOf(group))
         `when`(unitValueFetcher.getUnitNamesById()).thenReturn(mapOf(unitId to "Piece"))
         `when`(organizationProductRepository.findFirstByNameKey("wholemilk")).thenReturn(existingProduct)
-        validator = OrganizationProductValidator(organizationProductRepository, productGroupService, unitValueFetcher)
+        validator = OrganizationProductValidator(
+            organizationProductRepository, productGroupDataFetcher, unitValueFetcher
+        )
     }
 
     @Test

@@ -6,7 +6,7 @@ import app.myliberty.easy_records.locations.business.retail.reports.product_purc
 import app.myliberty.easy_records.locations.business.retail.reports.product_purchases.ProductPurchasesReportFetcher
 import app.myliberty.easy_records.locations.business.retail.reports.product_purchases.ProductPurchasesReportValidator
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactService
-import app.myliberty.easy_records.organizations.business.retail.product_category.api.ProductCategoryService
+import app.myliberty.easy_records.organizations.business.retail.product_category.api.ProductCategoryDataFetcher
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.QuantityBreakdownFactory
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.UnitConversionGraphFacade
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
@@ -24,7 +24,7 @@ class ProductPurchasesReportService(
   private val unitConversionGraphFacade: UnitConversionGraphFacade,
   private val quantityBreakdownFactory: QuantityBreakdownFactory,
   private val contactService: ContactService,
-  private val productCategoryService: ProductCategoryService
+  private val productCategoryDataFetcher: ProductCategoryDataFetcher
 ) {
 
   fun summarize(productPurchasesReportParameters: ProductPurchasesReportParameters): List<ProductPurchasesReportRowDto> {
@@ -36,7 +36,7 @@ class ProductPurchasesReportService(
     if (rawRows.isEmpty()) return emptyList()
 
     val summariesById = locationProductDataFetcher.findSummaryByIds(rawRows.map { it.locationProductId })
-    val categoryNamesById = productCategoryService.getCategoryNamesById()
+    val categoryNamesById = productCategoryDataFetcher.getCategoryNamesById()
     val unitConversionGraph = unitConversionGraphFacade.getOrLoad()
     val quantityBreakdownsByBaseUnitId = quantityBreakdownFactory.forBaseUnits(summariesById.values.map { it.baseUnitId })
 

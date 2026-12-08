@@ -14,7 +14,7 @@ Postgres, Redis and Kafka are managed automatically by Testcontainers with conta
 ./scripts/cucumber.sh regression 8                       # all tests, 8 workers
 ./scripts/cucumber.sh folder locations/retail/sale 4     # one folder, split among 4 workers
 ./scripts/cucumber.sh folder organizations/core,locations/retail/sale 6   # several folders, comma separated
-./scripts/cucumber.sh files locations/retail/sale/sale_search.feature,locations/retail/sale/sale_activity.feature 2   # specific files
+./scripts/cucumber.sh files locations/retail/sale/sale_search.feature,locations/retail/sale/sale_activity/sale_activity_lines.feature 2   # specific files
 ./scripts/cucumber.sh smoke
 ./scripts/cucumber.sh kafka-producer
 ./scripts/cucumber.sh kafka-consumer

@@ -6,12 +6,14 @@ import app.myliberty.easy_records.organizations.business.retail.product.Organiza
 import app.myliberty.easy_records.organizations.business.retail.product.OrganizationProductMapper
 import app.myliberty.easy_records.organizations.business.retail.product.OrganizationProductQueryBuilder
 import app.myliberty.easy_records.organizations.business.retail.product.OrganizationProductSearchExecutor
+import app.myliberty.easy_records.organizations.business.retail.product_barcode.api.ProductBarcodeDataFetcher
 import app.myliberty.easy_records.organizations.business.retail.product_tag.api.ProductTagService
 import app.myliberty.easy_records.organizations.business.retail.unitvalue.api.UnitValueFetcher
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import app.myliberty.easy_records.util.paging.PageRequest
 import app.myliberty.easy_records.util.paging.PageResponse
 import app.myliberty.easy_records.util.queries.FetchesUsingSmartTextStrategy
+import app.myliberty.easy_records.util.queries.SqlQuery
 import org.springframework.stereotype.Service
 
 @Service
@@ -21,17 +23,15 @@ class OrganizationProductFetcher(
     private val productTagService: ProductTagService,
     private val unitValueFetcher: UnitValueFetcher,
     private val organizationProductCache: OrganizationProductCache,
-    private val organizationProductMapper: OrganizationProductMapper
+    private val organizationProductMapper: OrganizationProductMapper,
+    private val productBarcodeDataFetcher: ProductBarcodeDataFetcher
 ): FetchesUsingSmartTextStrategy<ProductSearchParameters, OrganizationProductResponseDto> {
 
     override fun fetch(
         pageRequest: PageRequest<ProductSearchParameters, String>,
         setTimeout: Boolean
     ): PageResponse<OrganizationProductResponseDto, String> {
-        val sqlQuery = OrganizationProductQueryBuilder.buildSearchQuery(
-            pageRequest.parameters,
-            pageRequest.previousCursor
-        )
+        val sqlQuery = buildSearchQuery(pageRequest.parameters, pageRequest.previousCursor)
         val results = executor.execute(sqlQuery, pageRequest.requestedSize + 1, setTimeout)
 
         val hasMore = results.size > pageRequest.requestedSize
@@ -45,6 +45,13 @@ class OrganizationProductFetcher(
             contents = contents
         )
     }
+
+    fun buildSearchQuery(productSearchParameters: ProductSearchParameters, previousName: String): SqlQuery =
+        OrganizationProductQueryBuilder.buildSearchQuery(
+            productSearchParameters,
+            previousName,
+            productBarcodeDataFetcher.findOwnersOfSearchedBarcodes(productSearchParameters.barcodeValues)
+        )
 
     fun findAllProducts(): List<OrganizationProductResponseDto> {
         val unitNamesById = unitValueFetcher.getUnitNamesById()

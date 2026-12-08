@@ -61,6 +61,7 @@ object TableNames {
     const val ORG_TABLE_REGISTRY = "org_table_registry"
     const val PAYMENT_METHOD = "payment_method"
     const val PRODUCT = "product"
+    const val PRODUCT_BARCODE = "product_barcode"
     const val PRODUCT_CATEGORY = "product_category"
     const val PRODUCT_GROUP = "product_group"
     const val PRODUCT_TAG = "product_tag"

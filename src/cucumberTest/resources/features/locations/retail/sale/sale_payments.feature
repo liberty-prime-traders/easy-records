@@ -52,6 +52,19 @@ Feature: Taking payments on a confirmed sale
         "totals": {"receivableTotal": 30.00, "paymentTotal": 10.00, "balance": 20.00}
       }
       """
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "salePayments": [
+          {"paymentMethodId": "{{paymentMethodId:Till}}", "amount": 10.00, "voidedReason": null}
+        ],
+        "totals": {
+          "receivableTotal": 30.00,
+          "paymentTotal": 10.00,
+          "balance": 20.00
+        }
+      }
+      """
     And SalePayment table should have exactly 1 records in database
     And Sale should exist in database with id {{saleId}} and options:
       """json
@@ -69,6 +82,20 @@ Feature: Taking payments on a confirmed sale
     And response contains details:
       """json
       {"paymentStatus": "FULLY_SETTLED", "totals": {"paymentTotal": 30.00, "balance": 0}}
+      """
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "salePayments": [
+          {"paymentMethodId": "{{paymentMethodId:Till}}", "amount": 10.00, "voidedReason": null},
+          {"paymentMethodId": "{{paymentMethodId:Till}}", "amount": 20.00, "voidedReason": null}
+        ],
+        "totals": {
+          "receivableTotal": 30.00,
+          "paymentTotal": 30.00,
+          "balance": 0.00
+        }
+      }
       """
     And SalePayment table should have exactly 2 records in database
     And the account balances should be:
@@ -119,6 +146,19 @@ Feature: Taking payments on a confirmed sale
     Then the response status should be 400
     And the response error message should be "Payment of KES 20.01 would exceed remaining balance of KES 20.00"
     And SalePayment table should have exactly 1 records in database
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "salePayments": [
+          {"paymentMethodId": "{{paymentMethodId:Till}}", "amount": 10.00, "voidedReason": null}
+        ],
+        "totals": {
+          "receivableTotal": 30.00,
+          "paymentTotal": 10.00,
+          "balance": 20.00
+        }
+      }
+      """
     And Sale should exist in database with id {{saleId}} and options:
       """json
       {"paymentStatus": "PARTIALLY_SETTLED"}

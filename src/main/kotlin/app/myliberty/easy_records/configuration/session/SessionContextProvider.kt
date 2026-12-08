@@ -3,6 +3,7 @@ package app.myliberty.easy_records.configuration.session
 import app.myliberty.easy_records.configuration.security.TenantHeaders
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationDto
 import app.myliberty.easy_records.platform.business.organization.api.OrganizationDto
+import app.myliberty.easy_records.util.enums.EsrPermission
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import app.myliberty.easy_records.util.exceptions.TenantMissingHeaderException
 import java.util.UUID
@@ -52,6 +53,10 @@ object SessionContextProvider {
 
     fun getOrgTimezone(): String {
         return getSession().organization?.timezone ?: throw LibertyGenericException("Organization timezone not found in session.")
+    }
+
+    fun hasPermission(esrPermission: EsrPermission): Boolean {
+        return esrPermission in getSession().permissions
     }
 
     fun clear() {

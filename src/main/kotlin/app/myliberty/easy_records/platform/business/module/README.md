@@ -7,7 +7,8 @@ no composition rules.
 
 - `Module` (`cross_tier/core/module`): `scope` (`ORGANIZATION` or `LOCATION`), `requires` and `removal`. An entry may
   only require entries declared above it. Organization modules are `ACCOUNTING`, `TAXES`, `LOANS`,
-  `INVENTORY_MANAGEMENT` and `RENTAL_MANAGEMENT`; `SALES` is the location module. Every requirement is an organization
+  `INVENTORY_MANAGEMENT`, `RENTAL_MANAGEMENT` and `BARCODE_SCANNING` (requires `INVENTORY_MANAGEMENT`); `SALES` is the
+  location module. Every requirement is an organization
   module, held by the organization.
 - `RemovalPolicy`: `FREE` is blocked only by dependents, `GUARDED` also needs the owning domain's
   `ModuleLifecycle.checkRemovable()` to pass, `LOCKED` is never deactivated (`ACCOUNTING`).
@@ -37,6 +38,12 @@ no composition rules.
   `@RequiresModule(Module.ACCOUNTING, anyOf = [Module.TAXES, Module.LOANS])` means accounting plus either. A method-level `@RequiresModule` adds to the class gate and never loosens it.
 - `ModuleGateInterceptor` answers 403 with `{"code": "MODULE_NOT_GRANTED", "missing": [...]}`. Platform endpoints sit
   outside the gate.
+- Barcode scanning (`BARCODE_SCANNING`) gates routes by annotation: `ProductBarcodeEndpoint` at class level, and
+  `ProductEndpoint.with-barcodes` and `LocationProductEndpoint.scan-for-purchase` at method level. Two workarounds
+  carry barcodes in a body or query parameter of a route whose other use needs no module, so they check at the point
+  where barcodes are consumed with `ModuleGuard.requireGranted`: the product search `barcodeValues` filter in
+  `ProductBarcodeDataFetcher.findOwnersOfSearchedBarcodes`, and sale line scans in `SaleSessionBarcodeLineFolder.fold`.
+  The guard throws the same `ModuleNotGrantedException` the interceptor does, so both answer the same 403.
 - Shared code checks `ModuleResolver` before module-specific work: `SaleTaxFinalizer` only computes tax when `TAXES` is
   held, and the payments report leaves out a source whose module is not held.
 

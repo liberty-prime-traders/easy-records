@@ -38,6 +38,10 @@ Feature: Location modules
     When I POST to /secured/modules/locations/{{otherLocationId:Warehouse}}/SALES/activate
     Then the response status should be 409
     And the response error message should be "Sales cannot be activated for this type of location"
+    And Module_Grant should not match example:
+      """json
+      {"module": "SALES", "locationId": "{{otherLocationId:Warehouse}}"}
+      """
 
   Scenario Outline: A location without sales refuses every selling route
     When requests and database checks run at the location "{{otherLocationId:Warehouse}}"
@@ -69,6 +73,10 @@ Feature: Location modules
   Scenario: Deactivating sales at a shop closes its selling routes
     When I POST to /secured/modules/locations/{{location}}/SALES/deactivate
     Then the response status should be 200
+    And Module_Grant should match example:
+      """json
+      {"module": "SALES", "locationId": "{{location}}", "revokedAt": "{{offsetDateTime}}"}
+      """
     When I POST to /secured/sales/search with payload:
       """json
       {"previousCursor": "", "requestedSize": 10}

@@ -20,6 +20,7 @@ Feature: Catalog Sync
       }
       """
     Then the response status should be 200
+    And I remember the response field "id" as "createdProduct"
     And the location catalog should contain a product matching:
       """json
       {
@@ -31,6 +32,10 @@ Feature: Catalog Sync
       }
       """
     And the location catalog should hold 1 product
+    And Location_Product should match example:
+      """json
+      {"orgProductId": "{{createdProduct}}", "productName": "Whole Milk", "description": "One litre", "productGroupName": "Dairy", "status": "ACTIVE"}
+      """
 
   @consumes-from-kafka
   Scenario: Renaming a product updates its location record instead of adding another
@@ -45,6 +50,11 @@ Feature: Catalog Sync
       {"orgProductId": "{{product}}", "productName": "Skim Milk", "description": "Fat free", "productGroupName": "Dairy"}
       """
     And the location catalog should hold 1 product
+    And Location_Product table should have exactly 1 records in database
+    And Location_Product should match example:
+      """json
+      {"orgProductId": "{{product}}", "productName": "Skim Milk", "description": "Fat free"}
+      """
 
   @consumes-from-kafka
   Scenario: Moving a product to another group updates its group name in the location catalog
@@ -59,6 +69,10 @@ Feature: Catalog Sync
       """json
       {"orgProductId": "{{product}}", "productName": "Whole Milk", "productGroupName": "Beverages"}
       """
+    And Location_Product should match example:
+      """json
+      {"orgProductId": "{{product}}", "productGroupName": "Beverages"}
+      """
 
   @consumes-from-kafka
   Scenario: Discontinuing a product discontinues it in the location catalog
@@ -68,6 +82,10 @@ Feature: Catalog Sync
     And the location catalog should contain a product matching:
       """json
       {"orgProductId": "{{product}}", "productName": "Whole Milk", "status": "DISCONTINUED"}
+      """
+    And Location_Product should match example:
+      """json
+      {"orgProductId": "{{product}}", "status": "DISCONTINUED"}
       """
 
   @consumes-from-kafka

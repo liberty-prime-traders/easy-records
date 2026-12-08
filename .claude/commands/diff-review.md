@@ -23,4 +23,11 @@ Perform a deep code review of the current branch changes.
 
 6. Save the full report to `./.claude-local/claudesomemdfile.md`, organized by the five sections above.
 
+7. Number everything so the user can cite it as `A.1` or `A.1.2`:
+   - Letter each section header in the order above (`## A. Logic gaps`, `## B. Performance`, …). Every section keeps
+     its letter even when it has no findings, so letters never shift between runs.
+   - Number the findings within a section `1.`, `2.`, … Restart at 1 in each section.
+   - Number a finding's sub-points `1.1`, `1.2`, … only when it has sub-points worth citing. Nest no deeper than needed.
+   - Cite other findings by their full reference (`see A.2`), and use the same references in the chat summary.
+
 Be blunt. Skip findings that are trivially cosmetic.

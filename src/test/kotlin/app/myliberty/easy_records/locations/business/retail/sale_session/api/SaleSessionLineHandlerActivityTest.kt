@@ -1,5 +1,11 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.api
 
+import app.myliberty.easy_records.organizations.business.retail.product_barcode.api.ProductBarcodeDataFetcher
+import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
+import app.myliberty.easy_records.locations.business.retail.location_product.api.RefusedBarcodeDto
+import app.myliberty.easy_records.locations.business.retail.location_product.api.ScannedBarcodeResolver
+import app.myliberty.easy_records.platform.business.module.api.ModuleGuard
+import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionBarcodeLineFolder
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineChangeApplier
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineActivityRecorder
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityAction
@@ -27,6 +33,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import java.math.BigDecimal
 import java.util.UUID
@@ -47,10 +54,16 @@ class SaleSessionLineHandlerActivityTest {
     private val saleActivityRecorder = mock(SaleActivityRecorder::class.java)
     private val quantityBreakdownFactory = mock(QuantityBreakdownFactory::class.java)
     private val saleSessionValidator = mock(SaleSessionValidator::class.java)
+    private val saleSessionUpdateFinalizer = mock(SaleSessionUpdateFinalizer::class.java)
+    private val productBarcodeDataFetcher = mock(ProductBarcodeDataFetcher::class.java)
     private val saleSessionLineHandler = SaleSessionLineHandler(
         saleSessionStore = saleSessionStore,
+        saleSessionBarcodeLineFolder = SaleSessionBarcodeLineFolder(
+            ScannedBarcodeResolver(productBarcodeDataFetcher, mock(LocationProductDataFetcher::class.java)),
+            mock(ModuleGuard::class.java)
+        ),
         saleSessionValidator = saleSessionValidator,
-        saleSessionUpdateFinalizer = mock(SaleSessionUpdateFinalizer::class.java),
+        saleSessionUpdateFinalizer = saleSessionUpdateFinalizer,
         saleSessionStockOverlay = mock(SaleSessionStockOverlay::class.java) { invocation -> invocation.getArgument(0) },
         saleSessionLineChangeApplier = SaleSessionLineChangeApplier(
             saleSessionLineChangeContextBuilder = mock(SaleSessionLineChangeContextBuilder::class.java),
@@ -141,5 +154,81 @@ class SaleSessionLineHandlerActivityTest {
 
         assertEquals(SaleFailureCode.Line.UPDATE_NOT_IN_SESSION, saleFailure.code)
         assertEquals(SaleActivityAction.LINE_QUANTITY_CHANGED, saleFailure.action)
+    }
+
+    @Test
+    fun `a refused scan is logged as a line-added failure and answered beside the session it left unchanged`() {
+        val saleSession = emptySession()
+        `when`(saleSessionStore.load(sessionId)).thenReturn(saleSession)
+
+        saleSessionLineHandler.applyLineChanges(
+            sessionId, SaleSessionLineRequestDto(barcodesToAddOrIncrement = listOf("5901234123457"))
+        )
+
+        verify(saleActivityRecorder).recordFailed(
+            SaleActivityContext(sessionId = sessionId, sessionRef = sessionRef, saleIds = emptySet()),
+            SaleActivityAction.LINE_ADDED,
+            SaleFailureCode.Line.BARCODE_NOT_REGISTERED,
+            NOT_REGISTERED,
+        )
+        verify(saleSessionUpdateFinalizer).finalizeReportingRefusals(
+            saleSession, listOf(RefusedBarcodeDto("5901234123457", NOT_REGISTERED, canRegisterBarcode = false))
+        )
+    }
+
+    @Test
+    fun `a scan batch is remembered on the session it was applied to`() {
+        val saleSession = emptySession()
+        `when`(saleSessionStore.load(sessionId)).thenReturn(saleSession)
+        val scanBatchId = UUID.randomUUID()
+
+        saleSessionLineHandler.applyLineChanges(
+            sessionId,
+            SaleSessionLineRequestDto(barcodesToAddOrIncrement = listOf("5901234123457"), scanBatchId = scanBatchId)
+        )
+
+        verify(saleSessionUpdateFinalizer).finalizeReportingRefusals(
+            saleSession.copy(lastProcessedScanBatchId = scanBatchId),
+            listOf(RefusedBarcodeDto("5901234123457", NOT_REGISTERED, canRegisterBarcode = false))
+        )
+    }
+
+    @Test
+    fun `a replayed scan batch reports its refusals again without logging them twice`() {
+        val scanBatchId = UUID.randomUUID()
+        val saleSession = emptySession().copy(lastProcessedScanBatchId = scanBatchId)
+        `when`(saleSessionStore.load(sessionId)).thenReturn(saleSession)
+
+        saleSessionLineHandler.applyLineChanges(
+            sessionId,
+            SaleSessionLineRequestDto(barcodesToAddOrIncrement = listOf("5901234123457"), scanBatchId = scanBatchId)
+        )
+
+        verifyNoInteractions(saleActivityRecorder)
+        verify(saleSessionUpdateFinalizer).finalizeReportingRefusals(
+            saleSession, listOf(RefusedBarcodeDto("5901234123457", NOT_REGISTERED, canRegisterBarcode = false))
+        )
+    }
+
+    @Test
+    fun `a refused scan in a request that fails is not logged, so a retry of the request logs it once`() {
+        val saleSession = emptySession()
+        `when`(saleSessionStore.load(sessionId)).thenReturn(saleSession)
+        doThrow(SaleFailure(SaleFailureCode.Session.ACTION_NOT_ALLOWED, "Lines cannot be added."))
+            .`when`(saleSessionValidator).guardAllowed(saleSession, SaleSessionAction.ADD_LINE)
+        val lineRequestDto = SaleSessionLineRequestDto(
+            additions = listOf(
+                SaleSessionLineAddDto(UUID.randomUUID(), PositiveUserProvidedQuantity.of(BigDecimal.ONE))
+            ),
+            barcodesToAddOrIncrement = listOf("5901234123457"),
+        )
+
+        assertThrows(SaleFailure::class.java) { saleSessionLineHandler.applyLineChanges(sessionId, lineRequestDto) }
+
+        verifyNoInteractions(saleActivityRecorder)
+    }
+
+    companion object {
+        private const val NOT_REGISTERED = "Barcode 5901234123457 is not registered to any product"
     }
 }

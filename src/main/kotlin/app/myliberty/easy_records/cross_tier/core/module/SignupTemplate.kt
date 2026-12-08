@@ -7,6 +7,9 @@ enum class SignupTemplate(
     val label: String,
     val defaultModules: Set<Module>,
 ) : HasCode {
-    RETAIL_SHOP("RTSH", "Retail shop", setOf(Module.ACCOUNTING, Module.INVENTORY_MANAGEMENT)),
+    RETAIL_SHOP(
+        "RTSH", "Retail shop",
+        setOf(Module.ACCOUNTING, Module.INVENTORY_MANAGEMENT, Module.BARCODE_SCANNING)
+    ),
     RENTAL_PROPERTY("RNPR", "Rental property", setOf(Module.ACCOUNTING, Module.RENTAL_MANAGEMENT))
 }

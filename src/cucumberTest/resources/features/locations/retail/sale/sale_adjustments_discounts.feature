@@ -1,8 +1,8 @@
 @consumes-from-kafka
-Feature: Discounts and surcharges on a sale
+Feature: Discounts on a sale
   As a cashier
-  I want to give a discount or add a surcharge and see the new total
-  So that the customer is billed the adjusted amount while the books show the discount separately and the cost stays the same
+  I want to give a discount to a sale and see the new total
+  So that the customer pays the adjusted amount while the books show the discount and the cost stays the same
 
   Background:
     Given a category named "Grocery" exists
@@ -12,7 +12,6 @@ Feature: Discounts and surcharges on a sale
     And a supplier named "Acme Dairy" exists
     And a sale customer named "Mara Traders" exists
     And the adjustment reason "Loyalty Reward" is remembered
-    And the adjustment reason "Rush / Priority Processing" is remembered
     And the location product named "Milk" is available
     And the location product "{{locationProductId:Milk}}" is priced at "10.00"
     And stock of "{{locationProductId:Milk}}" is delivered by "{{supplierId:Acme Dairy}}" in layers:
@@ -44,8 +43,27 @@ Feature: Discounts and surcharges on a sale
       """json
       {"totals": {"subtotal": 30.00, "orderLevelDiscountTotal": 3.00, "receivableTotal": 27.00, "balance": 27.00}}
       """
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "saleAdjustments": [
+          {
+            "adjustmentReasonId": "{{adjustmentReasonId:Loyalty Reward}}",
+            "direction": "DISCOUNT",
+            "calculationMethod": "PERCENTAGE",
+            "value": 10.00,
+            "relatedSaleLineIdentity": null
+          }
+        ],
+        "totals": {
+          "orderLevelDiscountTotal": 3.00,
+          "receivableTotal": 27.00
+        }
+      }
+      """
     When I POST to /secured/sale-sessions/{{saleSessionId}}/confirm
     Then the response status should be 200
+    And the Redis sale session {{saleSessionId}} is not stored
     And I remember the response field "saleId" as "saleId"
     And I remember the response field "referenceNumber" as "saleReference"
     And SaleAdjustment table should have exactly 1 records in database
@@ -76,44 +94,6 @@ Feature: Discounts and surcharges on a sale
       ]
       """
 
-  Scenario: A 5 percent rush surcharge on the line raises what is owed and counts as revenue
-    Given I POST to /secured/sale-sessions/{{saleSessionId}}/adjustments with payload:
-      """json
-      {
-        "relatedSaleLineIdentity": {"transientId": "{{saleLineIdentity}}"},
-        "adjustmentReasonId": "{{adjustmentReasonId:Rush / Priority Processing}}",
-        "direction": "SURCHARGE",
-        "percentage": 5.00
-      }
-      """
-    And the response status should be 200
-    And response contains details:
-      """json
-      {"totals": {"subtotal": 30.00, "lineLevelSurchargeTotal": 1.50, "receivableTotal": 31.50}}
-      """
-    When I POST to /secured/sale-sessions/{{saleSessionId}}/confirm
-    Then the response status should be 200
-    And I remember the response field "referenceNumber" as "saleReference"
-    And the ledger entries for "{{saleReference}}" should be exactly:
-      | account         | name               | type   | amount |
-      | 001.001.002.001 | Trade Receivables  | debit  | 31.50  |
-      | 004.001.001     | Gross Sales        | credit | 31.50  |
-      | 005.001.001     | Cost of Goods Sold | debit  | 12.00  |
-      | 001.001.003     | Inventory          | credit | 12.00  |
-    And Sale activity table should contain exactly these records:
-      """json
-      [
-        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
-        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
-        {
-          "action": "ADJUSTMENT_ADDED",
-          "outcome": "SUCCEEDED",
-          "details": {"adjustmentReasonId": "{{adjustmentReasonId:Rush / Priority Processing}}", "lineScoped": true}
-        },
-        {"action": "SALE_CONFIRMED", "outcome": "SUCCEEDED"}
-      ]
-      """
-
   Scenario: Removing an adjustment before confirming puts the total back
     Given I POST to /secured/sale-sessions/{{saleSessionId}}/adjustments with payload:
       """json
@@ -133,9 +113,20 @@ Feature: Discounts and surcharges on a sale
       """json
       {"totals": {"subtotal": 30.00, "orderLevelDiscountTotal": 0, "receivableTotal": 30.00}}
       """
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "saleAdjustments": [],
+        "totals": {
+          "orderLevelDiscountTotal": 0,
+          "receivableTotal": 30.00
+        }
+      }
+      """
     And SaleAdjustment table should have exactly 0 records in database
     When I POST to /secured/sale-sessions/{{saleSessionId}}/confirm
     Then the response status should be 200
+    And the Redis sale session {{saleSessionId}} is not stored
     And I remember the response field "referenceNumber" as "saleReference"
     And SaleAdjustment table should have exactly 0 records in database
     And the ledger entries for "{{saleReference}}" should be exactly:
@@ -175,6 +166,22 @@ Feature: Discounts and surcharges on a sale
     Then the response status should be 400
     And the response error should contain "Order-level discount total of KES 36.00 exceeds remaining subtotal KES 30.00"
     And Sale table should have exactly 0 records in database
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "saleAdjustments": [
+          {
+            "adjustmentReasonId": "{{adjustmentReasonId:Loyalty Reward}}",
+            "direction": "DISCOUNT",
+            "value": 60.00
+          }
+        ],
+        "totals": {
+          "orderLevelDiscountTotal": 18.00,
+          "receivableTotal": 12.00
+        }
+      }
+      """
     When I GET from /secured/sale-sessions/{{saleSessionId}}
     Then response contains details:
       """json
@@ -213,6 +220,7 @@ Feature: Discounts and surcharges on a sale
       {"reason": "Customer cancelled"}
       """
     Then the response status should be 200
+    And the Redis sale session {{saleSessionId}} is not stored
     And the ledger entries of source type "SALE_VOID" for "{{saleReference}}" should be exactly:
       | account         | name               | type   | amount |
       | 001.001.002.001 | Trade Receivables  | credit | 27.00  |

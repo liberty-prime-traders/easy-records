@@ -1,5 +1,6 @@
 package app.myliberty.easy_records.organizations.business.retail.product.api
 
+import app.myliberty.easy_records.organizations.business.retail.product_barcode.api.ProductBarcodeResponseDto
 import java.io.Serializable
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -18,5 +19,6 @@ data class OrganizationProductResponseDto(
     val baseUnitId: UUID,
     val status: ProductStatus,
     val activeTags: List<TagSummaryDto>? = null,
-    val referenceNumber: String
+    val referenceNumber: String,
+    val persistedBarcodes: List<ProductBarcodeResponseDto>? = null
 ) : Serializable

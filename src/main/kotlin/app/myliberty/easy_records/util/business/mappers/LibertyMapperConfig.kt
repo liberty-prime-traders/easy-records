@@ -15,7 +15,8 @@ import org.mapstruct.ReportingPolicy
         OptionalQualifier::class,
         StringQualifier::class,
         DateQualifier::class,
-        MoneyQualifier::class
+        MoneyQualifier::class,
+        CollectionQualifier::class
     ]
 )
 interface LibertyMapperConfig

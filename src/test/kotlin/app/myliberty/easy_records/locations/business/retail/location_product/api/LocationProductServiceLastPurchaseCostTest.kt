@@ -5,7 +5,7 @@ import app.myliberty.easy_records.locations.business.retail.location_product.Loc
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductEntity
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductMapper
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductRepository
-import app.myliberty.easy_records.organizations.business.retail.product.api.OrganizationProductService
+import app.myliberty.easy_records.organizations.business.retail.product.api.OrganizationProductDataFetcher
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.UnitConversionGraph
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.UnitConversionGraphFacade
 import app.myliberty.easy_records.organizations.business.retail.unitvalue.api.UnitPlacement
@@ -43,7 +43,7 @@ class LocationProductServiceLastPurchaseCostTest {
         locationProductCache,
         mock(LocationProductMapper::class.java),
         mock(LocationProductEnricher::class.java),
-        mock(OrganizationProductService::class.java),
+        mock(OrganizationProductDataFetcher::class.java),
         unitConversionGraphFacade,
     )
 

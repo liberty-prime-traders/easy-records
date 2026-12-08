@@ -67,6 +67,18 @@ class SaleSessionLineActivityRecorder(
         )
     }
 
+    fun recordRefusedScans(saleSession: SaleSession, refusedScans: List<RefusedScan>) {
+        val saleActivityContext = saleSession.activityContextOrNull() ?: return
+        refusedScans.forEach { refusedScan ->
+            saleActivityRecorder.recordFailed(
+                saleActivityContext,
+                SaleActivityAction.LINE_ADDED,
+                refusedScan.saleFailureCode,
+                refusedScan.refusedBarcodeDto.refusalMessage,
+            )
+        }
+    }
+
     fun recordLineRestored(saleSession: SaleSession, restoredLine: SaleSessionLine) {
         val saleActivityContext = saleSession.activityContextOrNull() ?: return
         saleActivityRecorder.recordSucceeded(

@@ -9,7 +9,11 @@ object UnitGroupNameRules {
 
     const val LOCK_KEY = "names"
 
-    fun requireAvailable(existingUnitGroupDtos: Collection<UnitGroupDto>, names: List<String>, excludedUnitGroupId: UUID? = null) {
+    fun requireAvailable(
+        existingUnitGroupDtos: Collection<UnitGroupDto>,
+        names: List<String>,
+        excludedUnitGroupId: UUID? = null
+    ) {
         names.forEachIndexed { index, name ->
             val takenByEarlierName = names.take(index).any { StringUtils.isEquivalentOnAlphanumerics(it, name) }
             val takenByExistingGroup = existingUnitGroupDtos.any {

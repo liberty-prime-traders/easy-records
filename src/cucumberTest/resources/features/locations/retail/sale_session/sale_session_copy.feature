@@ -60,7 +60,12 @@ Feature: Copying a sale into a new session
           }
         ],
         "saleAdjustments": [
-          {"adjustmentReason": "Loyalty Reward", "direction": "DISCOUNT", "value": 10.00, "calculatedAmount": 3.00}
+          {
+            "adjustmentReason": "Loyalty Reward",
+            "direction": "DISCOUNT",
+            "value": 10.00,
+            "calculatedAmount": 3.00
+          }
         ],
         "salePayments": [],
         "totals": {
@@ -74,6 +79,65 @@ Feature: Copying a sale into a new session
       """
     And I remember the response field "id" as "copySessionId"
     And I remember the response field "saleLines[0].identity.transientId" as "copyLineIdentity"
+    And the Redis sale session {{copySessionId}} holds exactly:
+      """json
+      {
+        "header": {
+          "contactId": "{{customerId:Mara Traders}}",
+          "notes": "Deliver before noon"
+        },
+        "saleId": null,
+        "saleLines": [
+          {
+            "productLabel": "{{locationProductReference:Milk}} - Dairy - Milk",
+            "userProvidedQuantity": 3,
+            "defaultSalePrice": 10.00,
+            "lineTotal": 30.00
+          }
+        ],
+        "saleAdjustments": [
+          {
+            "adjustmentReasonId": "{{adjustmentReasonId:Loyalty Reward}}",
+            "direction": "DISCOUNT",
+            "value": 10.00
+          }
+        ],
+        "totals": {
+          "subtotal": 30.00,
+          "orderLevelDiscountTotal": 3.00,
+          "receivableTotal": 27.00,
+          "balance": 27.00
+        }
+      }
+      """
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "saleId": "{{saleId}}",
+        "header": {
+          "notes": "Deliver before noon"
+        },
+        "saleLines": [
+          {
+            "userProvidedQuantity": 3,
+            "defaultSalePrice": 10.00,
+            "lineTotal": 30.00
+          }
+        ],
+        "saleAdjustments": [
+          {
+            "direction": "DISCOUNT",
+            "value": 10.00
+          }
+        ],
+        "totals": {
+          "subtotal": 30.00,
+          "orderLevelDiscountTotal": 3.00,
+          "receivableTotal": 27.00,
+          "balance": 27.00
+        }
+      }
+      """
     When I GET from /secured/sale-sessions/unsaved
     Then response contains item with details:
       """json
@@ -82,25 +146,44 @@ Feature: Copying a sale into a new session
     And Sale table should contain exactly these records:
       """json
       [
-        {"id": "{{saleId}}", "status": "DRAFT", "notes": "Deliver before noon", "subtotal": 30.0}
+        {
+          "id": "{{saleId}}",
+          "status": "DRAFT",
+          "notes": "Deliver before noon",
+          "subtotal": 30.0
+        }
       ]
       """
     And SaleLine table should contain exactly these records:
       """json
       [
-        {"id": "{{draftLine}}", "saleId": "{{saleId}}", "userProvidedQuantity": 3, "lineTotal": 30.0}
+        {
+          "id": "{{draftLine}}",
+          "saleId": "{{saleId}}",
+          "userProvidedQuantity": 3,
+          "lineTotal": 30.0
+        }
       ]
       """
     And SaleAdjustment table should contain exactly these records:
       """json
       [
-        {"saleId": "{{saleId}}", "direction": "DISCOUNT", "value": 10.0, "calculatedAmount": 3.0}
+        {
+          "saleId": "{{saleId}}",
+          "direction": "DISCOUNT",
+          "value": 10.0,
+          "calculatedAmount": 3.0
+        }
       ]
       """
     And StockReservation table should contain exactly these records:
       """json
       [
-        {"saleId": "{{saleId}}", "saleLineId": "{{draftLine}}", "storageQuantityReserved": 3}
+        {
+          "saleId": "{{saleId}}",
+          "saleLineId": "{{draftLine}}",
+          "storageQuantityReserved": 3
+        }
       ]
       """
     When I PUT to /secured/sale-sessions/{{copySessionId}}/lines with payload:
@@ -116,22 +199,50 @@ Feature: Copying a sale into a new session
       """json
       {"saleLines": [{"quantity": 5, "lineTotal": 50.00}], "totals": {"subtotal": 50.00}}
       """
+    And the Redis sale session {{copySessionId}} holds exactly:
+      """json
+      {
+        "saleLines": [
+          {
+            "userProvidedQuantity": 5,
+            "defaultSalePrice": 10.00,
+            "lineTotal": 50.00
+          }
+        ],
+        "totals": {
+          "subtotal": 50.00
+        }
+      }
+      """
     And Sale table should contain exactly these records:
       """json
       [
-        {"id": "{{saleId}}", "status": "DRAFT", "subtotal": 30.0}
+        {
+          "id": "{{saleId}}",
+          "status": "DRAFT",
+          "subtotal": 30.0
+        }
       ]
       """
     And SaleLine table should contain exactly these records:
       """json
       [
-        {"id": "{{draftLine}}", "saleId": "{{saleId}}", "userProvidedQuantity": 3, "lineTotal": 30.0}
+        {
+          "id": "{{draftLine}}",
+          "saleId": "{{saleId}}",
+          "userProvidedQuantity": 3,
+          "lineTotal": 30.0
+        }
       ]
       """
     And StockReservation table should contain exactly these records:
       """json
       [
-        {"saleId": "{{saleId}}", "saleLineId": "{{draftLine}}", "storageQuantityReserved": 3}
+        {
+          "saleId": "{{saleId}}",
+          "saleLineId": "{{draftLine}}",
+          "storageQuantityReserved": 3
+        }
       ]
       """
 
@@ -153,9 +264,14 @@ Feature: Copying a sale into a new session
       """
     Then the response status should be 400
     And the response error message should be "A confirmed sale cannot be copied"
+    And the Redis sale session {{saleSessionId}} is not stored
     And Sale table should contain exactly these records:
       """json
       [
-        {"id": "{{saleId}}", "contactId": "{{customerId:Mara Traders}}", "status": "CONFIRMED"}
+        {
+          "id": "{{saleId}}",
+          "contactId": "{{customerId:Mara Traders}}",
+          "status": "CONFIRMED"
+        }
       ]
       """

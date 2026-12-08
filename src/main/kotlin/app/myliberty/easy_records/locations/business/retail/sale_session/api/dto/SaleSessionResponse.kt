@@ -1,5 +1,6 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.api.dto
 
+import app.myliberty.easy_records.locations.business.retail.location_product.api.RefusedBarcodeDto
 import com.fasterxml.jackson.annotation.JsonProperty
 import app.myliberty.easy_records.util.enums.PaymentStatus
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
@@ -39,6 +40,7 @@ data class SaleSessionResponseDto(
     val kind: SaleSessionKind,
     val consolidationIssues: List<ConsolidationIssueResponse>,
     val removedSaleLines: List<RemovedSaleLineResponse>,
+    val refusedBarcodes: List<RefusedBarcodeDto> = emptyList(),
 )
 
 data class SaleSessionUiOptions(

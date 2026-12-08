@@ -1,6 +1,7 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session
 
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
+import app.myliberty.easy_records.locations.business.retail.location_product.api.RefusedBarcodeDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionResponseDto
 import org.springframework.stereotype.Component
@@ -17,6 +18,11 @@ class SaleSessionUpdateFinalizer(
         saleSessionStore.save(withTotals)
         return saleSessionAssembler.buildResponse(withTotals)
     }
+
+    fun finalizeReportingRefusals(
+        updated: SaleSession,
+        refusedBarcodes: List<RefusedBarcodeDto>,
+    ): SaleSessionResponseDto = finalize(updated).copy(refusedBarcodes = refusedBarcodes)
 
     fun prepare(updated: SaleSession): SaleSession {
         val touched = updated.markTouched(SessionContextProvider.getUserId())
