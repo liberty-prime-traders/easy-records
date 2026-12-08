@@ -20,7 +20,7 @@ Feature: The customer and the payments of a sale session
       | 12       | 4.00      |
     And the location product named "Milk" should have "12" on hand
 
-  Scenario: A session's customer can be replaced but never cleared
+  Scenario: A draft session's customer cannot be cleared
     Given I POST to /secured/sale-sessions with payload:
       """json
       {"contactId": "{{customerId:Mara Traders}}"}
@@ -36,6 +36,10 @@ Feature: The customer and the payments of a sale session
     Then response contains details:
       """json
       {"contactId": "{{customerId:Mara Traders}}", "contactLabel": "Mara Traders"}
+      """
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {"header": {"contactId": "{{customerId:Mara Traders}}"}}
       """
 
   Scenario: A sale that is already paid in full takes no further payment
@@ -63,6 +67,13 @@ Feature: The customer and the payments of a sale session
     Then response contains details:
       """json
       {"totals": {"receivableTotal": 30.00, "balance": 0}}
+      """
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "salePayments": [{"amount": 30.00, "paymentMethodId": "{{paymentMethodId:Till}}", "identity": {"id": "^.+$"}}],
+        "totals": {"paymentTotal": 30.00, "balance": 0}
+      }
       """
 
   Scenario: The customer cannot change once a payment is posted on the sale
@@ -94,6 +105,13 @@ Feature: The customer and the payments of a sale session
       """json
       {"contactId": "{{customerId:Mara Traders}}"}
       """
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "header": {"contactId": "{{customerId:Mara Traders}}"},
+        "salePayments": [{"amount": 10.00, "identity": {"id": "^.+$"}}]
+      }
+      """
 
   Scenario: Voiding a posted payment on a draft reopens its balance and leaves the sale a draft
     Given I POST to /secured/sale-sessions with payload:
@@ -122,6 +140,14 @@ Feature: The customer and the payments of a sale session
         "saleStatus": "DRAFT",
         "paymentStatus": "UNPAID",
         "salePayments": [{"paymentMethod": "Till", "amount": 10.00, "voidedReason": "Wrong tender"}]
+      }
+      """
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "originalStatus": "DRAFT",
+        "salePayments": [{"amount": 10.00, "voidedReason": "Wrong tender", "identity": {"id": "{{salePaymentId}}"}}],
+        "totals": {"paymentTotal": 0, "balance": 30.00}
       }
       """
     And SalePaymentVoid table should contain exactly these records:
@@ -175,6 +201,13 @@ Feature: The customer and the payments of a sale session
       """json
       {"contactId": "{{customerId:Mara Traders}}"}
       """
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "header": {"contactId": "{{customerId:Mara Traders}}"},
+        "salePayments": [{"amount": 10.00, "voidedReason": "Wrong tender", "identity": {"id": "{{salePaymentId}}"}}]
+      }
+      """
 
   Scenario: Clearing the customer of a paid sale is refused as a clear
     Given I POST to /secured/sale-sessions with payload:
@@ -200,4 +233,11 @@ Feature: The customer and the payments of a sale session
     And Sale should exist in database with id {{saleId}} and options:
       """json
       {"contactId": "{{customerId:Mara Traders}}"}
+      """
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "header": {"contactId": "{{customerId:Mara Traders}}"},
+        "salePayments": [{"amount": 10.00, "identity": {"id": "^.+$"}}]
+      }
       """

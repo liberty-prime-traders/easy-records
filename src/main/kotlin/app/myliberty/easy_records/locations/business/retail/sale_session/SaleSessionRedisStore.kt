@@ -99,7 +99,7 @@ class SaleSessionRedisStore(
     private fun bySaleKey(saleId: UUID) = "$BY_SALE_PREFIX$saleId"
 
     companion object {
-        private const val SESSION_PREFIX = "sale-session:"
+        const val SESSION_PREFIX = "sale-session:"
         private const val BY_SALE_PREFIX = "sale-session:by-sale:"
         private const val OPEN_INDEX_KEY = "sale-session:open"
     }

@@ -43,8 +43,7 @@ Public surface (everything else in this package is internal). `api/` is grouped 
 Internal collaborators (do not call from outside `sale_session`):
 
 - `SaleSessionStore` — storage interface; `SaleSessionRedisStore`
-  (`redis-active` profile) or `SaleSessionInMemoryStore` (default —
-  `!redis-active`)
+  (default, `!no-redis`) or `SaleSessionInMemoryStore` (`no-redis` profile)
 - `SaleSessionBuilder` — stamps session id, location, user and timestamps from the request context; the loader
   composes the rest (sale link, header, lines, adjustments, payments, reservation state) onto it
 - `SaleSessionLineChangeApplier` — builds added lines, applies line updates, reconciles the adjustments tied to them,
@@ -538,7 +537,8 @@ decimals (`QuantityLimits`), and a typed price is rejected beyond the money scal
 A line request may carry `barcodesToAddOrIncrement`, a list of scans, beside its additions, updates and removals.
 `SaleSessionBarcodeLineFolder` turns each scan into one more unit of the scanned product before the request applies, so the
 scans and the pending edits go through `applyLineChanges` as one change. A client sends scans it held while a request was in
-flight together; a barcode listed twice was scanned twice. Each barcode is trimmed and resolved by
+flight together; a barcode listed twice was scanned twice. A request carrying scans answers 403 `MODULE_NOT_GRANTED` while
+`BARCODE_SCANNING` is not granted, before any barcode is resolved; requests without scans are unaffected. Each barcode is trimmed and resolved by
 `ScannedBarcodeResolver` (`location_product/api`), through `ProductBarcodeDataFetcher` (organization `product_barcode/api`),
 which knows only active barcodes, then to this location's product; the batch resolves in one query per step, and a barcode
 repeated in the list resolves once. At most `MAX_BARCODES_PER_RESOLUTION` distinct barcodes go in one request. Purchases

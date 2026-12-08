@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
-@RequiresModule(Module.INVENTORY_MANAGEMENT)
+@RequiresModule(Module.BARCODE_SCANNING)
 @RestController
 @RequestMapping("secured/product-barcodes")
 class ProductBarcodeEndpoint(

@@ -35,6 +35,13 @@ Feature: Scanning the barcode of a product this location has no catalog entry fo
         ]
       }
       """
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "saleId": null,
+        "saleLines": []
+      }
+      """
     And Sale activity table should contain exactly these records:
       """json
       [

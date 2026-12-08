@@ -57,6 +57,19 @@ Feature: Voiding a payment on a sale
       {"salePayments": [{"paymentMethod": "Till", "amount": 10.00, "voidedReason": "Wrong tender"}]}
       """
     And SalePaymentVoid table should have exactly 1 records in database
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "salePayments": [
+          {"paymentMethodId": "{{paymentMethodId:Till}}", "amount": 10.00, "voidedReason": "Wrong tender"}
+        ],
+        "totals": {
+          "receivableTotal": 30.00,
+          "paymentTotal": 0.00,
+          "balance": 30.00
+        }
+      }
+      """
     And Sale should exist in database with id {{saleId}} and options:
       """json
       {"paymentStatus": "UNPAID"}
@@ -110,6 +123,19 @@ Feature: Voiding a payment on a sale
     Then the response status should be 400
     And the response error should contain "has already been voided"
     And SalePaymentVoid table should have exactly 1 records in database
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "salePayments": [
+          {"paymentMethodId": "{{paymentMethodId:Till}}", "amount": 10.00, "voidedReason": "Wrong tender"}
+        ],
+        "totals": {
+          "receivableTotal": 30.00,
+          "paymentTotal": 0.00,
+          "balance": 30.00
+        }
+      }
+      """
     And LedgerEntryGroup table should have exactly 4 records in database
     And the account balances should be:
       | account         | name              | balance |

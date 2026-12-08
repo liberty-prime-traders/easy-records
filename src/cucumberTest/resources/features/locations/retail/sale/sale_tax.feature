@@ -76,7 +76,17 @@ Feature: Tax on a sale
 
   Scenario: Voiding the sale takes the tax back out of the tax account
     Given the ledger group for "{{saleReference}}" should have source type "SALE"
-    And the sale is voided with reason "Customer cancelled"
+    And I POST to /secured/sale-sessions with payload:
+      """json
+      {"saleId": "{{saleId}}"}
+      """
+    And I remember the response field "id" as "saleSessionId"
+    When I POST to /secured/sale-sessions/{{saleSessionId}}/void with payload:
+      """json
+      {"reason": "Customer cancelled"}
+      """
+    Then the response status should be 200
+    And the Redis sale session {{saleSessionId}} is not stored
     Then the ledger entries of source type "SALE_VOID" for "{{saleReference}}" should be exactly:
       | account                    | name               | type   | amount |
       | 001.001.002.001            | Trade Receivables  | credit | 34.80  |

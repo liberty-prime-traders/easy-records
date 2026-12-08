@@ -21,7 +21,8 @@ Barcodes registered to organization products. Each row is one barcode value owne
 - `secured/product-barcodes/{orgProductId}` attaches one barcode to an existing product. Requires `REGISTER_NEW_BARCODE`.
 - `secured/product-barcodes/{productBarcodeId}/expire` expires a barcode. Requires `EXPIRE_REGISTERED_BARCODE`.
 - `secured/product-barcodes/all` returns every barcode of the organization, expired ones included, each product's in the same order as its own list; client-side product search loads it once.
-- `secured/product-barcodes?orgProductId=` (every barcode of a product: active ones first, then expired ones, each oldest first) needs no extra permission beyond the inventory module.
+- `secured/product-barcodes?orgProductId=` (every barcode of a product: active ones first, then expired ones, each oldest first) needs no extra permission beyond the barcode module.
+- Every barcode route needs the `BARCODE_SCANNING` module. With it off, `with-barcodes` and `product-barcodes/**` answer 403 `MODULE_NOT_GRANTED`, and so does a product search carrying `barcodeValues`; a search without barcodes is unaffected.
 
 ## Scope
 

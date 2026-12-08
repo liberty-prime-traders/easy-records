@@ -4,6 +4,7 @@ import app.myliberty.easy_records.organizations.business.retail.product_barcode.
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
 import app.myliberty.easy_records.locations.business.retail.location_product.api.RefusedBarcodeDto
 import app.myliberty.easy_records.locations.business.retail.location_product.api.ScannedBarcodeResolver
+import app.myliberty.easy_records.platform.business.module.api.ModuleGuard
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionBarcodeLineFolder
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineChangeApplier
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineActivityRecorder
@@ -58,7 +59,8 @@ class SaleSessionLineHandlerActivityTest {
     private val saleSessionLineHandler = SaleSessionLineHandler(
         saleSessionStore = saleSessionStore,
         saleSessionBarcodeLineFolder = SaleSessionBarcodeLineFolder(
-            ScannedBarcodeResolver(productBarcodeDataFetcher, mock(LocationProductDataFetcher::class.java))
+            ScannedBarcodeResolver(productBarcodeDataFetcher, mock(LocationProductDataFetcher::class.java)),
+            mock(ModuleGuard::class.java)
         ),
         saleSessionValidator = saleSessionValidator,
         saleSessionUpdateFinalizer = saleSessionUpdateFinalizer,
@@ -169,14 +171,15 @@ class SaleSessionLineHandlerActivityTest {
             SaleFailureCode.Line.BARCODE_NOT_REGISTERED,
             NOT_REGISTERED,
         )
-        verify(saleSessionUpdateFinalizer).finalize(
+        verify(saleSessionUpdateFinalizer).finalizeReportingRefusals(
             saleSession, listOf(RefusedBarcodeDto("5901234123457", NOT_REGISTERED, canRegisterBarcode = false))
         )
     }
 
     @Test
     fun `a scan batch is remembered on the session it was applied to`() {
-        `when`(saleSessionStore.load(sessionId)).thenReturn(emptySession())
+        val saleSession = emptySession()
+        `when`(saleSessionStore.load(sessionId)).thenReturn(saleSession)
         val scanBatchId = UUID.randomUUID()
 
         saleSessionLineHandler.applyLineChanges(
@@ -184,8 +187,8 @@ class SaleSessionLineHandlerActivityTest {
             SaleSessionLineRequestDto(barcodesToAddOrIncrement = listOf("5901234123457"), scanBatchId = scanBatchId)
         )
 
-        verify(saleSessionUpdateFinalizer).finalize(
-            emptySession().copy(lastProcessedScanBatchId = scanBatchId),
+        verify(saleSessionUpdateFinalizer).finalizeReportingRefusals(
+            saleSession.copy(lastProcessedScanBatchId = scanBatchId),
             listOf(RefusedBarcodeDto("5901234123457", NOT_REGISTERED, canRegisterBarcode = false))
         )
     }
@@ -202,7 +205,7 @@ class SaleSessionLineHandlerActivityTest {
         )
 
         verifyNoInteractions(saleActivityRecorder)
-        verify(saleSessionUpdateFinalizer).finalize(
+        verify(saleSessionUpdateFinalizer).finalizeReportingRefusals(
             saleSession, listOf(RefusedBarcodeDto("5901234123457", NOT_REGISTERED, canRegisterBarcode = false))
         )
     }

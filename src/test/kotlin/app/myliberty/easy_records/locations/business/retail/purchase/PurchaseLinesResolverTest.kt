@@ -8,9 +8,11 @@ import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import org.mockito.Mockito.mock
-import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
+import org.mockito.Mockito.atLeastOnce
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoMoreInteractions
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -73,7 +75,8 @@ class PurchaseLinesResolverTest {
         assertEquals(listOf(milkLine), lineUpdateResult.toDelete)
         assertEquals(emptyList<PurchaseLineEntity>(), lineUpdateResult.toUpdate)
         assertEquals(listOf(breadLine), lineUpdateResult.resultingLines)
-        verifyNoInteractions(milkLine)
+        verify(milkLine, atLeastOnce()).id
+        verifyNoMoreInteractions(milkLine)
     }
 
     private fun purchaseLineWithId(purchaseLineId: UUID): PurchaseLineEntity =

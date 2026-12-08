@@ -27,6 +27,10 @@ Feature: Locations
       """json
       [{"name": "Remote Depot"}]
       """
+    And Location should not match example:
+      """json
+      {"name": "Remote Depot"}
+      """
 
   Scenario Outline: A location needs a name
     Given I am authenticated as a platform admin
@@ -40,6 +44,11 @@ Feature: Locations
     Then response contains details:
       """json
       [{"name": "{{locationName}}"}]
+      """
+
+    And Location should not match example:
+      """json
+      {"description": "Not stored"}
       """
 
     Examples:
@@ -65,6 +74,10 @@ Feature: Locations
       """json
       [{"name": "Remote Depot"}]
       """
+    And Location should not match example:
+      """json
+      {"name": "Remote Depot"}
+      """
 
   Scenario: A location needs a type
     Given I am authenticated as a platform admin
@@ -79,6 +92,10 @@ Feature: Locations
       """json
       [{"name": "Remote Depot"}]
       """
+    And Location should not match example:
+      """json
+      {"name": "Remote Depot"}
+      """
 
   Scenario Outline: Location names are unique ignoring case and spaces
     Given I am authenticated as a platform admin
@@ -92,6 +109,11 @@ Feature: Locations
     Then response contains details:
       """json
       [{"name": "{{locationName}}"}]
+      """
+
+    And Location should not match example:
+      """json
+      {"description": "Not stored"}
       """
 
     Examples:
@@ -116,6 +138,10 @@ Feature: Locations
     And response contains no item with details:
       """json
       [{"name": "Remote Depot"}]
+      """
+    And Location should not match example:
+      """json
+      {"name": "Remote Depot"}
       """
 
   Scenario Outline: An update may not blank or null the name

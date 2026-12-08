@@ -50,6 +50,7 @@ Feature: Confirming a sale
       """json
       {"status": "CONFIRMED", "paymentStatus": "FULLY_SETTLED"}
       """
+    And the Redis sale session {{saleSessionId}} is not stored
     And the location product named "Milk" should have "9" on hand
     And the ledger group for "{{saleReference}}" should have source type "SALE"
     And the ledger entries for "{{saleReference}}" should be exactly:
@@ -120,6 +121,7 @@ Feature: Confirming a sale
       """json
       {"status": "CONFIRMED", "paymentStatus": "UNPAID"}
       """
+    And the Redis sale session {{saleSessionId}} is not stored
     And the location product named "Milk" should have "9" on hand
     And the ledger entries for "{{saleReference}}" should be exactly:
       | account         | name               | type   | amount |
@@ -179,6 +181,19 @@ Feature: Confirming a sale
     And Sale table should have exactly 0 records in database
     And LedgerEntryGroup table should have exactly 1 records in database
     And the location product named "Milk" should have "12" on hand
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "saleId": null,
+        "saleLines": [
+          {
+            "locationProductId": "{{locationProductId:Milk}}",
+            "userProvidedQuantity": 13,
+            "lineTotal": 130.00
+          }
+        ]
+      }
+      """
     And Sale activity table should contain exactly these records:
       """json
       [

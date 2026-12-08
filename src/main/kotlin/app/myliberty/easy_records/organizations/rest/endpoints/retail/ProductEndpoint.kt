@@ -38,6 +38,7 @@ class ProductEndpoint(
     fun createProduct(@RequestBody productInsertDto: OrganizationProductInsertDto): OrganizationProductResponseDto =
         organizationProductService.createProduct(productInsertDto)
 
+    @RequiresModule(Module.BARCODE_SCANNING)
     @PostMapping("with-barcodes")
     @PreAuthorize("hasAuthority('${EsrPermissionNames.REGISTER_NEW_BARCODE}')")
     fun createProductWithBarcodes(

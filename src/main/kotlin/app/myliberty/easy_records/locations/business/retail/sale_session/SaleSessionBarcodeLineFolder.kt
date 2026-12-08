@@ -1,5 +1,6 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session
 
+import app.myliberty.easy_records.cross_tier.core.module.Module
 import app.myliberty.easy_records.locations.business.retail.location_product.api.ScannedBarcodeResolution
 import app.myliberty.easy_records.locations.business.retail.location_product.api.ScannedBarcodeResolver
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
@@ -7,6 +8,7 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionLineRequestDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionLineUpdateDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.platform.business.module.api.ModuleGuard
 import app.myliberty.easy_records.util.business.StringUtils
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
 import org.springframework.stereotype.Component
@@ -14,12 +16,16 @@ import java.math.BigDecimal
 import java.util.UUID
 
 @Component
-class SaleSessionBarcodeLineFolder(private val scannedBarcodeResolver: ScannedBarcodeResolver) {
+class SaleSessionBarcodeLineFolder(
+    private val scannedBarcodeResolver: ScannedBarcodeResolver,
+    private val moduleGuard: ModuleGuard,
+) {
 
     fun fold(saleSession: SaleSession, lineRequestDto: SaleSessionLineRequestDto): FoldedScans {
         if (lineRequestDto.barcodesToAddOrIncrement.isEmpty()) {
             return FoldedScans(lineRequestDto, emptyList())
         }
+        moduleGuard.requireGranted(Module.BARCODE_SCANNING)
         val scannedBarcodeValues = lineRequestDto.barcodesToAddOrIncrement.map { StringUtils.normalize(it) }
         val resolutionsByBarcodeValue = scannedBarcodeResolver.resolveAll(scannedBarcodeValues)
         val locationProductIdsByBarcodeValue = resolutionsByBarcodeValue.mapNotNull { (barcodeValue, resolution) ->

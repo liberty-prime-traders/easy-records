@@ -1,36 +1,22 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.api
 
-import app.myliberty.easy_records.locations.business.retail.sale_session.payment.SessionPaymentActivityRecorder
-import app.myliberty.easy_records.locations.business.retail.sale_session.payment.SessionPaymentAdder
-import app.myliberty.easy_records.locations.business.retail.sale_session.payment.SessionPaymentRemover
-import app.myliberty.easy_records.locations.business.retail.sale_session.payment.StagedPaymentPoster
-import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionDraftRecovery
-import app.myliberty.easy_records.locations.business.retail.sale_payment_intent.api.SalePaymentIntentService
+import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
+import app.myliberty.easy_records.locations.business.retail.location_product.api.ScannedBarcodeResolver
+import app.myliberty.easy_records.platform.business.module.api.ModuleGuard
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
 import app.myliberty.easy_records.locations.business.retail.sale_payment.api.SalePaymentService
+import app.myliberty.easy_records.locations.business.retail.sale_payment_intent.api.SalePaymentIntentService
+import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionBarcodeLineFolder
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionBuilder
+import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionDraftRecovery
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineActivityRecorder
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineChangeApplier
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionStockOverlay
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionStore
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionUpdateFinalizer
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionValidator
-import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.api.AdjustmentReasonService
-import app.myliberty.easy_records.organizations.business.core.payment_method.api.PaymentMethodDataFetcher
-import app.myliberty.easy_records.support.WithDefaultLocationSession
-import app.myliberty.easy_records.util.business.PositiveMoney
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
-import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertThrows
-import org.junit.jupiter.api.Test
-import org.mockito.Mockito.mock
-import org.mockito.Mockito.verifyNoInteractions
-import org.mockito.Mockito.`when`
-import java.math.BigDecimal
-import java.util.UUID
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionLineRequestDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionLineUpdateDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionPaymentAddDto
@@ -41,6 +27,25 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.api.mod
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionHeader
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionTotals
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.payment.SessionPaymentActivityRecorder
+import app.myliberty.easy_records.locations.business.retail.sale_session.payment.SessionPaymentAdder
+import app.myliberty.easy_records.locations.business.retail.sale_session.payment.SessionPaymentRemover
+import app.myliberty.easy_records.locations.business.retail.sale_session.payment.StagedPaymentPoster
+import app.myliberty.easy_records.organizations.business.core.payment_method.api.PaymentMethodDataFetcher
+import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.api.AdjustmentReasonService
+import app.myliberty.easy_records.organizations.business.retail.product_barcode.api.ProductBarcodeDataFetcher
+import app.myliberty.easy_records.support.WithDefaultLocationSession
+import app.myliberty.easy_records.util.business.PositiveMoney
+import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito.`when`
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.verifyNoInteractions
+import java.math.BigDecimal
+import java.util.UUID
 
 @WithDefaultLocationSession
 class SaleSessionHandlerRefusalTest {
@@ -62,6 +67,12 @@ class SaleSessionHandlerRefusalTest {
         saleSessionStockOverlay = mock(SaleSessionStockOverlay::class.java),
         saleSessionLineChangeApplier = saleSessionLineChangeApplier,
         saleSessionLineActivityRecorder = mock(SaleSessionLineActivityRecorder::class.java),
+        saleSessionBarcodeLineFolder = SaleSessionBarcodeLineFolder(
+            ScannedBarcodeResolver(
+                mock(ProductBarcodeDataFetcher::class.java), mock(LocationProductDataFetcher::class.java)
+            ),
+            mock(ModuleGuard::class.java)
+        ),
     )
 
     private val salePaymentIntentService = mock(SalePaymentIntentService::class.java)

@@ -3,6 +3,7 @@ package app.myliberty.easy_records.locations.business.retail.sale_session.api
 import app.myliberty.easy_records.organizations.business.retail.product_barcode.api.ProductBarcodeDataFetcher
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
 import app.myliberty.easy_records.locations.business.retail.location_product.api.ScannedBarcodeResolver
+import app.myliberty.easy_records.platform.business.module.api.ModuleGuard
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionBarcodeLineFolder
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineChangeApplier
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineActivityRecorder
@@ -48,7 +49,8 @@ class SaleSessionLineHandlerPendingTest {
         saleSessionBarcodeLineFolder = SaleSessionBarcodeLineFolder(
             ScannedBarcodeResolver(
                 mock(ProductBarcodeDataFetcher::class.java), mock(LocationProductDataFetcher::class.java)
-            )
+            ),
+            mock(ModuleGuard::class.java)
         ),
         saleSessionValidator = SaleSessionValidator(
             mock(AdjustmentReasonService::class.java), mock(LocationProductService::class.java)

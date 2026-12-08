@@ -13,14 +13,16 @@ class SaleSessionUpdateFinalizer(
     private val saleSessionValidator: SaleSessionValidator,
 ) {
 
-    fun finalize(
-        updated: SaleSession,
-        refusedBarcodes: List<RefusedBarcodeDto> = emptyList(),
-    ): SaleSessionResponseDto {
+    fun finalize(updated: SaleSession): SaleSessionResponseDto {
         val withTotals = prepare(updated)
         saleSessionStore.save(withTotals)
-        return saleSessionAssembler.buildResponse(withTotals).copy(refusedBarcodes = refusedBarcodes)
+        return saleSessionAssembler.buildResponse(withTotals)
     }
+
+    fun finalizeReportingRefusals(
+        updated: SaleSession,
+        refusedBarcodes: List<RefusedBarcodeDto>,
+    ): SaleSessionResponseDto = finalize(updated).copy(refusedBarcodes = refusedBarcodes)
 
     fun prepare(updated: SaleSession): SaleSession {
         val touched = updated.markTouched(SessionContextProvider.getUserId())

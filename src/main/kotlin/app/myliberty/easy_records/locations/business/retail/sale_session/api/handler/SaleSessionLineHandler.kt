@@ -90,8 +90,9 @@ class SaleSessionLineHandler(
         replaysProcessedScanBatch: Boolean,
     ): SaleSessionResponseDto {
         val refusedBarcodes = foldedScans.refusedScans.map { refusedScan -> refusedScan.refusedBarcodeDto }
-        val saleSessionResponseDto =
-            saleSessionUpdateFinalizer.finalize(saleSessionStockOverlay.populate(sessionToSave), refusedBarcodes)
+        val saleSessionResponseDto = saleSessionUpdateFinalizer.finalizeReportingRefusals(
+            saleSessionStockOverlay.populate(sessionToSave), refusedBarcodes
+        )
         if (!replaysProcessedScanBatch) {
             saleSessionLineActivityRecorder.recordRefusedScans(saleSession, foldedScans.refusedScans)
         }

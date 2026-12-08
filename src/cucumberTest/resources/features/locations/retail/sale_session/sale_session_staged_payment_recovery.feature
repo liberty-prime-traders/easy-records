@@ -49,6 +49,10 @@ Feature: Staged payments that are removed, discarded or recovered
       [{"saleId": "{{saleId}}", "status": "CANCELLED", "cancelReason": "REMOVED_IN_SESSION", "amount": 30.00}]
       """
     And SalePayment table should have no records in database
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {"salePayments": [], "totals": {"paymentTotal": 0, "balance": 30.00}}
+      """
 
   Scenario: Reopening a walk-in draft after its session is gone brings back the pending payment
     Given I POST to /secured/sale-sessions with payload:
@@ -72,6 +76,7 @@ Feature: Staged payments that are removed, discarded or recovered
     And I remember the response field "saleId" as "saleId"
     And I DELETE from /secured/sale-sessions/unsaved/{{saleSessionId}}
     And the response status should be 200
+    And the Redis sale session {{saleSessionId}} is not stored
     And SalePaymentIntent table should contain exactly these records:
       """json
       [{"saleId": "{{saleId}}", "status": "PENDING", "amount": 30.00}]
@@ -90,6 +95,13 @@ Feature: Staged payments that are removed, discarded or recovered
       }
       """
     And I remember the response field "id" as "reopenedSessionId"
+    And the Redis sale session {{reopenedSessionId}} holds exactly:
+      """json
+      {
+        "originalStatus": "DRAFT",
+        "salePayments": [{"amount": 30.00, "reference": "Till slip 4", "identity": {"id": null, "transientId": "^.+$"}}]
+      }
+      """
     When I POST to /secured/sale-sessions/{{reopenedSessionId}}/confirm
     Then the response status should be 200
     And SalePayment table should contain exactly these records:
@@ -100,6 +112,7 @@ Feature: Staged payments that are removed, discarded or recovered
       """json
       [{"saleId": "{{saleId}}", "status": "CONFIRMED", "amount": 30.00}]
       """
+    And the Redis sale session {{reopenedSessionId}} is not stored
 
   Scenario: A walk-in payment removed before the session is lost does not come back when the draft is reopened
     Given I POST to /secured/sale-sessions with payload:
@@ -128,6 +141,7 @@ Feature: Staged payments that are removed, discarded or recovered
     And the response status should be 200
     And I DELETE from /secured/sale-sessions/unsaved/{{saleSessionId}}
     And the response status should be 200
+    And the Redis sale session {{saleSessionId}} is not stored
     When I POST to /secured/sale-sessions with payload:
       """json
       {"saleId": "{{saleId}}"}
@@ -138,6 +152,15 @@ Feature: Staged payments that are removed, discarded or recovered
       {
         "saleStatus": "DRAFT",
         "salePayments": [{"paymentMethod": "Till", "amount": 10.00}],
+        "totals": {"paymentTotal": 10.00, "balance": 20.00}
+      }
+      """
+    And I remember the response field "id" as "reopenedSessionId"
+    And the Redis sale session {{reopenedSessionId}} holds exactly:
+      """json
+      {
+        "originalStatus": "DRAFT",
+        "salePayments": [{"amount": 10.00, "identity": {"id": null, "transientId": "^.+$"}}],
         "totals": {"paymentTotal": 10.00, "balance": 20.00}
       }
       """
@@ -179,3 +202,4 @@ Feature: Staged payments that are removed, discarded or recovered
       [{"saleId": "{{saleId}}", "status": "CANCELLED", "cancelReason": "SALE_VOIDED", "amount": 30.00}]
       """
     And SalePayment table should have no records in database
+    And the Redis sale session {{saleSessionId}} is not stored

@@ -134,7 +134,7 @@ class ModuleGrantServiceTest {
             moduleGrantService.deactivateOrganizationModule(organizationId, Module.INVENTORY_MANAGEMENT)
         }
 
-        assertEquals("Required by Sales", exception.message)
+        assertEquals("Required by Barcode Scanning, Sales", exception.message)
     }
 
     @Test
@@ -222,7 +222,10 @@ class ModuleGrantServiceTest {
     fun `a signup template records itself and grants its modules, seeding accounting first`() {
         moduleGrantService.applySignupTemplate(organizationId, SignupTemplate.RETAIL_SHOP)
 
-        assertEquals(setOf(Module.ACCOUNTING, Module.INVENTORY_MANAGEMENT), heldAtOrganization())
+        assertEquals(
+            setOf(Module.ACCOUNTING, Module.INVENTORY_MANAGEMENT, Module.BARCODE_SCANNING),
+            heldAtOrganization()
+        )
         assertEquals(listOf(Module.ACCOUNTING), activations)
         verify(signupTemplateRepository).save(any())
     }

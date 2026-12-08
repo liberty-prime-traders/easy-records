@@ -1,6 +1,7 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session
 
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
+import app.myliberty.easy_records.cross_tier.core.module.Module
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductIdentityDto
 import app.myliberty.easy_records.locations.business.retail.location_product.api.RefusedBarcodeDto
@@ -17,20 +18,25 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.api.mod
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionTotals
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.organizations.business.retail.product_barcode.api.ProductBarcodeDataFetcher
+import app.myliberty.easy_records.platform.business.module.api.ModuleGuard
+import app.myliberty.easy_records.platform.business.module.api.ModuleNotGrantedException
 import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.enums.EsrPermission
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyCollection
 import org.mockito.ArgumentMatchers.anyString
+import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.`when`
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import java.math.BigDecimal
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -39,8 +45,10 @@ class SaleSessionBarcodeLineFolderTest {
 
     private val productBarcodeDataFetcher = mock(ProductBarcodeDataFetcher::class.java)
     private val locationProductDataFetcher = mock(LocationProductDataFetcher::class.java)
+    private val moduleGuard = mock(ModuleGuard::class.java)
     private val saleSessionBarcodeLineFolder = SaleSessionBarcodeLineFolder(
-        ScannedBarcodeResolver(productBarcodeDataFetcher, locationProductDataFetcher)
+        ScannedBarcodeResolver(productBarcodeDataFetcher, locationProductDataFetcher),
+        moduleGuard,
     )
 
     private val scannedBarcodeValue = "4006381333931"
@@ -98,6 +106,18 @@ class SaleSessionBarcodeLineFolderTest {
             mapOf(scannedOrgProductId to LocationProductIdentityDto(scannedLocationProductId, scannedOrgProductId))
         )
         `when`(locationProductDataFetcher.findInactiveIds(setOf(scannedLocationProductId))).thenReturn(emptySet())
+    }
+
+    @Test
+    fun `scans are refused by the module guard before any barcode is resolved`() {
+        doThrow(ModuleNotGrantedException(listOf(Module.BARCODE_SCANNING)))
+            .`when`(moduleGuard).requireGranted(Module.BARCODE_SCANNING)
+        val lineRequestDto = SaleSessionLineRequestDto(barcodesToAddOrIncrement = listOf(scannedBarcodeValue))
+
+        assertThrows(ModuleNotGrantedException::class.java) {
+            saleSessionBarcodeLineFolder.fold(emptySession, lineRequestDto)
+        }
+        verifyNoInteractions(productBarcodeDataFetcher, locationProductDataFetcher)
     }
 
     @Test

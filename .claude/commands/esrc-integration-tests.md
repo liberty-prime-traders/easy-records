@@ -54,6 +54,11 @@ Feature names describe business behavior, not endpoints.
   ... and options:`, `should not exist ...` for a delete, `should match example:` when the id is only in the response).
   The same check after a rejected request proves the row is unchanged. A GET proves the cache, the database step proves
   the row.
+- A sale session draft lives in Redis until it is confirmed, voided, abandoned or consolidated. A scenario that changes a
+  session, or is refused while trying to, also checks the stored draft: `the Redis sale session {{saleSessionId}} holds:`
+  (subset) or `holds exactly:` (list sizes count; an expected `[]` in the subset form matches any list and proves nothing).
+  A scenario that ends the session checks `is not stored`. Assert the model's field names, not the response DTO's
+  (`productLabel` is a response field only).
   A row count is not a row check: a scenario that reuses, matches or normalizes data (a spelling that resolves to an
   existing row, a derived key) also asserts the stored value, so "reused" means the stored name is unchanged and no
   second row exists. Outlines and bulk imports follow the same rule.

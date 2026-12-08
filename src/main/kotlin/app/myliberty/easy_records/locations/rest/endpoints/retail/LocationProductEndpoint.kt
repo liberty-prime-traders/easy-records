@@ -62,6 +62,7 @@ class LocationProductEndpoint(
   ): PageResponse<LocationProductForPurchaseDto, String> =
     locationProductDataFetcher.searchForPurchase(pageRequest)
 
+  @RequiresModule(Module.BARCODE_SCANNING)
   @GetMapping("scan-for-purchase")
   fun scanForPurchase(@RequestParam("barcodeValues") barcodeValues: List<String>): PurchaseBarcodeScansDto =
     locationProductBarcodeScanner.findForPurchase(barcodeValues)
