@@ -5,8 +5,8 @@ import app.myliberty.easy_records.locations.business.retail.sale_activity.api.Sa
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SucceededSaleActivity
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.changeDetails
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLine
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionLine
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.QuantityBreakdownFactory
 import org.springframework.stereotype.Component
 

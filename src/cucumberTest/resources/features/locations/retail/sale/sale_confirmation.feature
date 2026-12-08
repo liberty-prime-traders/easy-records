@@ -92,6 +92,7 @@ Feature: Confirming a sale
       [
         {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
         {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "saleId": "{{saleId}}"},
         {
           "action": "PAYMENT_ADDED",
           "outcome": "SUCCEEDED",

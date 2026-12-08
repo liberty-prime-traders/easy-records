@@ -4,11 +4,11 @@ import app.myliberty.easy_records.locations.business.retail.sale.api.SaleHeaderD
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleLineDto
 import app.myliberty.easy_records.locations.business.retail.sale_adjustment.api.SaleAdjustmentDto
 import app.myliberty.easy_records.locations.business.retail.sale_payment.api.SalePaymentSnapshot
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionAdjustment
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionHeader
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLine
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionPayment
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionAdjustment
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionHeader
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionLine
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionPayment
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.util.business.mappers.LibertyMapperConfig
 import app.myliberty.easy_records.util.business.mappers.MultilineText
 import org.mapstruct.Context

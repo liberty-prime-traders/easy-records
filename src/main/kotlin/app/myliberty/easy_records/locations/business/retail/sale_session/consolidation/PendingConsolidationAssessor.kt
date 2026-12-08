@@ -1,7 +1,7 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.consolidation
 
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.ConsolidationIssueResponse
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.ConsolidationIssueResponse
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
 import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.line_merge.ConsolidationProblemStoryWriter
 import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.line_merge.SaleLineMerger
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.UnitConversionGraph

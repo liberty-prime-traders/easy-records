@@ -3,25 +3,27 @@ package app.myliberty.easy_records.locations.rest.endpoints.retail
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.RecordsSaleActivity
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityAction
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityEntry
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleConsolidationHandler
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleConsolidationRequestDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionAdjustmentAddDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.handler.SaleConsolidationHandler
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleConsolidationRequestDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionAdjustmentAddDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionActivityReader
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionAdjustmentHandler
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionHandler
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionHeaderHandler
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionHeaderUpdateDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLineHandler
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLineRequestDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionPaymentAddDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionPaymentHandler
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionPaymentRemoveDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionPersister
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionResponseDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionRowIdentityDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionStartDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionSummaryDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionVoidDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.handler.SaleSessionAdjustmentHandler
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.handler.SaleSessionHandler
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.handler.SaleSessionHeaderHandler
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionHeaderUpdateDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.handler.SaleSessionLineHandler
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionLineRequestDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionPaymentAddDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.handler.SaleSessionPaymentHandler
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionPaymentRemoveDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.commit.SaleSessionConfirmer
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.commit.SaleSessionDraftSaver
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.commit.SaleSessionVoider
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionResponseDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionRowIdentityDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionStartDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionSummaryDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionVoidDto
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -45,7 +47,9 @@ class SaleSessionEndpoint(
     private val saleSessionLineHandler: SaleSessionLineHandler,
     private val saleSessionAdjustmentHandler: SaleSessionAdjustmentHandler,
     private val saleSessionPaymentHandler: SaleSessionPaymentHandler,
-    private val saleSessionPersister: SaleSessionPersister,
+    private val saleSessionDraftSaver: SaleSessionDraftSaver,
+    private val saleSessionConfirmer: SaleSessionConfirmer,
+    private val saleSessionVoider: SaleSessionVoider,
     private val saleConsolidationHandler: SaleConsolidationHandler,
     private val saleSessionActivityReader: SaleSessionActivityReader,
 ) {
@@ -135,17 +139,17 @@ class SaleSessionEndpoint(
     @RecordsSaleActivity(SaleActivityAction.DRAFT_SAVED)
     @PostMapping("{sessionId}/draft")
     fun saveDraft(@PathVariable sessionId: UUID): SaleSessionResponseDto =
-        saleSessionPersister.saveDraft(sessionId)
+        saleSessionDraftSaver.saveDraft(sessionId)
 
     @RecordsSaleActivity(SaleActivityAction.SALE_CONFIRMED)
     @PostMapping("{sessionId}/confirm")
     fun confirm(@PathVariable sessionId: UUID): SaleSessionResponseDto =
-        saleSessionPersister.confirm(sessionId)
+        saleSessionConfirmer.confirm(sessionId)
 
     @RecordsSaleActivity(SaleActivityAction.SALE_VOIDED)
     @PostMapping("{sessionId}/void")
     fun voidSale(
         @PathVariable sessionId: UUID,
         @RequestBody saleSessionVoidDto: SaleSessionVoidDto,
-    ): SaleSessionResponseDto = saleSessionPersister.voidSale(sessionId, saleSessionVoidDto)
+    ): SaleSessionResponseDto = saleSessionVoider.voidSale(sessionId, saleSessionVoidDto)
 }

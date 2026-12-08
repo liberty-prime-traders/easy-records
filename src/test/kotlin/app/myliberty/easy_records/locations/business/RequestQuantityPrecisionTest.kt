@@ -7,8 +7,8 @@ import app.myliberty.easy_records.locations.business.retail.opening_stock.api.Op
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseCancelLinesDto
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseLineCreateDto
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseLineUpdateDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLineAddDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLineUpdateDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionLineAddDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionLineUpdateDto
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentCreateDto
 import app.myliberty.easy_records.locations.business.retail.stock_transfer.api.StockTransferLineInsertDto
 import app.myliberty.easy_records.locations.business.retail.stock_transfer.api.StockTransferLineUpdateDto

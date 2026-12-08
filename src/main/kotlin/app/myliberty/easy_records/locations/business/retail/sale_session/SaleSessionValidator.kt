@@ -5,12 +5,12 @@ import app.myliberty.easy_records.locations.business.retail.location_product.api
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleHeaderDto
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
 import app.myliberty.easy_records.locations.business.retail.sale_payment.api.SalePaymentValidator
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionAdjustment
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionAction
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionRules
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLine
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionTotals
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionAdjustment
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.rules.SaleSessionAction
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.rules.SaleSessionRules
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionLine
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionTotals
 import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.api.AdjustmentDirection
 import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.api.AdjustmentReasonService
 import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.api.SystemAdjustmentReason
@@ -145,6 +145,14 @@ class SaleSessionValidator(
         }
     }
 
+    fun validatedForSave(saleSession: SaleSession, action: SaleSessionAction): SaleSession {
+        guardAllowed(saleSession, action)
+        val saleSessionWithTotals = SaleSessionTotalsCalculator.recompute(saleSession)
+        validate(saleSessionWithTotals)
+        guardNoInactiveProducts(saleSessionWithTotals)
+        return saleSessionWithTotals
+    }
+
     fun guardNoInactiveProducts(saleSession: SaleSession) {
         locationProductService.guardAllActive(saleSession.saleLines.map { it.locationProductId })
     }
@@ -160,6 +168,16 @@ class SaleSessionValidator(
             throw SaleFailure(
                 SaleFailureCode.Payment.WALK_IN_NOT_COVERED,
                 "Walk-in sales require full payment coverage"
+            )
+        }
+    }
+
+    fun guardContactUnchangedWhilePaid(saleSession: SaleSession, updatedContactId: UUID) {
+        val contactChanges = updatedContactId != saleSession.header.contactId
+        if (contactChanges && saleSession.contactIsLockedByPayments()) {
+            throw SaleFailure(
+                SaleFailureCode.Header.CONTACT_LOCKED_BY_PAYMENTS,
+                "The customer cannot change once the sale has a payment; copy the sale instead"
             )
         }
     }

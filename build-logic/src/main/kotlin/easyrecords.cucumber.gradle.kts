@@ -136,7 +136,8 @@ val cucumberFeaturePaths: List<String> = cucumberFolderRoots.ifEmpty { listOf(cu
     .sorted()
     .also { selectedPaths ->
         check(selectedPaths.isNotEmpty()) {
-            "cucumber.folder '${cucumberFolderFilters.joinToString(",")}' holds no .feature files"
+            "No .feature files selected by cucumber.folder '${cucumberFolderFilters.joinToString(",")}' " +
+                "and cucumber.featurePaths '${cucumberFeatureListFilter?.joinToString(",").orEmpty()}'"
         }
     }
 

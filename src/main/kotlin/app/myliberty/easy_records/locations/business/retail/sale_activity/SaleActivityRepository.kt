@@ -1,5 +1,7 @@
 package app.myliberty.easy_records.locations.business.retail.sale_activity
 
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityAction
+import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityOutcome
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -20,6 +22,17 @@ interface SaleActivityRepository : JpaRepository<SaleActivityEntity, UUID> {
     fun findBySessionId(sessionId: UUID): List<SaleActivityEntity>
 
     fun findBySaleId(saleId: UUID): List<SaleActivityEntity>
+
+    @Query(
+        "select distinct activity.saleId from SaleActivityEntity activity " +
+            "where activity.sessionId = :sessionId and activity.action = :action " +
+            "and activity.outcome = :outcome and activity.saleId is not null"
+    )
+    fun findSavedSaleIds(
+        sessionId: UUID,
+        action: SaleActivityAction,
+        outcome: SaleActivityOutcome,
+    ): List<UUID>
 
     @Query(value = "select nextval('seq_sale_activity_session_ref')", nativeQuery = true)
     fun nextSessionRef(): Long

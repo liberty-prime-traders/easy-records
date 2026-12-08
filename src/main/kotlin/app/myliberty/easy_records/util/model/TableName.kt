@@ -99,6 +99,7 @@ enum class TableName(override val code: String, val schemaLevel: SchemaLevel) : 
   SALE_LINE_COGS(TableNames.SALE_LINE_COGS, SchemaLevel.LOCATION),
   SALE_LINE_STOCK_RESERVATION(TableNames.SALE_LINE_STOCK_RESERVATION, SchemaLevel.LOCATION),
   SALE_PAYMENT(TableNames.SALE_PAYMENT, SchemaLevel.LOCATION),
+  SALE_PAYMENT_INTENT(TableNames.SALE_PAYMENT_INTENT, SchemaLevel.LOCATION),
   SALE_PAYMENT_VOID(TableNames.SALE_PAYMENT_VOID, SchemaLevel.LOCATION),
   SALE_VOID(TableNames.SALE_VOID, SchemaLevel.LOCATION),
   STOCK_ADJUSTMENT(TableNames.STOCK_ADJUSTMENT, SchemaLevel.LOCATION),

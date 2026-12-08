@@ -31,9 +31,33 @@ case "$LANE" in
     clear_previous_worker_output
     exec ./gradlew cucumberParallel -Pcucumber.folder="$FOLDER" -Pcucumber.workers="$WORKERS" --continue
     ;;
+  files)
+    FILES="${2:?Usage: ./scripts/cucumber.sh files <feature file>[,<feature file>...] [workers]}"
+    WORKERS="${3:-4}"
+    cd "$PROJECT_ROOT"
+    FEATURES_ROOT="src/cucumberTest/resources/features"
+    FEATURE_PATHS=""
+    IFS=',' read -r -a FILE_LIST <<< "$FILES"
+    for FILE in "${FILE_LIST[@]}"; do
+      FILE="${FILE#"${FILE%%[![:space:]]*}"}"
+      FILE="${FILE#"$PROJECT_ROOT"/}"
+      if [[ -f "$FILE" ]]; then
+        RESOLVED="$FILE"
+      elif [[ -f "$FEATURES_ROOT/$FILE" ]]; then
+        RESOLVED="$FEATURES_ROOT/$FILE"
+      else
+        echo "Feature file not found: $FILE (give a project path or a path under $FEATURES_ROOT)" >&2
+        exit 1
+      fi
+      FEATURE_PATHS="${FEATURE_PATHS:+$FEATURE_PATHS,}$RESOLVED"
+    done
+    clear_previous_worker_output
+    exec ./gradlew cucumberParallel -Pcucumber.featurePaths="$FEATURE_PATHS" -Pcucumber.workers="$WORKERS" --continue
+    ;;
   *)
     echo "Usage: ./scripts/cucumber.sh [regression [workers]|smoke|kafka-producer|kafka-consumer]"
     echo "       ./scripts/cucumber.sh folder <path under features>[,<path>...] [workers]"
+    echo "       ./scripts/cucumber.sh files <feature file>[,<feature file>...] [workers]"
     exit 1
     ;;
 esac

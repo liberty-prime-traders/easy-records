@@ -228,10 +228,10 @@ Feature: Recording what happens to a sale and its session
       {"saleId": "{{saleId}}"}
       """
 
-  Scenario: A payment taken off a sale that is not saved yet is recorded as removed, by method name
+  Scenario: A walk-in payment taken off before the sale is confirmed is recorded as removed, by method name
     Given I POST to /secured/sale-sessions with payload:
       """json
-      {"contactId": "{{customerId:Mara Traders}}"}
+      {"contactId": "{{walkInCustomerId}}"}
       """
     And I remember the response field "id" as "saleSessionId"
     And I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
@@ -258,6 +258,7 @@ Feature: Recording what happens to a sale and its session
       [
         {"action": "SALE_STARTED", "outcome": "SUCCEEDED", "sessionId": "{{saleSessionId}}"},
         {"action": "LINE_ADDED", "outcome": "SUCCEEDED", "sessionId": "{{saleSessionId}}"},
+        {"action": "DRAFT_SAVED", "outcome": "SUCCEEDED", "sessionId": "{{saleSessionId}}"},
         {
           "action": "PAYMENT_ADDED",
           "outcome": "SUCCEEDED",
