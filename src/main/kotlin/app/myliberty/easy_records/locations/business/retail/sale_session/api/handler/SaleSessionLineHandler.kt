@@ -12,15 +12,16 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSes
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionStore
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionUpdateFinalizer
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionValidator
-import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.PendingConsolidationRemovedLines
-import org.springframework.stereotype.Service
-import java.util.UUID
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionLineRequestDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionLineUpdateDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionResponseDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionRowIdentityDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionLine
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.rules.SaleSessionAction
+import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.PendingConsolidationRemovedLines
+import org.springframework.stereotype.Service
+import java.util.UUID
 
 @Service
 class SaleSessionLineHandler(

@@ -3,10 +3,10 @@ package app.myliberty.easy_records.locations.business.retail.sale_session
 import app.myliberty.easy_records.locations.business.retail.location_product.api.ScannedBarcodeResolution
 import app.myliberty.easy_records.locations.business.retail.location_product.api.ScannedBarcodeResolver
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLineAddDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLineRequestDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLineUpdateDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionLineAddDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionLineRequestDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionLineUpdateDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
 import app.myliberty.easy_records.util.business.StringUtils
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
 import org.springframework.stereotype.Component
