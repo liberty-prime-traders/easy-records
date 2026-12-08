@@ -32,7 +32,7 @@ Feature: Scanning barcodes onto a sale
   Scenario: Scanning a product not on the sale adds it as a line of one, and scanning it again makes two
     When I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
       """json
-      {"barcodeToAddOrIncrement": " 4006381333931 "}
+      {"barcodesToAddOrIncrement": [" 4006381333931 "]}
       """
     Then the response status should be 200
     And response contains details with exact lists:
@@ -44,7 +44,7 @@ Feature: Scanning barcodes onto a sale
       """
     When I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
       """json
-      {"barcodeToAddOrIncrement": "4006381333931"}
+      {"barcodesToAddOrIncrement": ["4006381333931"]}
       """
     Then the response status should be 200
     And response contains details with exact lists:
@@ -67,6 +67,22 @@ Feature: Scanning barcodes onto a sale
       ]
       """
 
+  Scenario: Scans held and sent together add up, a repeated barcode counting once per scan
+    When I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
+      """json
+      {"barcodesToAddOrIncrement": ["4006381333931", "036000291452", " 4006381333931 "]}
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {
+        "saleLines": [
+          {"locationProductId": "{{locationProductId:Milk}}", "quantity": 2},
+          {"locationProductId": "{{locationProductId:Tea}}", "quantity": 1}
+        ]
+      }
+      """
+
   Scenario: A scan sent with pending edits applies them all, and adds its one to the edit of its own line
     Given I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
       """json
@@ -78,7 +94,7 @@ Feature: Scanning barcodes onto a sale
       {
         "additions": [{"locationProductId": "{{locationProductId:Milk}}", "quantity": 4}],
         "updates": [{"identity": {"transientId": "{{teaLine}}"}, "quantity": 3, "unitId": "{{unitValue}}"}],
-        "barcodeToAddOrIncrement": "036000291452"
+        "barcodesToAddOrIncrement": ["036000291452"]
       }
       """
     Then the response status should be 200
@@ -98,7 +114,7 @@ Feature: Scanning barcodes onto a sale
       """json
       {
         "additions": [{"locationProductId": "{{locationProductId:Tea}}", "quantity": 2}],
-        "barcodeToAddOrIncrement": "036000291452"
+        "barcodesToAddOrIncrement": ["036000291452"]
       }
       """
     Then the response status should be 200
@@ -115,7 +131,7 @@ Feature: Scanning barcodes onto a sale
     And I remember the response field "saleLines[0].identity.transientId" as "milkLine"
     When I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
       """json
-      {"removals": [{"transientId": "{{milkLine}}"}], "barcodeToAddOrIncrement": "4006381333931"}
+      {"removals": [{"transientId": "{{milkLine}}"}], "barcodesToAddOrIncrement": ["4006381333931"]}
       """
     Then the response status should be 200
     And response contains details with exact lists:
@@ -123,7 +139,7 @@ Feature: Scanning barcodes onto a sale
       {"saleLines": [{"locationProductId": "{{locationProductId:Milk}}", "quantity": 1, "lineTotal": 10.00}]}
       """
 
-  Scenario: An unregistered barcode is refused with the barcode in the body, and nothing else in the request applies
+  Scenario: An unregistered barcode is refused beside the session, and the rest of the request applies
     Given I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
       """json
       {"additions": [{"locationProductId": "{{locationProductId:Milk}}", "quantity": 1}]}
@@ -133,19 +149,61 @@ Feature: Scanning barcodes onto a sale
       """json
       {
         "updates": [{"identity": {"transientId": "{{milkLine}}"}, "quantity": 6, "unitId": "{{unitValue}}"}],
-        "barcodeToAddOrIncrement": "5901234123457"
+        "barcodesToAddOrIncrement": ["5901234123457"]
       }
       """
-    Then the response status should be 400
-    And the response error message should be "Barcode 5901234123457 is not registered to any product"
-    And response contains details:
+    Then the response status should be 200
+    And response contains details with exact lists:
       """json
-      {"body": {"unregisteredBarcodeValue": "5901234123457", "canRegisterBarcode": true}}
+      {
+        "saleLines": [{"locationProductId": "{{locationProductId:Milk}}", "quantity": 6}],
+        "refusedBarcodes": [
+          {
+            "barcodeValue": "5901234123457",
+            "refusalMessage": "Barcode 5901234123457 is not registered to any product",
+            "canRegisterBarcode": true
+          }
+        ]
+      }
       """
-    When I GET from /secured/sale-sessions/{{saleSessionId}}
-    Then response contains details with exact lists:
+    And Sale activity table should contain exactly these records:
       """json
-      {"saleLines": [{"locationProductId": "{{locationProductId:Milk}}", "quantity": 1}]}
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_QUANTITY_CHANGED", "outcome": "SUCCEEDED"},
+        {
+          "action": "LINE_ADDED",
+          "outcome": "FAILED",
+          "failureCode": "LIN11",
+          "failureMessage": "Barcode 5901234123457 is not registered to any product"
+        }
+      ]
+      """
+
+  Scenario: A batch adds its good scans and refuses each bad barcode once, in scan order
+    When I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
+      """json
+      {"barcodesToAddOrIncrement": ["4006381333931", "5901234123457", "4006381333932", " 5901234123457 "]}
+      """
+    Then the response status should be 200
+    And response contains details with exact lists in order:
+      """json
+      {
+        "saleLines": [{"locationProductId": "{{locationProductId:Milk}}", "quantity": 1}],
+        "refusedBarcodes": [
+          {
+            "barcodeValue": "5901234123457",
+            "refusalMessage": "Barcode 5901234123457 is not registered to any product",
+            "canRegisterBarcode": true
+          },
+          {
+            "barcodeValue": "4006381333932",
+            "refusalMessage": "Barcode check digit is invalid",
+            "canRegisterBarcode": false
+          }
+        ]
+      }
       """
     And Sale activity table should contain exactly these records:
       """json
@@ -157,21 +215,82 @@ Feature: Scanning barcodes onto a sale
           "outcome": "FAILED",
           "failureCode": "LIN11",
           "failureMessage": "Barcode 5901234123457 is not registered to any product"
+        },
+        {
+          "action": "LINE_ADDED",
+          "outcome": "FAILED",
+          "failureCode": "LIN10",
+          "failureMessage": "Barcode check digit is invalid"
         }
       ]
+      """
+
+  Scenario: Refusals answer only the request that carried them
+    Given I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
+      """json
+      {"barcodesToAddOrIncrement": ["5901234123457"]}
+      """
+    When I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
+      """json
+      {"barcodesToAddOrIncrement": ["4006381333931"]}
+      """
+    Then the response status should be 200
+    And response contains details with exact lists:
+      """json
+      {
+        "saleLines": [{"locationProductId": "{{locationProductId:Milk}}", "quantity": 1}],
+        "refusedBarcodes": []
+      }
+      """
+
+  Scenario: A scan batch sent again after its answer was lost adds its products once
+    Given I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
+      """json
+      {"barcodesToAddOrIncrement": ["4006381333931"], "scanBatchId": "5d7c9e2a-41b6-4f0e-9a3d-2c8e61f04b17"}
+      """
+    When I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
+      """json
+      {"barcodesToAddOrIncrement": ["4006381333931"], "scanBatchId": "5d7c9e2a-41b6-4f0e-9a3d-2c8e61f04b17"}
+      """
+    Then the response status should be 200
+    And response contains details with exact lists:
+      """json
+      {"saleLines": [{"locationProductId": "{{locationProductId:Milk}}", "quantity": 1}]}
+      """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {"action": "LINE_ADDED", "outcome": "SUCCEEDED"}
+      ]
+      """
+    When I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
+      """json
+      {"barcodesToAddOrIncrement": ["4006381333931"], "scanBatchId": "a3f08b6d-9c21-4e57-8b0f-6d14e9c2a7b5"}
+      """
+    Then response contains details with exact lists:
+      """json
+      {"saleLines": [{"locationProductId": "{{locationProductId:Milk}}", "quantity": 2}]}
       """
 
   Scenario: A barcode with a wrong check digit is refused and adds nothing
     When I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
       """json
-      {"barcodeToAddOrIncrement": "4006381333932"}
+      {"barcodesToAddOrIncrement": ["4006381333932"]}
       """
-    Then the response status should be 400
-    And the response error message should be "Barcode check digit is invalid"
-    When I GET from /secured/sale-sessions/{{saleSessionId}}
-    Then response contains details with exact lists:
+    Then the response status should be 200
+    And response contains details with exact lists:
       """json
-      {"saleLines": []}
+      {
+        "saleLines": [],
+        "refusedBarcodes": [
+          {
+            "barcodeValue": "4006381333932",
+            "refusalMessage": "Barcode check digit is invalid",
+            "canRegisterBarcode": false
+          }
+        ]
+      }
       """
     And Sale activity table should contain exactly these records:
       """json
@@ -190,25 +309,64 @@ Feature: Scanning barcodes onto a sale
     Given the location product "{{locationProductId:Tea}}" is deactivated
     When I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
       """json
-      {"barcodeToAddOrIncrement": "036000291452"}
+      {"barcodesToAddOrIncrement": ["036000291452"]}
       """
-    Then the response status should be 400
-    And the response error message should be "The product with barcode 036000291452 is not sold at this location"
-    When I GET from /secured/sale-sessions/{{saleSessionId}}
-    Then response contains details with exact lists:
+    Then the response status should be 200
+    And response contains details with exact lists:
       """json
-      {"saleLines": []}
+      {
+        "saleLines": [],
+        "refusedBarcodes": [
+          {
+            "barcodeValue": "036000291452",
+            "refusalMessage": "The product with barcode 036000291452 is not sold at this location",
+            "canRegisterBarcode": false
+          }
+        ]
+      }
+      """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {
+          "action": "LINE_ADDED",
+          "outcome": "FAILED",
+          "failureCode": "LIN12",
+          "failureMessage": "The product with barcode 036000291452 is not sold at this location"
+        }
+      ]
       """
 
   Scenario: An expired barcode no longer finds its product
     Given the barcode "{{productBarcode:4006381333931}}" has been expired
     When I PUT to /secured/sale-sessions/{{saleSessionId}}/lines with payload:
       """json
-      {"barcodeToAddOrIncrement": "4006381333931"}
+      {"barcodesToAddOrIncrement": ["4006381333931"]}
       """
-    Then the response status should be 400
-    And the response error message should be "Barcode 4006381333931 is not registered to any product"
-    And response contains details:
+    Then the response status should be 200
+    And response contains details with exact lists:
       """json
-      {"body": {"unregisteredBarcodeValue": "4006381333931", "canRegisterBarcode": true}}
+      {
+        "saleLines": [],
+        "refusedBarcodes": [
+          {
+            "barcodeValue": "4006381333931",
+            "refusalMessage": "Barcode 4006381333931 is not registered to any product",
+            "canRegisterBarcode": true
+          }
+        ]
+      }
+      """
+    And Sale activity table should contain exactly these records:
+      """json
+      [
+        {"action": "SALE_STARTED", "outcome": "SUCCEEDED"},
+        {
+          "action": "LINE_ADDED",
+          "outcome": "FAILED",
+          "failureCode": "LIN11",
+          "failureMessage": "Barcode 4006381333931 is not registered to any product"
+        }
+      ]
       """

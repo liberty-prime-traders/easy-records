@@ -1,9 +1,11 @@
 package app.myliberty.easy_records.locations.rest.endpoints.retail
 
 import app.myliberty.easy_records.cross_tier.retail.product.search.common.ProductSearchParameters
+import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductBarcodeScanner
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductForPurchaseDto
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductForSale
+import app.myliberty.easy_records.locations.business.retail.location_product.api.PurchaseBarcodeScansDto
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductResponseDto
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductUpdateDto
@@ -31,6 +33,7 @@ import java.util.UUID
 class LocationProductEndpoint(
   private val locationProductService: LocationProductService,
   private val locationProductDataFetcher: LocationProductDataFetcher,
+  private val locationProductBarcodeScanner: LocationProductBarcodeScanner,
   private val stockMovementHistoryBuilder: StockMovementHistoryBuilder
 ) {
 
@@ -58,6 +61,10 @@ class LocationProductEndpoint(
     @RequestBody pageRequest: PageRequest<LocationProductSearchParameters, String>
   ): PageResponse<LocationProductForPurchaseDto, String> =
     locationProductDataFetcher.searchForPurchase(pageRequest)
+
+  @GetMapping("scan-for-purchase")
+  fun scanForPurchase(@RequestParam("barcodeValues") barcodeValues: List<String>): PurchaseBarcodeScansDto =
+    locationProductBarcodeScanner.findForPurchase(barcodeValues)
 
   @PostMapping("search/debug-query")
   fun debugSearchQuery(

@@ -29,6 +29,7 @@ data class SaleSession(
     val kind: SaleSessionKind = SaleSessionKind.SALE,
     val pendingConsolidation: PendingConsolidation? = null,
     val sessionRef: Long? = null,
+    val lastProcessedScanBatchId: UUID? = null,
 ) {
 
     init {

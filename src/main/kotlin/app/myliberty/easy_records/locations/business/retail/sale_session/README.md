@@ -497,11 +497,14 @@ decimals (`QuantityLimits`), and a typed price is rejected beyond the money scal
 
 ## 10. Barcode Scans
 
-A line request may carry `barcodeToAddOrIncrement` beside its additions, updates and removals.
-`SaleSessionBarcodeLineFolder` turns it into one more unit of the scanned product before the request applies, so the scan
-and the pending edits go through `applyLineChanges` as one change. The barcode is trimmed and resolved through
-`ProductBarcodeDataFetcher` (organization `product_barcode/api`), which knows only active barcodes, then to this location's
-product. The extra one lands on the first of:
+A line request may carry `barcodesToAddOrIncrement`, a list of scans, beside its additions, updates and removals.
+`SaleSessionBarcodeLineFolder` turns each scan into one more unit of the scanned product before the request applies, so the
+scans and the pending edits go through `applyLineChanges` as one change. A client sends scans it held while a request was in
+flight together; a barcode listed twice was scanned twice. Each barcode is trimmed and resolved by
+`ScannedBarcodeResolver` (`location_product/api`), through `ProductBarcodeDataFetcher` (organization `product_barcode/api`),
+which knows only active barcodes, then to this location's product; the batch resolves in one query per step, and a barcode
+repeated in the list resolves once. At most `MAX_BARCODES_PER_RESOLUTION` distinct barcodes go in one request. Purchases
+resolve scans through the same resolver. Scans fold in list order, and each extra one lands on the first of:
 
 - the update already pending for the product's line: its quantity goes up by one, keeping the unit and price it carries;
 - the product's line itself: an update of its quantity plus one, in the line's own unit, with no `unitPriceOverride`, so
@@ -509,16 +512,33 @@ product. The extra one lands on the first of:
 - an addition of the product in the same request: its quantity goes up by one;
 - otherwise, a new addition of one.
 
+So a repeated barcode finds the update or addition its earlier scan made and adds one more to it.
+
 A line removed in the same request stays removed, and the scan starts a fresh line of one.
 
-A refused scan fails the whole request, tagged `LINE_ADDED`, and nothing in it applies; the client keeps its unsaved
-edits and resends them. `LIN10` (`BARCODE_INVALID`) carries the format problem, `LIN11` (`BARCODE_NOT_REGISTERED`) covers
-an unknown or expired barcode and returns `UnregisteredBarcode` as the error body (`body.unregisteredBarcodeValue`), and
-`LIN12` (`BARCODE_PRODUCT_NOT_AT_LOCATION`) covers a product with no location product here or an inactive one. The body's
-`canRegisterBarcode` says whether the caller holds `REGISTER_NEW_BARCODE`; when true it is the client's cue to offer
-registering the barcode to a product, and the client never works the permission out itself. Registering is a separate
-barcode attach call, which enforces the same permission; the client then resends its lines with the product added the
-normal way.
+A refused scan never blocks the rest of the request: the good scans fold and every other change applies. The response
+carries `refusedBarcodes` beside the session: in scan order, each refused barcode once, with its `refusalMessage` and
+`canRegisterBarcode`, the same `RefusedBarcodeDto` a purchase scan returns. The list answers only the request that carried
+the scans; the session keeps no refusals. Each refusal is logged as a failed `LINE_ADDED` with its own code and message:
+`LIN10` (`BARCODE_INVALID`) for a format problem, `LIN11` (`BARCODE_NOT_REGISTERED`) for an unknown or expired barcode,
+`LIN12` (`BARCODE_PRODUCT_NOT_AT_LOCATION`) for a product with no location product here or an inactive one. A request
+whose scans are all refused and that carries no other line change leaves the session's lines and `productsVersion`
+alone. `canRegisterBarcode` is true only for an unregistered barcode the caller may register (`REGISTER_NEW_BARCODE`);
+it is the client's cue to offer registering it to a product, and the client never works the permission out itself.
+Registering is a separate barcode attach call, which enforces the same permission; the client then sends its lines with
+the product added the normal way.
+
+A scan request carries a client-minted `scanBatchId`, and the session keeps the last one it saved as
+`lastProcessedScanBatchId`, refusals or not. A request whose answer was lost may have saved, so the client resends the
+batch under the same id. A request repeating the processed id skips its scans and applies the rest as sent; the client's
+line updates carry absolute quantities, so they are safe to repeat. Its response still carries the batch's refusals,
+since the client never saw the first answer, but they are not logged a second time. Refusals are logged only after the
+session saves, so a request that fails logs none and its retry logs them once. The refusals are resolved again rather
+than stored, so a barcode registered between the two requests is skipped with the batch and reported as nothing; storing
+the first answer's refusals on the session would close that, should it ever matter. A request without a `scanBatchId`
+folds its scans every time. The session keeps one id, so the guard holds while one client writes to the session at a
+time. A second client on the same session (allowed, behind the active-user warning) can overwrite that id, just as its
+save overwrites any other edit made in between.
 
 ## 11. Where Things Live
 
@@ -529,7 +549,7 @@ normal way.
 | Storage                         | `SaleSessionStore`, `SaleSessionRedisStore`, `SaleSessionInMemoryStore`                                                                                                                                                            |
 | Validation                      | `SaleSessionValidator`                                                                                                                                                                                                             |
 | Price override reconciliation   | `PriceOverrideReconciler`                                                                                                                                                                                                          |
-| Barcode scans                   | `SaleSessionBarcodeLineFolder`, `UnregisteredBarcode`                                                                                                                                                                              |
+| Barcode scans                   | `SaleSessionBarcodeLineFolder`, `FoldedScans` and `RefusedScan`; `ScannedBarcodeResolver`, `ScannedBarcodeResolution` and `RefusedBarcodeDto` (`location_product/api`)                                                                                                                       |
 | Totals                          | `SaleSessionTotalsCalculator`                                                                                                                                                                                                      |
 | Load / mint / copy              | `SaleSessionLoader`, `SaleSessionCopier`, `DomainToSessionMapper`                                                                                                                                                                                       |
 | Line merge (consolidation)      | `consolidation/`: `SaleLineMerger`, `PerProductLinesMerger`, `MergedQuantityCalculator`, `MergedAdjustmentsBuilder`, `MergedPriceOverrideBuilder`, `EffectiveLineTotal` (package `line_merge`)                                                          |

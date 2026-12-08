@@ -3,8 +3,9 @@ package app.myliberty.easy_records.locations.business.retail.sale_session
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductIdentityDto
+import app.myliberty.easy_records.locations.business.retail.location_product.api.ScannedBarcodeResolver
+import app.myliberty.easy_records.locations.business.retail.location_product.api.RefusedBarcodeDto
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
-import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionHeader
@@ -15,20 +16,20 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.api.Sal
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLineUpdateDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionTotals
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SessionIdentity
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.UnregisteredBarcode
 import app.myliberty.easy_records.organizations.business.retail.product_barcode.api.ProductBarcodeDataFetcher
 import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.enums.EsrPermission
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
-import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.anyCollection
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.times
+import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import java.math.BigDecimal
 import java.time.OffsetDateTime
@@ -38,8 +39,9 @@ class SaleSessionBarcodeLineFolderTest {
 
     private val productBarcodeDataFetcher = mock(ProductBarcodeDataFetcher::class.java)
     private val locationProductDataFetcher = mock(LocationProductDataFetcher::class.java)
-    private val saleSessionBarcodeLineFolder =
-        SaleSessionBarcodeLineFolder(productBarcodeDataFetcher, locationProductDataFetcher)
+    private val saleSessionBarcodeLineFolder = SaleSessionBarcodeLineFolder(
+        ScannedBarcodeResolver(productBarcodeDataFetcher, locationProductDataFetcher)
+    )
 
     private val scannedBarcodeValue = "4006381333931"
     private val scannedOrgProductId = UUID.randomUUID()
@@ -87,7 +89,11 @@ class SaleSessionBarcodeLineFolderTest {
     @BeforeEach
     fun setUp() {
         `when`(productBarcodeDataFetcher.formatFailureOf(anyString())).thenReturn(null)
-        `when`(productBarcodeDataFetcher.findActiveOwningProductId(scannedBarcodeValue)).thenReturn(scannedOrgProductId)
+        `when`(productBarcodeDataFetcher.findActiveOwningProductIds(anyCollection())).thenAnswer { invocation ->
+            invocation.getArgument<Collection<String>>(0)
+                .filter { barcodeValue -> barcodeValue == scannedBarcodeValue }
+                .associateWith { scannedOrgProductId }
+        }
         `when`(locationProductDataFetcher.findIdentitiesByOrgProductIds(listOf(scannedOrgProductId))).thenReturn(
             mapOf(scannedOrgProductId to LocationProductIdentityDto(scannedLocationProductId, scannedOrgProductId))
         )
@@ -95,31 +101,56 @@ class SaleSessionBarcodeLineFolderTest {
     }
 
     @Test
-    fun `a request without a barcode is returned as it came`() {
+    fun `a request without a barcode is returned as it came, refusing nothing`() {
         val lineRequestDto = SaleSessionLineRequestDto(removals = listOf(scannedProductLine.identity))
 
-        assertSame(lineRequestDto, saleSessionBarcodeLineFolder.fold(sessionWithScannedProduct, lineRequestDto))
+        val foldedScans = saleSessionBarcodeLineFolder.fold(sessionWithScannedProduct, lineRequestDto)
+
+        assertSame(lineRequestDto, foldedScans.lineRequestDto)
+        assertEquals(emptyList<RefusedScan>(), foldedScans.refusedScans)
     }
 
     @Test
     fun `a product not on the sale is added as a new line of one, trimmed of spaces around the barcode`() {
         val foldedRequest = saleSessionBarcodeLineFolder.fold(
-            emptySession, SaleSessionLineRequestDto(barcodeToAddOrIncrement = "  $scannedBarcodeValue ")
-        )
+            emptySession, SaleSessionLineRequestDto(barcodesToAddOrIncrement = listOf("  $scannedBarcodeValue "))
+        ).lineRequestDto
 
         assertEquals(listOf(SaleSessionLineAddDto(scannedLocationProductId, quantityOf("1"))), foldedRequest.additions)
-        assertNull(foldedRequest.barcodeToAddOrIncrement)
+        assertEquals(emptyList<String>(), foldedRequest.barcodesToAddOrIncrement)
     }
 
     @Test
     fun `a product already on the sale gets one more in the line's own unit, leaving its price alone`() {
         val foldedRequest = saleSessionBarcodeLineFolder.fold(
-            sessionWithScannedProduct, SaleSessionLineRequestDto(barcodeToAddOrIncrement = scannedBarcodeValue)
-        )
+            sessionWithScannedProduct, SaleSessionLineRequestDto(barcodesToAddOrIncrement = listOf(scannedBarcodeValue))
+        ).lineRequestDto
 
         val expectedIncrement = SaleSessionLineUpdateDto(scannedProductLine.identity, quantityOf("3"), crateUnitId)
         assertEquals(listOf(expectedIncrement), foldedRequest.updates)
         assertEquals(emptyList<SaleSessionLineAddDto>(), foldedRequest.additions)
+    }
+
+    @Test
+    fun `a product scanned twice in one request is added as one line of two, resolved once`() {
+        val foldedRequest = saleSessionBarcodeLineFolder.fold(
+            emptySession,
+            SaleSessionLineRequestDto(barcodesToAddOrIncrement = listOf(scannedBarcodeValue, " $scannedBarcodeValue"))
+        ).lineRequestDto
+
+        assertEquals(listOf(SaleSessionLineAddDto(scannedLocationProductId, quantityOf("2"))), foldedRequest.additions)
+        verify(productBarcodeDataFetcher, times(1)).findActiveOwningProductIds(listOf(scannedBarcodeValue))
+    }
+
+    @Test
+    fun `a product already on the sale scanned twice in one request gets two more`() {
+        val foldedRequest = saleSessionBarcodeLineFolder.fold(
+            sessionWithScannedProduct,
+            SaleSessionLineRequestDto(barcodesToAddOrIncrement = listOf(scannedBarcodeValue, scannedBarcodeValue))
+        ).lineRequestDto
+
+        val expectedIncrement = SaleSessionLineUpdateDto(scannedProductLine.identity, quantityOf("4"), crateUnitId)
+        assertEquals(listOf(expectedIncrement), foldedRequest.updates)
     }
 
     @Test
@@ -133,9 +164,9 @@ class SaleSessionBarcodeLineFolderTest {
         val foldedRequest = saleSessionBarcodeLineFolder.fold(
             sessionWithScannedProduct,
             SaleSessionLineRequestDto(
-                updates = listOf(otherLineEdit, pendingEdit), barcodeToAddOrIncrement = scannedBarcodeValue
+                updates = listOf(otherLineEdit, pendingEdit), barcodesToAddOrIncrement = listOf(scannedBarcodeValue)
             )
-        )
+        ).lineRequestDto
 
         val incrementedEdit = pendingEdit.copy(userProvidedQuantity = quantityOf("6"))
         assertEquals(listOf(otherLineEdit, incrementedEdit), foldedRequest.updates)
@@ -148,9 +179,9 @@ class SaleSessionBarcodeLineFolderTest {
         val foldedRequest = saleSessionBarcodeLineFolder.fold(
             emptySession,
             SaleSessionLineRequestDto(
-                additions = listOf(pendingAddition), barcodeToAddOrIncrement = scannedBarcodeValue
+                additions = listOf(pendingAddition), barcodesToAddOrIncrement = listOf(scannedBarcodeValue)
             )
-        )
+        ).lineRequestDto
 
         assertEquals(listOf(SaleSessionLineAddDto(scannedLocationProductId, quantityOf("3"))), foldedRequest.additions)
     }
@@ -160,9 +191,9 @@ class SaleSessionBarcodeLineFolderTest {
         val foldedRequest = saleSessionBarcodeLineFolder.fold(
             sessionWithScannedProduct,
             SaleSessionLineRequestDto(
-                removals = listOf(scannedProductLine.identity), barcodeToAddOrIncrement = scannedBarcodeValue
+                removals = listOf(scannedProductLine.identity), barcodesToAddOrIncrement = listOf(scannedBarcodeValue)
             )
-        )
+        ).lineRequestDto
 
         assertEquals(listOf(scannedProductLine.identity), foldedRequest.removals)
         assertEquals(listOf(SaleSessionLineAddDto(scannedLocationProductId, quantityOf("1"))), foldedRequest.additions)
@@ -170,15 +201,32 @@ class SaleSessionBarcodeLineFolderTest {
     }
 
     @Test
+    fun `a refused barcode among good ones is refused alone while the good ones still fold`() {
+        val foldedScans = saleSessionBarcodeLineFolder.fold(
+            emptySession,
+            SaleSessionLineRequestDto(barcodesToAddOrIncrement = listOf(scannedBarcodeValue, UNREGISTERED_BARCODE))
+        )
+
+        assertEquals(
+            listOf(SaleSessionLineAddDto(scannedLocationProductId, quantityOf("1"))),
+            foldedScans.lineRequestDto.additions
+        )
+        assertEquals(
+            listOf(refusedScanOf(SaleFailureCode.Line.BARCODE_NOT_REGISTERED, UNREGISTERED_BARCODE, NOT_REGISTERED)),
+            foldedScans.refusedScans
+        )
+    }
+
+    @Test
     fun `a malformed barcode is refused with its format problem`() {
-        `when`(productBarcodeDataFetcher.formatFailureOf("123")).thenReturn("Barcode must be 8, 12, 13 or 14 digits")
+        `when`(productBarcodeDataFetcher.formatFailureOf("123")).thenReturn(BARCODE_FORMAT_FAILURE)
 
-        val saleFailure = assertThrows(SaleFailure::class.java) {
-            saleSessionBarcodeLineFolder.fold(emptySession, SaleSessionLineRequestDto(barcodeToAddOrIncrement = "123"))
-        }
+        val foldedScans = saleSessionBarcodeLineFolder.fold(emptySession, scanOf("123"))
 
-        assertEquals(SaleFailureCode.Line.BARCODE_INVALID, saleFailure.code)
-        assertEquals("Barcode must be 8, 12, 13 or 14 digits", saleFailure.message)
+        assertEquals(
+            listOf(refusedScanOf(SaleFailureCode.Line.BARCODE_INVALID, "123", BARCODE_FORMAT_FAILURE)),
+            foldedScans.refusedScans
+        )
     }
 
     @AfterEach
@@ -187,32 +235,32 @@ class SaleSessionBarcodeLineFolderTest {
     }
 
     @Test
-    fun `an unregistered barcode is refused with the barcode in the body, offered to a user who can register it`() {
-        val unregisteredBarcodeValue = "5901234123457"
+    fun `an unregistered barcode is offered for registration to a user who can register it`() {
         SessionContextProvider.getSession().permissions = setOf(EsrPermission.REGISTER_NEW_BARCODE)
 
-        val saleFailure = assertThrows(SaleFailure::class.java) {
-            saleSessionBarcodeLineFolder.fold(
-                emptySession, SaleSessionLineRequestDto(barcodeToAddOrIncrement = unregisteredBarcodeValue)
-            )
-        }
+        val foldedScans = saleSessionBarcodeLineFolder.fold(emptySession, scanOf(UNREGISTERED_BARCODE))
 
-        assertEquals(SaleFailureCode.Line.BARCODE_NOT_REGISTERED, saleFailure.code)
-        assertEquals("Barcode 5901234123457 is not registered to any product", saleFailure.message)
-        assertEquals(UnregisteredBarcode(unregisteredBarcodeValue, canRegisterBarcode = true), saleFailure.payload)
+        assertEquals(
+            listOf(
+                refusedScanOf(
+                    SaleFailureCode.Line.BARCODE_NOT_REGISTERED,
+                    UNREGISTERED_BARCODE,
+                    NOT_REGISTERED,
+                    canRegisterBarcode = true
+                )
+            ),
+            foldedScans.refusedScans
+        )
     }
 
     @Test
-    fun `an unregistered barcode scanned by a user who cannot register barcodes says so in the body`() {
-        val unregisteredBarcodeValue = "5901234123457"
+    fun `an unregistered barcode scanned by a user who cannot register barcodes is not offered for registration`() {
+        val foldedScans = saleSessionBarcodeLineFolder.fold(emptySession, scanOf(UNREGISTERED_BARCODE))
 
-        val saleFailure = assertThrows(SaleFailure::class.java) {
-            saleSessionBarcodeLineFolder.fold(
-                emptySession, SaleSessionLineRequestDto(barcodeToAddOrIncrement = unregisteredBarcodeValue)
-            )
-        }
-
-        assertEquals(UnregisteredBarcode(unregisteredBarcodeValue, canRegisterBarcode = false), saleFailure.payload)
+        assertEquals(
+            listOf(refusedScanOf(SaleFailureCode.Line.BARCODE_NOT_REGISTERED, UNREGISTERED_BARCODE, NOT_REGISTERED)),
+            foldedScans.refusedScans
+        )
     }
 
     @Test
@@ -220,12 +268,19 @@ class SaleSessionBarcodeLineFolderTest {
         `when`(locationProductDataFetcher.findIdentitiesByOrgProductIds(listOf(scannedOrgProductId)))
             .thenReturn(emptyMap())
 
-        val saleFailure = assertThrows(SaleFailure::class.java) {
-            saleSessionBarcodeLineFolder.fold(emptySession, scanOf(scannedBarcodeValue))
-        }
+        val foldedScans = saleSessionBarcodeLineFolder.fold(emptySession, scanOf(scannedBarcodeValue))
 
-        assertEquals(SaleFailureCode.Line.BARCODE_PRODUCT_NOT_AT_LOCATION, saleFailure.code)
-        assertEquals("The product with barcode 4006381333931 is not sold at this location", saleFailure.message)
+        assertEquals(
+            listOf(
+                refusedScanOf(
+                    SaleFailureCode.Line.BARCODE_PRODUCT_NOT_AT_LOCATION,
+                    scannedBarcodeValue,
+                    "The product with barcode 4006381333931 is not sold at this location"
+                )
+            ),
+            foldedScans.refusedScans
+        )
+        assertEquals(emptyList<SaleSessionLineAddDto>(), foldedScans.lineRequestDto.additions)
     }
 
     @Test
@@ -233,14 +288,51 @@ class SaleSessionBarcodeLineFolderTest {
         `when`(locationProductDataFetcher.findInactiveIds(setOf(scannedLocationProductId)))
             .thenReturn(setOf(scannedLocationProductId))
 
-        val saleFailure = assertThrows(SaleFailure::class.java) {
-            saleSessionBarcodeLineFolder.fold(emptySession, scanOf(scannedBarcodeValue))
-        }
+        val foldedScans = saleSessionBarcodeLineFolder.fold(emptySession, scanOf(scannedBarcodeValue))
 
-        assertEquals(SaleFailureCode.Line.BARCODE_PRODUCT_NOT_AT_LOCATION, saleFailure.code)
+        assertEquals(
+            listOf(SaleFailureCode.Line.BARCODE_PRODUCT_NOT_AT_LOCATION),
+            foldedScans.refusedScans.map { refusedScan -> refusedScan.saleFailureCode }
+        )
     }
 
-    private fun scanOf(barcodeValue: String) = SaleSessionLineRequestDto(barcodeToAddOrIncrement = barcodeValue)
+    @Test
+    fun `each refused barcode in a batch is refused once, in scan order`() {
+        `when`(productBarcodeDataFetcher.formatFailureOf("123")).thenReturn(BARCODE_FORMAT_FAILURE)
+
+        val foldedScans = saleSessionBarcodeLineFolder.fold(
+            emptySession,
+            SaleSessionLineRequestDto(
+                barcodesToAddOrIncrement = listOf(
+                    UNREGISTERED_BARCODE, scannedBarcodeValue, "123", " $UNREGISTERED_BARCODE "
+                )
+            )
+        )
+
+        assertEquals(
+            listOf(
+                refusedScanOf(SaleFailureCode.Line.BARCODE_NOT_REGISTERED, UNREGISTERED_BARCODE, NOT_REGISTERED),
+                refusedScanOf(SaleFailureCode.Line.BARCODE_INVALID, "123", BARCODE_FORMAT_FAILURE),
+            ),
+            foldedScans.refusedScans
+        )
+    }
+
+    private fun refusedScanOf(
+        saleFailureCode: SaleFailureCode,
+        barcodeValue: String,
+        refusalMessage: String,
+        canRegisterBarcode: Boolean = false,
+    ) = RefusedScan(saleFailureCode, RefusedBarcodeDto(barcodeValue, refusalMessage, canRegisterBarcode))
+
+    private fun scanOf(barcodeValue: String) =
+        SaleSessionLineRequestDto(barcodesToAddOrIncrement = listOf(barcodeValue))
 
     private fun quantityOf(quantity: String) = PositiveUserProvidedQuantity.of(BigDecimal(quantity))
+
+    companion object {
+        private const val UNREGISTERED_BARCODE = "5901234123457"
+        private const val NOT_REGISTERED = "Barcode 5901234123457 is not registered to any product"
+        private const val BARCODE_FORMAT_FAILURE = "Barcode must be 8, 12, 13 or 14 digits"
+    }
 }

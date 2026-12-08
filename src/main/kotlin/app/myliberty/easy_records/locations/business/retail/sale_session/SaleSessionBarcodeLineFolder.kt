@@ -1,34 +1,44 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session
 
-import app.myliberty.easy_records.configuration.session.SessionContextProvider
-import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
-import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
+import app.myliberty.easy_records.locations.business.retail.location_product.api.ScannedBarcodeResolution
+import app.myliberty.easy_records.locations.business.retail.location_product.api.ScannedBarcodeResolver
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLineAddDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLineRequestDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLineUpdateDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.UnregisteredBarcode
-import app.myliberty.easy_records.organizations.business.retail.product_barcode.api.ProductBarcodeDataFetcher
 import app.myliberty.easy_records.util.business.StringUtils
-import app.myliberty.easy_records.util.enums.EsrPermission
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
 import org.springframework.stereotype.Component
 import java.math.BigDecimal
 import java.util.UUID
 
 @Component
-class SaleSessionBarcodeLineFolder(
-    private val productBarcodeDataFetcher: ProductBarcodeDataFetcher,
-    private val locationProductDataFetcher: LocationProductDataFetcher,
-) {
+class SaleSessionBarcodeLineFolder(private val scannedBarcodeResolver: ScannedBarcodeResolver) {
 
-    fun fold(saleSession: SaleSession, lineRequestDto: SaleSessionLineRequestDto): SaleSessionLineRequestDto {
-        val rawBarcodeValue = lineRequestDto.barcodeToAddOrIncrement ?: return lineRequestDto
-        val locationProductId = scannedLocationProductId(StringUtils.normalize(rawBarcodeValue))
-        val requestWithoutBarcode = lineRequestDto.copy(barcodeToAddOrIncrement = null)
+    fun fold(saleSession: SaleSession, lineRequestDto: SaleSessionLineRequestDto): FoldedScans {
+        if (lineRequestDto.barcodesToAddOrIncrement.isEmpty()) {
+            return FoldedScans(lineRequestDto, emptyList())
+        }
+        val scannedBarcodeValues = lineRequestDto.barcodesToAddOrIncrement.map { StringUtils.normalize(it) }
+        val resolutionsByBarcodeValue = scannedBarcodeResolver.resolveAll(scannedBarcodeValues)
+        val locationProductIdsByBarcodeValue = resolutionsByBarcodeValue.mapNotNull { (barcodeValue, resolution) ->
+            (resolution as? ScannedBarcodeResolution.Found)?.let { barcodeValue to it.locationProductId }
+        }.toMap()
+        val requestWithoutBarcodes = lineRequestDto.copy(barcodesToAddOrIncrement = emptyList())
+        val foldedRequest = scannedBarcodeValues.fold(requestWithoutBarcodes) { requestSoFar, barcodeValue ->
+            locationProductIdsByBarcodeValue[barcodeValue]
+                ?.let { locationProductId -> foldScan(saleSession, requestSoFar, locationProductId) }
+                ?: requestSoFar
+        }
+        return FoldedScans(foldedRequest, refusedScansOf(scannedBarcodeValues.distinct(), resolutionsByBarcodeValue))
+    }
 
-        // A line removed in the same request stays removed, and the scan starts a fresh line
+    private fun foldScan(
+        saleSession: SaleSession,
+        lineRequestDto: SaleSessionLineRequestDto,
+        locationProductId: UUID,
+    ): SaleSessionLineRequestDto {
         val removedLineKeys = lineRequestDto.removals.map { removedIdentity -> removedIdentity.key() }.toSet()
         val scannedProductLine = saleSession.saleLines.firstOrNull { saleSessionLine ->
             saleSessionLine.locationProductId == locationProductId && saleSessionLine.identity.key() !in removedLineKeys
@@ -41,7 +51,7 @@ class SaleSessionBarcodeLineFolder(
                 val incrementedUpdate = pendingUpdate.copy(
                     userProvidedQuantity = plusOne(pendingUpdate.userProvidedQuantity)
                 )
-                return requestWithoutBarcode.copy(
+                return lineRequestDto.copy(
                     updates = lineRequestDto.updates.map { lineUpdateDto ->
                         if (lineUpdateDto === pendingUpdate) incrementedUpdate else lineUpdateDto
                     }
@@ -54,7 +64,7 @@ class SaleSessionBarcodeLineFolder(
                 ),
                 unitId = scannedProductLine.unitId,
             )
-            return requestWithoutBarcode.copy(updates = lineRequestDto.updates + lineIncrement)
+            return lineRequestDto.copy(updates = lineRequestDto.updates + lineIncrement)
         }
 
         val pendingAddition = lineRequestDto.additions.firstOrNull { lineAddDto ->
@@ -64,49 +74,38 @@ class SaleSessionBarcodeLineFolder(
             val incrementedAddition = pendingAddition.copy(
                 userProvidedQuantity = plusOne(pendingAddition.userProvidedQuantity)
             )
-            return requestWithoutBarcode.copy(
+            return lineRequestDto.copy(
                 additions = lineRequestDto.additions.map { lineAddDto ->
                     if (lineAddDto === pendingAddition) incrementedAddition else lineAddDto
                 }
             )
         }
         val newLine = SaleSessionLineAddDto(locationProductId, PositiveUserProvidedQuantity.of(BigDecimal.ONE))
-        return requestWithoutBarcode.copy(additions = lineRequestDto.additions + newLine)
+        return lineRequestDto.copy(additions = lineRequestDto.additions + newLine)
     }
 
-    private fun scannedLocationProductId(barcodeValue: String): UUID {
-        productBarcodeDataFetcher.formatFailureOf(barcodeValue)?.let { formatFailure ->
-            throw SaleFailure(SaleFailureCode.Line.BARCODE_INVALID, formatFailure)
+    private fun refusedScansOf(
+        distinctBarcodeValues: List<String>,
+        resolutionsByBarcodeValue: Map<String, ScannedBarcodeResolution>,
+    ): List<RefusedScan> =
+        distinctBarcodeValues.mapNotNull { barcodeValue ->
+            val scannedBarcodeResolution = resolutionsByBarcodeValue.getValue(barcodeValue)
+            scannedBarcodeResolution.refusalOf(barcodeValue, BARCODE_PRODUCT_NOT_AT_LOCATION)
+                ?.let { refusedBarcodeDto -> RefusedScan(failureCodeOf(scannedBarcodeResolution), refusedBarcodeDto) }
         }
-        val orgProductId = productBarcodeDataFetcher.findActiveOwningProductId(barcodeValue)
-            ?: throw SaleFailure(
-                SaleFailureCode.Line.BARCODE_NOT_REGISTERED,
-                String.format(BARCODE_NOT_REGISTERED, barcodeValue),
-                payload = UnregisteredBarcode(
-                    barcodeValue,
-                    canRegisterBarcode = SessionContextProvider.hasPermission(EsrPermission.REGISTER_NEW_BARCODE),
-                ),
-            )
-        val locationProductId = locationProductDataFetcher
-            .findIdentitiesByOrgProductIds(listOf(orgProductId))[orgProductId]
-            ?.locationProductId
-        if (locationProductId == null || isInactive(locationProductId)) {
-            throw SaleFailure(
-                SaleFailureCode.Line.BARCODE_PRODUCT_NOT_AT_LOCATION,
-                String.format(BARCODE_PRODUCT_NOT_AT_LOCATION, barcodeValue),
-            )
-        }
-        return locationProductId
-    }
 
-    private fun isInactive(locationProductId: UUID): Boolean =
-        locationProductId in locationProductDataFetcher.findInactiveIds(setOf(locationProductId))
+    private fun failureCodeOf(scannedBarcodeResolution: ScannedBarcodeResolution): SaleFailureCode =
+        when (scannedBarcodeResolution) {
+            is ScannedBarcodeResolution.InvalidFormat -> SaleFailureCode.Line.BARCODE_INVALID
+            is ScannedBarcodeResolution.NotRegistered -> SaleFailureCode.Line.BARCODE_NOT_REGISTERED
+            ScannedBarcodeResolution.NotActiveAtLocation -> SaleFailureCode.Line.BARCODE_PRODUCT_NOT_AT_LOCATION
+            is ScannedBarcodeResolution.Found -> error("A found barcode is never refused")
+        }
 
     private fun plusOne(positiveUserProvidedQuantity: PositiveUserProvidedQuantity): PositiveUserProvidedQuantity =
         PositiveUserProvidedQuantity.of(positiveUserProvidedQuantity.toBigDecimal() + BigDecimal.ONE)
 
     companion object {
-        const val BARCODE_NOT_REGISTERED = "Barcode %s is not registered to any product"
         const val BARCODE_PRODUCT_NOT_AT_LOCATION = "The product with barcode %s is not sold at this location"
     }
 }

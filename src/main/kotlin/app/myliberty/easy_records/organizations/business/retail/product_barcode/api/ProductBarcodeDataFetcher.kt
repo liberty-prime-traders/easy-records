@@ -12,8 +12,12 @@ class ProductBarcodeDataFetcher(private val productBarcodeRepository: ProductBar
     fun formatFailureOf(barcodeValue: String): String? = ProductBarcodeFormatRules.formatFailure(barcodeValue)
 
     @TransactionalOnOrganizationSchema(readOnly = true)
-    fun findActiveOwningProductId(barcodeValue: String): UUID? =
-        productBarcodeRepository.findActiveByBarcodeValue(barcodeValue)?.orgProductId
+    fun findActiveOwningProductIds(barcodeValues: Collection<String>): Map<String, UUID> {
+        if (barcodeValues.isEmpty()) return emptyMap()
+        return productBarcodeRepository.findActiveByBarcodeValueIn(barcodeValues).associate { productBarcodeEntity ->
+            productBarcodeEntity.barcodeValue to productBarcodeEntity.orgProductId
+        }
+    }
 
     // Null when no barcode is searched; an empty set when none of the searched barcodes has an owner
     @TransactionalOnOrganizationSchema(readOnly = true)

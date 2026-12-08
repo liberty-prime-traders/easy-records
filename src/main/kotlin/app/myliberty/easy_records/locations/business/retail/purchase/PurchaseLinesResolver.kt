@@ -28,11 +28,17 @@ class PurchaseLinesResolver(
         val existingLinesById = existingLines.associateBy { it.id!! }
 
         val toCreate = computeAdditions(purchaseId, purchaseUpdateDto.linesToAdd)
-        val (toDelete, toUpdate) = computeUpdates(purchaseUpdateDto.linesToUpdate, existingLinesById)
+        val linesToUpdateAndKeep = purchaseUpdateDto.linesToUpdate.filter { it.id !in purchaseUpdateDto.linesToRemove }
+        val toUpdate = computeUpdates(linesToUpdateAndKeep, existingLinesById)
+        val toDelete = purchaseUpdateDto.linesToRemove.mapNotNull { existingLinesById[it] }
 
         val deletedIds = toDelete.mapTo(HashSet()) { it.id }
         val updatedIds = toUpdate.mapTo(HashSet()) { it.id }
-        val resultingLines = existingLines.filter { it.id !in deletedIds && it.id !in updatedIds } + toUpdate + toCreate
+        val resultingLines = buildList {
+            existingLines.filterTo(this) { it.id !in deletedIds && it.id !in updatedIds }
+            addAll(toUpdate)
+            addAll(toCreate)
+        }
 
         return LineUpdateResult(toDelete, toUpdate, toCreate, resultingLines)
     }
@@ -47,16 +53,10 @@ class PurchaseLinesResolver(
         }
     }
 
-    private data class UpdateResult(
-        val toDelete: List<PurchaseLineEntity>,
-        val toUpdate: List<PurchaseLineEntity>
-    )
-
     private fun computeUpdates(
         linesToUpdate: List<PurchaseLineUpdateDto>,
         existingLinesById: Map<UUID, PurchaseLineEntity>
-    ): UpdateResult {
-        val toDelete = mutableListOf<PurchaseLineEntity>()
+    ): List<PurchaseLineEntity> {
         val toSave = mutableListOf<PurchaseLineEntity>()
 
         val changedUnitLineDtos = linesToUpdate.filter { lineDto ->
@@ -70,19 +70,16 @@ class PurchaseLinesResolver(
 
         for ((id, userProvidedQuantityOrdered, unitId, unitCost) in linesToUpdate) {
             val existing = existingLinesById[id] ?: continue
-            if (userProvidedQuantityOrdered.isZero()) {
-                toDelete.add(existing)
-            } else {
-                existing.userProvidedQuantityOrdered = userProvidedQuantityOrdered.toBigDecimal()
-                existing.unitCost = unitCost.toBigDecimal()
-                if (existing.unitId != unitId) {
-                    existing.unitId = unitId
-                    existing.storageUnitsPerUserProvidedUnit = storageUnitsPerUserProvidedUnitForChangedProducts.getValue(existing.locationProductId)
-                }
-                toSave.add(existing)
+            existing.userProvidedQuantityOrdered = userProvidedQuantityOrdered.toBigDecimal()
+            existing.unitCost = unitCost.toBigDecimal()
+            if (existing.unitId != unitId) {
+                existing.unitId = unitId
+                existing.storageUnitsPerUserProvidedUnit =
+                    storageUnitsPerUserProvidedUnitForChangedProducts.getValue(existing.locationProductId)
             }
+            toSave.add(existing)
         }
 
-        return UpdateResult(toDelete, toSave)
+        return toSave
     }
 }

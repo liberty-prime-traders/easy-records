@@ -52,7 +52,8 @@ data class SaleSessionLineRequestDto(
     val additions: List<SaleSessionLineAddDto> = emptyList(),
     val updates: List<SaleSessionLineUpdateDto> = emptyList(),
     val removals: List<SessionIdentity> = emptyList(),
-    val barcodeToAddOrIncrement: String? = null,
+    val barcodesToAddOrIncrement: List<String> = emptyList(),
+    val scanBatchId: UUID? = null,
 )
 
 data class SaleSessionRowIdentityDto(
