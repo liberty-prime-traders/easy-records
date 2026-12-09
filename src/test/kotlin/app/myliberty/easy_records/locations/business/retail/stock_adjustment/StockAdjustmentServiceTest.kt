@@ -17,7 +17,7 @@ import app.myliberty.easy_records.locations.business.retail.stock.api.updater.St
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentCostStatus
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentCreateDto
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentDataFetcher
-import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentDirection
+import app.myliberty.easy_records.organizations.business.retail.stock_movement_reason.api.StockDirection
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.search.StockAdjustmentSearchFetcher
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentService
 import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.FiscalPeriodService
@@ -150,7 +150,7 @@ class StockAdjustmentServiceTest {
         assertEquals(StockAdjustmentCategory.FREE_GOODS, increaseRequest.adjustmentDetails.category)
         assertEquals("Bonus cartons on PO-12", increaseRequest.adjustmentDetails.note)
         assertEquals(null, increaseRequest.adjustmentDetails.reasonId)
-        assertEquals(StockAdjustmentDirection.INCREASE, response.direction)
+        assertEquals(StockDirection.INCREASE, response.direction)
         assertEquals(BigDecimal("31.50"), response.totalCost)
         assertEquals(BigDecimal("3"), response.userProvidedQuantity)
         assertEquals("STADJ000001", publishedStockAdjustments.single().referenceNumber)
@@ -186,7 +186,7 @@ class StockAdjustmentServiceTest {
 
         assertEquals(0, BigDecimal("24").compareTo(decreaseRequests.single().storageQuantity.toStorageQuantity()))
         assertEquals(BigDecimal("12.0000"), response.totalCost)
-        assertEquals(StockAdjustmentDirection.DECREASE, response.direction)
+        assertEquals(StockDirection.DECREASE, response.direction)
     }
 
     @Test
@@ -212,7 +212,7 @@ class StockAdjustmentServiceTest {
     fun `a fixed-direction category rejects the opposite direction`() {
         assertThrows(LibertyGenericException::class.java) {
             stockAdjustmentService.adjust(
-                createDto(StockAdjustmentCategory.INTERNAL_USE, "1", note = "Supplies", direction = StockAdjustmentDirection.INCREASE)
+                createDto(StockAdjustmentCategory.INTERNAL_USE, "1", note = "Supplies", direction = StockDirection.INCREASE)
             )
         }
     }
@@ -223,17 +223,17 @@ class StockAdjustmentServiceTest {
             stockAdjustmentService.adjust(createDto(StockAdjustmentCategory.OTHER, "1", stockMovementReasonId = stockMovementReasonId))
         }
         assertThrows(LibertyGenericException::class.java) {
-            stockAdjustmentService.adjust(createDto(StockAdjustmentCategory.OTHER, "1", direction = StockAdjustmentDirection.DECREASE))
+            stockAdjustmentService.adjust(createDto(StockAdjustmentCategory.OTHER, "1", direction = StockDirection.DECREASE))
         }
 
         stockAdjustmentService.adjust(
             createDto(
                 StockAdjustmentCategory.OTHER, "1",
-                direction = StockAdjustmentDirection.DECREASE, stockMovementReasonId = stockMovementReasonId
+                direction = StockDirection.DECREASE, stockMovementReasonId = stockMovementReasonId
             )
         )
 
-        assertEquals(listOf(StockAdjustmentDirection.DECREASE.movementType to stockMovementReasonId), guardedReasons)
+        assertEquals(listOf(MovementType.STOCK_ADJUSTMENT_DECREASE to stockMovementReasonId), guardedReasons)
         assertEquals(stockMovementReasonId, decreaseRequests.single().adjustmentDetails.reasonId)
     }
 
@@ -242,7 +242,7 @@ class StockAdjustmentServiceTest {
         val response = stockAdjustmentService.adjust(
             createDto(
                 StockAdjustmentCategory.OTHER, "3", unitCost = "6",
-                direction = StockAdjustmentDirection.INCREASE, stockMovementReasonId = stockMovementReasonId
+                direction = StockDirection.INCREASE, stockMovementReasonId = stockMovementReasonId
             )
         )
 
@@ -256,7 +256,7 @@ class StockAdjustmentServiceTest {
             stockAdjustmentService.adjust(
                 createDto(
                     StockAdjustmentCategory.OTHER, "3",
-                    direction = StockAdjustmentDirection.INCREASE, stockMovementReasonId = stockMovementReasonId
+                    direction = StockDirection.INCREASE, stockMovementReasonId = stockMovementReasonId
                 )
             )
         }
@@ -269,7 +269,7 @@ class StockAdjustmentServiceTest {
             stockAdjustmentService.adjust(
                 createDto(
                     StockAdjustmentCategory.OTHER, "3", unitCost = "6",
-                    direction = StockAdjustmentDirection.DECREASE, stockMovementReasonId = stockMovementReasonId
+                    direction = StockDirection.DECREASE, stockMovementReasonId = stockMovementReasonId
                 )
             )
         }
@@ -286,7 +286,7 @@ class StockAdjustmentServiceTest {
     private fun createDto(
         category: StockAdjustmentCategory,
         quantity: String,
-        direction: StockAdjustmentDirection? = null,
+        direction: StockDirection? = null,
         unitCost: String? = null,
         note: String? = null,
         stockMovementReasonId: UUID? = null
