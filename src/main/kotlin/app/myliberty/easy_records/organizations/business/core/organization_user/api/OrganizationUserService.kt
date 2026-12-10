@@ -32,7 +32,7 @@ class OrganizationUserService(
     @TransactionalOnOrganizationSchema(readOnly = true)
     fun isOrganizationMember(userId: UUID): Boolean {
         return organizationAdminService.isOrganizationAdmin()
-                || organizationUserCache.getOrganizationUsers().any { it.userId == userId }
+                || organizationUserCache.getOrganizationUsers().any { it.userId == userId && it.isActive() }
     }
 
     @TransactionalOnOrganizationSchema(readOnly = true)
