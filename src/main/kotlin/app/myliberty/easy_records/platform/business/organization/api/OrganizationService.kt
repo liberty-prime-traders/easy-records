@@ -47,6 +47,22 @@ class OrganizationService(
         organizationCache.getAllOrganizations().map { organizationMapper.toResponseDto(it) }
 
     @TransactionalOnPlatformSchema(readOnly = true)
+    fun getOrganizationsForCurrentUser(): Collection<OrganizationResponseDto> {
+        val userId = SessionContextProvider.getUserId()
+        val previousOrganization = SessionContextProvider.getSession().organization
+        return try {
+            organizationCache.getAllOrganizations()
+                .filter { organization ->
+                    SessionContextProvider.initOrganization(organization)
+                    organizationUserService.isOrganizationMember(userId)
+                }
+                .map { organizationMapper.toResponseDto(it) }
+        } finally {
+            SessionContextProvider.getSession().organization = previousOrganization
+        }
+    }
+
+    @TransactionalOnPlatformSchema(readOnly = true)
     fun getAllOrganizationDtos(): Collection<OrganizationDto> = organizationCache.getAllOrganizations()
 
     @TransactionalOnPlatformSchema(readOnly = true)

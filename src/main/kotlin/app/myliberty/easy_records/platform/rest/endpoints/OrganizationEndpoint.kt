@@ -29,6 +29,10 @@ class OrganizationEndpoint(private val organizationService: OrganizationService)
     @PreAuthorize("hasRole('${EsrRoleNames.PLATFORM_ADMIN}')")
     fun getAllOrganizations(): Collection<OrganizationResponseDto> = organizationService.getAllOrganizations()
 
+    @GetMapping("memberships")
+    fun getOrganizationsForCurrentUser(): Collection<OrganizationResponseDto> =
+        organizationService.getOrganizationsForCurrentUser()
+
     @PostMapping
     @PreAuthorize("hasAuthority('${EsrPermissionNames.CREATE_ORGANIZATION}')")
     fun createOrganization(@RequestBody dto: OrganizationInsertDto): OrganizationResponseDto =
