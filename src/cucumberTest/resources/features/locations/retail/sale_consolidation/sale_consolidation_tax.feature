@@ -12,6 +12,8 @@ Feature: Tax when a taxed confirmed sale is combined
     And a jurisdiction named "Kenya" exists
     And a transaction level tax type named "TOT" exists
     And the tax type "TOT" applies in the jurisdiction "Kenya"
+    And the tax type "TOT" has a SALE trigger paid by the payer
+    And sale prices are entered excluding tax
     And a payable tax account named "TOT Payable" exists
     And the organization has registered "Kenya - TOT" with payable "TOT Payable"
     And the tax rate "Standard" is created with payload:
@@ -20,8 +22,6 @@ Feature: Tax when a taxed confirmed sale is combined
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - TOT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": true,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "{{today}}"
       }
       """

@@ -21,6 +21,9 @@ class TaxRateEntity(
     @Column(name = "org_jurisdiction_tax_type_id", nullable = false, updatable = false)
     var orgJurisdictionTaxTypeId: UUID,
 
+    @Column(name = "org_tax_type_category_id", updatable = false)
+    var orgTaxTypeCategoryId: UUID? = null,
+
     @Column(name = "name", length = 100, nullable = false)
     var name: String,
 
@@ -29,12 +32,6 @@ class TaxRateEntity(
 
     @Column(name = "rate_flat_amount", precision = 19, scale = 4)
     var rateFlatAmount: BigDecimal? = null,
-
-    @Column(name = "tax_is_billed_to_customer_separately", nullable = false)
-    var taxIsBilledToCustomerSeparately: Boolean,
-
-    @Column(name = "tax_is_included_in_taxable_amount", nullable = false)
-    var taxIsIncludedInTaxableAmount: Boolean,
 
     startDate: LocalDate,
     endDate: LocalDate? = null

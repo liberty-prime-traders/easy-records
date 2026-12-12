@@ -11,6 +11,7 @@ import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_t
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxAmountCalculator
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateService
 import app.myliberty.easy_records.cross_tier.core.module.Module
+import app.myliberty.easy_records.organizations.business.core.tax_treatment.api.TaxTreatmentResolver
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.JurisdictionTaxTypeFetcher
 import app.myliberty.easy_records.platform.business.module.api.ModuleResolver
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxApplicationLevel
@@ -29,7 +30,8 @@ class SaleTaxFinalizer(
     private val jurisdictionTaxTypeFetcher: JurisdictionTaxTypeFetcher,
     private val taxRateService: TaxRateService,
     private val fiscalPeriodService: FiscalPeriodService,
-    private val moduleResolver: ModuleResolver
+    private val moduleResolver: ModuleResolver,
+    private val taxTreatmentResolver: TaxTreatmentResolver
 ) {
 
     fun finalizeTaxForConfirm(saleEntity: SaleEntity) {
@@ -56,8 +58,8 @@ class SaleTaxFinalizer(
                 fiscalPeriodId = fiscalPeriodId,
                 calculationMethod = entry.calculationMethod,
                 rate = entry.rate,
-                taxIsBilledToCustomerSeparately = entry.taxIsBilledToCustomerSeparately,
-                taxIsIncludedInTaxableAmount = entry.taxIsIncludedInTaxableAmount,
+                paidBy = entry.paidBy,
+                priceBasis = entry.priceBasis,
                 taxableAmount = entry.taxableAmount,
                 resolvedTaxableBase = entry.resolvedTaxableBase,
                 taxAmount = entry.taxAmount
@@ -90,8 +92,8 @@ class SaleTaxFinalizer(
                     .getValue(voidDateByReference.getValue(original.sourceReferenceNumber)),
                 calculationMethod = original.calculationMethod,
                 rate = original.rate,
-                taxIsBilledToCustomerSeparately = original.taxIsBilledToCustomerSeparately,
-                taxIsIncludedInTaxableAmount = original.taxIsIncludedInTaxableAmount,
+                paidBy = original.paidBy,
+                priceBasis = original.priceBasis,
                 taxableAmount = original.taxableAmount.negate(),
                 resolvedTaxableBase = original.resolvedTaxableBase.negate(),
                 taxAmount = original.taxAmount.negate()
@@ -103,18 +105,20 @@ class SaleTaxFinalizer(
     private fun transactionLevelActiveTaxTypesForCalculation(calculationDate: LocalDate): List<TaxAmountCalculator.ActiveTaxTypeForCalculation> {
         val activeOrgTaxTypes = orgJurisdictionTaxTypeFetcher.getAllDtos()
             .filter { it.status == OrgJurisdictionTaxTypeStatus.ACTIVE }
-        val rates = taxRateService.findActiveRateForDate(calculationDate)
+        val rates = taxRateService.findActiveTransactionRateForDate(calculationDate)
 
         return activeOrgTaxTypes.mapNotNull { orgTaxType ->
             val taxType = jurisdictionTaxTypeFetcher.getTaxType(orgTaxType.jurisdictionTaxTypeId)
             if (taxType.taxApplicationLevel != TaxApplicationLevel.TRANSACTION) return@mapNotNull null
-            if (TaxTrigger.SALE !in taxType.taxTriggers) return@mapNotNull null
+            val resolvedTaxTreatment = taxTreatmentResolver.resolve(taxType.id, TaxTrigger.SALE, calculationDate)
+                ?: return@mapNotNull null
             val rate = rates[orgTaxType.id] ?: return@mapNotNull null
             TaxAmountCalculator.ActiveTaxTypeForCalculation(
                 orgJurisdictionTaxTypeId = orgTaxType.id,
                 jurisdictionTaxTypeId = orgTaxType.jurisdictionTaxTypeId,
                 calculationMethod = taxType.calculationMethod,
-                activeTaxRateDto = rate
+                activeTaxRateDto = rate,
+                resolvedTaxTreatment = resolvedTaxTreatment
             )
         }
     }

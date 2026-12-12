@@ -1,0 +1,33 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-entry-for-org-tax-type-default-category-aud-in-table-registry
+      author: ezra
+      labels: 2.0.0
+      changes:
+        - insert:
+            tableName: table_registry
+            columns:
+              - column:
+                  name: id
+                  valueComputed: ${uuid_function}
+              - column:
+                  name: table_name
+                  value: org_tax_type_default_category_aud
+              - column:
+                  name: default_prefix
+                  value: TXDCA
+              - column:
+                  name: minimum_version_id
+                  valueComputed: ${version_2_id}
+              - column:
+                  name: schema_level
+                  value: ORG
+              - column:
+                  name: display_name
+                  value: Tax Type Default Category Audit
+              - column:
+                  name: description
+                  value: Audit table for org_tax_type_default_category
+              - column:
+                  name: reference_number
+                  valueComputed: ${table_registry_ref}

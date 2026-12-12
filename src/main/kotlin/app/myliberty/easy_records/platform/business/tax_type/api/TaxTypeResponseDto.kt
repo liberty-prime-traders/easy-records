@@ -1,6 +1,5 @@
 package app.myliberty.easy_records.platform.business.tax_type.api
 
-import java.io.Serializable
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -13,5 +12,5 @@ data class TaxTypeResponseDto(
     val calculationMethod: TaxCalculationMethod,
     val taxRecoveryType: TaxRecoveryType,
     val taxApplicationLevel: TaxApplicationLevel,
-    val taxTriggers: Set<TaxTrigger>
-) : Serializable
+    val supportedTaxCategories: Set<TaxCategory>
+)

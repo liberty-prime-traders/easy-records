@@ -5,8 +5,8 @@ import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxApplicationLevel
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationMethod
+import app.myliberty.easy_records.platform.business.tax_type.api.TaxCategory
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxRecoveryType
-import app.myliberty.easy_records.platform.business.tax_type.api.TaxTrigger
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxTypeInsertDto
 import org.springframework.stereotype.Component
 import java.util.UUID
@@ -24,7 +24,7 @@ class TaxTypeFixtureBuilder(
     calculationMethod = TaxCalculationMethod.PERCENTAGE,
     taxRecoveryType = TaxRecoveryType.RECOVERABLE,
     taxApplicationLevel = TaxApplicationLevel.LINE_ITEM,
-    taxTriggers = setOf(TaxTrigger.SALE),
+    supportedTaxCategories = TaxCategory.entries.toSet(),
   )
 
   fun createNamed(name: String): UUID = create(defaultDto().copy(name = name))

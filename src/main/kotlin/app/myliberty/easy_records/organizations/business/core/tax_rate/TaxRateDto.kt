@@ -11,11 +11,10 @@ data class TaxRateDto(
     val createdOn: OffsetDateTime,
     val referenceNumber: String,
     val orgJurisdictionTaxTypeId: UUID,
+    val orgTaxTypeCategoryId: UUID? = null,
     val name: String,
     val ratePercentage: BigDecimal? = null,
     val rateFlatAmount: BigDecimal? = null,
-    val taxIsBilledToCustomerSeparately: Boolean,
-    val taxIsIncludedInTaxableAmount: Boolean,
     val startDate: LocalDate,
     val endDate: LocalDate? = null
 )

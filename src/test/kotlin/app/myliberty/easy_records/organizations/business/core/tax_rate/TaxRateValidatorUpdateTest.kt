@@ -2,6 +2,7 @@ package app.myliberty.easy_records.organizations.business.core.tax_rate
 
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeDto
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeFetcher
+import app.myliberty.easy_records.organizations.business.core.org_tax_type_category.api.OrgTaxTypeCategoryFetcher
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateUpdateDto
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.JurisdictionTaxTypeFetcher
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxApplicationLevel
@@ -27,7 +28,9 @@ class TaxRateValidatorUpdateTest {
     private val orgJurisdictionTaxTypeFetcher = mock(OrgJurisdictionTaxTypeFetcher::class.java)
     private val jurisdictionTaxTypeFetcher = mock(JurisdictionTaxTypeFetcher::class.java)
     private val taxRateCache = mock(TaxRateCache::class.java)
-    private val taxRateValidator = TaxRateValidator(orgJurisdictionTaxTypeFetcher, jurisdictionTaxTypeFetcher, taxRateCache)
+    private val orgTaxTypeCategoryFetcher = mock(OrgTaxTypeCategoryFetcher::class.java)
+    private val taxRateValidator =
+        TaxRateValidator(orgJurisdictionTaxTypeFetcher, jurisdictionTaxTypeFetcher, taxRateCache, orgTaxTypeCategoryFetcher)
 
     private val farFuture = LocalDate.now().plusYears(5)
     private val editedRate = taxRate(name = "State", startDate = LocalDate.now().minusYears(1), endDate = null)
@@ -89,8 +92,6 @@ class TaxRateValidatorUpdateTest {
         referenceNumber = "TR000001",
         orgJurisdictionTaxTypeId = orgJurisdictionTaxTypeId,
         name = name,
-        taxIsBilledToCustomerSeparately = true,
-        taxIsIncludedInTaxableAmount = false,
         startDate = startDate,
         endDate = endDate,
     )

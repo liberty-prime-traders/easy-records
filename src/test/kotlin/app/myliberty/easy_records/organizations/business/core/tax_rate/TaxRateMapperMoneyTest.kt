@@ -22,10 +22,8 @@ class TaxRateMapperMoneyTest {
             orgJurisdictionTaxTypeId = UUID.randomUUID(),
             name = "Levy",
             rateFlatAmount = Money.of(BigDecimal("12.75")),
-            taxIsBilledToCustomerSeparately = false,
-            taxIsIncludedInTaxableAmount = false,
             startDate = LocalDate.of(2026, 1, 1),
         )
-        assertEquals(BigDecimal("12.75"), taxRateMapper.toEntity(taxRateInsertDto).rateFlatAmount)
+        assertEquals(BigDecimal("12.75"), taxRateMapper.toEntity(taxRateInsertDto, UUID.randomUUID()).rateFlatAmount)
     }
 }

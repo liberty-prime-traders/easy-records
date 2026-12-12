@@ -8,6 +8,7 @@ import org.springframework.cache.annotation.CacheConfig
 import org.springframework.cache.annotation.CacheEvict
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Component
+import java.util.UUID
 
 @Component
 @CacheSchemaLevel(SchemaLevel.ORGANIZATION)
@@ -21,9 +22,9 @@ class TaxRateCache(
     fun getAll(): Collection<TaxRateDto> = taxRateRepository.findAll().map { taxRateMapper.toDomainDto(it) }
 
     @CacheEvict(allEntries = true)
-    fun create(insertDto: TaxRateInsertDto): TaxRateDto {
-        val saved = taxRateRepository.save(taxRateMapper.toEntity(insertDto))
-        return taxRateMapper.toDomainDto(saved)
+    fun create(insertDto: TaxRateInsertDto, orgTaxTypeCategoryId: UUID?): TaxRateDto {
+        val entity = taxRateMapper.toEntity(insertDto, orgTaxTypeCategoryId)
+        return taxRateMapper.toDomainDto(taxRateRepository.save(entity))
     }
 
     @CacheEvict(allEntries = true)

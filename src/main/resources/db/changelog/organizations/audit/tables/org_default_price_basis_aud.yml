@@ -1,0 +1,67 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-org-price-basis-aud-table
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            tableExists:
+              tableName: org_default_price_basis_aud
+      changes:
+        - createTable:
+            tableName: org_default_price_basis_aud
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: rev
+                  type: bigint
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: revtype
+                  type: smallint
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: module
+                  type: varchar(5)
+
+              - column:
+                  name: direction
+                  type: varchar(1)
+
+              - column:
+                  name: price_basis
+                  type: varchar(5)
+
+              - column:
+                  name: start_date
+                  type: date
+
+              - column:
+                  name: end_date
+                  type: date
+
+              - column:
+                  name: revend
+                  type: bigint
+
+              - column:
+                  name: revend_tstmp
+                  type: timestamp
+
+        - addPrimaryKey:
+            tableName: org_default_price_basis_aud
+            columnNames: id, rev
+            constraintName: pk_org_default_price_basis_aud
+      rollback:
+        - dropTable:
+            tableName: org_default_price_basis_aud

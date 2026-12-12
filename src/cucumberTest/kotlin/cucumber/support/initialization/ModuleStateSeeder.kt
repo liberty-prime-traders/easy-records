@@ -6,7 +6,9 @@ import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.cross_tier.core.module.Module
 import app.myliberty.easy_records.cross_tier.core.module.SignupTemplate
 import app.myliberty.easy_records.cucumber.support.TestUserRegistry
+import app.myliberty.easy_records.locations.business.core.tax_entry.api.TaxDirection
 import app.myliberty.easy_records.organizations.business.core.accounting_config.AccountingModuleLifecycle
+import app.myliberty.easy_records.organizations.business.core.org_default_price_basis.api.PriceBasis
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationService
 import app.myliberty.easy_records.platform.business.module.ModuleGrantRepository
 import app.myliberty.easy_records.platform.business.module.api.ModuleGrantService
@@ -24,6 +26,7 @@ class ModuleStateSeeder(
   private val moduleResolver: ModuleResolver,
   private val accountingModuleLifecycle: AccountingModuleLifecycle,
   private val locationService: LocationService,
+  private val orgDefaultPriceBasisTestWriter: OrgDefaultPriceBasisTestWriter,
 ) {
 
   // Grants survive the reset, but the accounts and accounting configuration that activation seeds do not.
@@ -35,6 +38,11 @@ class ModuleStateSeeder(
   @TransactionalOnPlatformSchema
   fun activateOrganizationModule(module: Module) {
     runInTestOrganization { organization -> moduleGrantService.activateOrganizationModule(organization.id, module) }
+  }
+
+  // Replaces the seeded rows with one open row from long ago, so sales dated today or earlier read prices that way.
+  fun setPriceBasis(module: Module, direction: TaxDirection, priceBasis: PriceBasis) {
+    runInTestOrganization { orgDefaultPriceBasisTestWriter.replaceWithOpenRow(module, direction, priceBasis) }
   }
 
   @TransactionalOnPlatformSchema

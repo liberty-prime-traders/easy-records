@@ -5,8 +5,8 @@ import app.myliberty.easy_records.cucumber.fixtures.platform.TaxTypeFixtureBuild
 import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxApplicationLevel
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationMethod
+import app.myliberty.easy_records.platform.business.tax_type.api.TaxCategory
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxRecoveryType
-import app.myliberty.easy_records.platform.business.tax_type.api.TaxTrigger
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxTypeInsertDto
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
 import app.myliberty.easy_records.cucumber.support.context.OrganizationCoreKey
@@ -26,7 +26,7 @@ class TaxRateFixtureSteps(
         calculationMethod = TaxCalculationMethod.FIXED_VALUE,
         taxRecoveryType = TaxRecoveryType.NON_RECOVERABLE,
         taxApplicationLevel = TaxApplicationLevel.LINE_ITEM,
-        taxTriggers = setOf(TaxTrigger.SALE),
+        supportedTaxCategories = TaxCategory.entries.toSet(),
       ),
     )
     injectContext.storeNamed(PlatformKey.TAX_TYPE, taxTypeName, taxTypeId)
@@ -40,7 +40,7 @@ class TaxRateFixtureSteps(
         calculationMethod = TaxCalculationMethod.PERCENTAGE,
         taxRecoveryType = TaxRecoveryType.NON_RECOVERABLE,
         taxApplicationLevel = TaxApplicationLevel.TRANSACTION,
-        taxTriggers = setOf(TaxTrigger.SALE),
+        supportedTaxCategories = emptySet(),
       ),
     )
     injectContext.storeNamed(PlatformKey.TAX_TYPE, taxTypeName, taxTypeId)

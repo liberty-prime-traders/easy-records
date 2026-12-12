@@ -1,5 +1,7 @@
 package app.myliberty.easy_records.locations.business.core.tax_entry.api
 
+import app.myliberty.easy_records.organizations.business.core.org_default_price_basis.api.PriceBasis
+import app.myliberty.easy_records.platform.business.tax_type.api.PaidBy
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationMethod
 import java.math.BigDecimal
 import java.time.OffsetDateTime
@@ -17,8 +19,8 @@ data class TaxEntrySearchResultDto(
     val fiscalPeriodName: String,
     val calculationMethod: TaxCalculationMethod,
     val rate: BigDecimal,
-    val taxIsBilledToCustomerSeparately: Boolean,
-    val taxIsIncludedInTaxableAmount: Boolean,
+    val paidBy: PaidBy?,
+    val priceBasis: PriceBasis?,
     val taxableAmount: BigDecimal,
     val resolvedTaxableBase: BigDecimal,
     val taxAmount: BigDecimal,

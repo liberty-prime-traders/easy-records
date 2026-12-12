@@ -1,5 +1,7 @@
 package app.myliberty.easy_records.locations.business.core.tax_entry.search
 
+import app.myliberty.easy_records.organizations.business.core.org_default_price_basis.api.PriceBasis
+import app.myliberty.easy_records.platform.business.tax_type.api.PaidBy
 import jakarta.persistence.Tuple
 import app.myliberty.easy_records.locations.business.core.tax_entry.api.TaxDirection
 import app.myliberty.easy_records.locations.business.core.tax_entry.api.TaxSourceType
@@ -22,8 +24,8 @@ object TaxEntrySearchRowMapper {
         fiscalPeriodId = tuple.get("fiscal_period_id", UUID::class.java),
         calculationMethod = TaxCalculationMethod.entries.first { it.code == tuple.get("calculation_method", String::class.java) },
         rate = tuple.get("rate", BigDecimal::class.java),
-        taxIsBilledToCustomerSeparately = tuple.get("tax_is_billed_to_customer_separately", Boolean::class.javaObjectType),
-        taxIsIncludedInTaxableAmount = tuple.get("tax_is_included_in_taxable_amount", Boolean::class.javaObjectType),
+        paidBy = tuple.get("paid_by", String::class.java)?.let { code -> PaidBy.entries.first { it.code == code } },
+        priceBasis = tuple.get("price_basis", String::class.java)?.let { code -> PriceBasis.entries.first { it.code == code } },
         taxableAmount = tuple.get("taxable_amount", BigDecimal::class.java),
         resolvedTaxableBase = tuple.get("resolved_taxable_base", BigDecimal::class.java),
         taxAmount = tuple.get("tax_amount", BigDecimal::class.java),

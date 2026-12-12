@@ -459,7 +459,8 @@ committed.
 
 1. **Confirm** (`SaleTaxFinalizer.finalizeTaxForConfirm`): resolves active
    `OrgJurisdictionTaxType` rows (status = ACTIVE, `TaxApplicationLevel.TRANSACTION`,
-   `TaxTrigger.SALE`) and the active `TaxRate` for the sale's own `dateSold`
+   a `tax_type_trigger` row for `TaxTrigger.SALE` covering the sale date) and the `TaxRate` open on the sale's own `dateSold` (a transaction-level rate carries no tax category,
+   so there is no default or item lookup; `TaxRateService.findActiveTransactionRateForDate`)
    (`DateTimes.Local.atOrganizationZone(saleEntity.dateSold)`) — the same
    date `ConfirmedSalePersister.confirm` already opened the fiscal period
    for. A sale can be backdated (`dateSold` in the past is allowed; only
@@ -483,12 +484,12 @@ committed.
    Unlike confirm, this resolves the fiscal period from the void date (when
    the reversal is discovered/recorded), not the original sale date —
    reversals post to the period they happen in.
-3. Each `TaxRate` carries two independent booleans:
-   `taxIsBilledToCustomerSeparately` (counts toward `taxBilled`) and
-   `taxIsIncludedInTaxableAmount` (takes part in the `resolvedTaxableBase`
-   back-out). `TaxRateValidator` rejects a rate with both `true`.
-   `TaxEntryEntity` snapshots both flags (frozen at creation, same as
-   `rate`/`calculationMethod`), plus `resolvedTaxableBase` alongside the
+3. A rate carries no treatment flags. `TaxTreatmentResolver`
+   (organizations/business/core/tax_treatment) returns one of `ON_TOP` (counts toward `taxBilled`), `INCLUDED` (takes part
+   in the `resolvedTaxableBase` back-out) or `BUSINESS_PAID` per tax, from the tax type's `tax_type_trigger` row
+   (`paid_by`) and the org's `org_default_price_basis` for Sales / OUTPUT on the sale date. A sale can hold payer-paid
+   and business-paid taxes together. `TaxEntryEntity` snapshots `paid_by` and `price_basis` (frozen at
+   creation, same as `rate`/`calculationMethod`; a void copies them), plus `resolvedTaxableBase` alongside the
    raw `taxableAmount`. It also snapshots `taxTypeName` and
    `jurisdictionName` (via
    `JurisdictionTaxTypeFetcher.getNames`) — a later rename of either on the

@@ -11,8 +11,8 @@ import app.myliberty.easy_records.organizations.business.core.account.api.System
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeInsertDto
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxApplicationLevel
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationMethod
+import app.myliberty.easy_records.platform.business.tax_type.api.TaxCategory
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxRecoveryType
-import app.myliberty.easy_records.platform.business.tax_type.api.TaxTrigger
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxTypeInsertDto
 import java.util.UUID
 import app.myliberty.easy_records.cucumber.support.context.OrganizationCoreKey
@@ -34,7 +34,7 @@ class OrgTaxFixtureSteps(
         calculationMethod = TaxCalculationMethod.PERCENTAGE,
         taxRecoveryType = TaxRecoveryType.NON_RECOVERABLE,
         taxApplicationLevel = TaxApplicationLevel.LINE_ITEM,
-        taxTriggers = setOf(TaxTrigger.SALE),
+        supportedTaxCategories = TaxCategory.entries.toSet(),
       ),
     )
     injectContext.storeNamed(PlatformKey.TAX_TYPE, taxTypeName, taxTypeId)

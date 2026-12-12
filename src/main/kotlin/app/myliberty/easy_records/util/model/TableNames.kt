@@ -21,6 +21,7 @@ object TableNames {
     const val SYS_USER = "sys_user"
     const val TABLE_REGISTRY = "table_registry"
     const val TAX_TYPE = "tax_type"
+    const val TAX_TYPE_TRIGGER = "tax_type_trigger"
 
     // Organization tables
     const val ACCOUNT = "account"
@@ -59,6 +60,9 @@ object TableNames {
     const val ORG_PERMISSION_ASSIGNMENT = "org_permission_assignment"
     const val ORG_ROLE_ASSIGNMENT = "org_role_assignment"
     const val ORG_TABLE_REGISTRY = "org_table_registry"
+    const val ORG_DEFAULT_PRICE_BASIS = "org_default_price_basis"
+    const val ORG_TAX_TYPE_CATEGORY = "org_tax_type_category"
+    const val ORG_TAX_TYPE_DEFAULT_CATEGORY = "org_tax_type_default_category"
     const val PAYMENT_METHOD = "payment_method"
     const val PRODUCT = "product"
     const val PRODUCT_BARCODE = "product_barcode"
@@ -123,6 +127,7 @@ object TableNames {
     const val JURISDICTION_TYPE_AUDIT = "jurisdiction_type_aud"
     const val ORGANIZATION_AUDIT = "organization_aud"
     const val TAX_TYPE_AUDIT = "tax_type_aud"
+    const val TAX_TYPE_TRIGGER_AUDIT = "tax_type_trigger_aud"
 
     // Organization audit tables
     const val ACCOUNT_AUDIT = "account_aud"
@@ -136,6 +141,9 @@ object TableNames {
     const val ORG_JURISDICTION_TAX_TYPE_AUDIT = "org_jurisdiction_tax_type_aud"
     const val ORG_PERMISSION_ASSIGNMENT_AUDIT = "org_permission_assignment_aud"
     const val ORG_ROLE_ASSIGNMENT_AUDIT = "org_role_assignment_aud"
+    const val ORG_DEFAULT_PRICE_BASIS_AUDIT = "org_default_price_basis_aud"
+    const val ORG_TAX_TYPE_CATEGORY_AUDIT = "org_tax_type_category_aud"
+    const val ORG_TAX_TYPE_DEFAULT_CATEGORY_AUDIT = "org_tax_type_default_category_aud"
     const val PAYMENT_METHOD_AUDIT = "payment_method_aud"
     const val PRODUCT_AUDIT = "product_aud"
     const val PRODUCT_CATEGORY_AUDIT = "product_category_aud"

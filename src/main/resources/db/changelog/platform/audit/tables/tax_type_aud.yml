@@ -69,3 +69,25 @@ databaseChangeLog:
       rollback:
         - dropTable:
             tableName: tax_type_aud
+
+  - changeSet:
+      id: add-supported-tax-categories-to-tax-type-aud
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: tax_type_aud
+                columnName: supported_tax_categories
+      changes:
+        - addColumn:
+            tableName: tax_type_aud
+            columns:
+              - column:
+                  name: supported_tax_categories
+                  type: varchar(100)
+      rollback:
+        - dropColumn:
+            tableName: tax_type_aud
+            columnName: supported_tax_categories

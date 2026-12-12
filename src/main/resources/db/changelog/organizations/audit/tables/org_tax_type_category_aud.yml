@@ -1,0 +1,63 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-org-tax-type-category-aud-table
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            tableExists:
+              tableName: org_tax_type_category_aud
+      changes:
+        - createTable:
+            tableName: org_tax_type_category_aud
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: rev
+                  type: bigint
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: revtype
+                  type: smallint
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: org_jurisdiction_tax_type_id
+                  type: uuid
+
+              - column:
+                  name: tax_category
+                  type: varchar(5)
+
+              - column:
+                  name: start_date
+                  type: date
+
+              - column:
+                  name: end_date
+                  type: date
+
+              - column:
+                  name: revend
+                  type: bigint
+
+              - column:
+                  name: revend_tstmp
+                  type: timestamp
+
+        - addPrimaryKey:
+            tableName: org_tax_type_category_aud
+            columnNames: id, rev
+            constraintName: pk_org_tax_type_category_aud
+      rollback:
+        - dropTable:
+            tableName: org_tax_type_category_aud

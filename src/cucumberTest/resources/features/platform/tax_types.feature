@@ -1,7 +1,7 @@
 Feature: Tax types
   As a platform admin
   I want to define the taxes the platform can apply
-  So that every tax has a unique name, at least one trigger and a clear recovery and application level
+  So that every tax has a unique name and a clear recovery and application level
 
   Background:
     Given I am authenticated as a platform admin
@@ -15,7 +15,7 @@ Feature: Tax types
         "calculationMethod": "PERCENTAGE",
         "taxRecoveryType": "RECOVERABLE",
         "taxApplicationLevel": "LINE_ITEM",
-        "taxTriggers": ["SALE", "DELIVERY"]
+        "supportedTaxCategories": ["STANDARD", "REDUCED", "ZERO_RATED", "EXEMPT"]
       }
       """
     Then the response status should be 200
@@ -27,7 +27,7 @@ Feature: Tax types
         "calculationMethod": "PERCENTAGE",
         "taxRecoveryType": "RECOVERABLE",
         "taxApplicationLevel": "LINE_ITEM",
-        "taxTriggers": ["SALE", "DELIVERY"]
+        "supportedTaxCategories": ["STANDARD", "REDUCED", "ZERO_RATED", "EXEMPT"]
       }
       """
     When I GET from /secured/tax-types
@@ -40,7 +40,7 @@ Feature: Tax types
           "calculationMethod": "PERCENTAGE",
           "taxRecoveryType": "RECOVERABLE",
           "taxApplicationLevel": "LINE_ITEM",
-          "taxTriggers": ["SALE", "DELIVERY"]
+          "supportedTaxCategories": ["STANDARD", "REDUCED", "ZERO_RATED", "EXEMPT"]
         }
       ]
       """
@@ -52,7 +52,7 @@ Feature: Tax types
         "calculationMethod": "PERCENTAGE",
         "taxRecoveryType": "RECOVERABLE",
         "taxApplicationLevel": "LINE_ITEM",
-        "taxTriggers": ["SALE", "DELIVERY"]
+        "supportedTaxCategories": ["STANDARD", "REDUCED", "ZERO_RATED", "EXEMPT"]
       }
       """
 
@@ -64,14 +64,14 @@ Feature: Tax types
         "calculationMethod": "PERCENTAGE",
         "taxRecoveryType": "RECOVERABLE",
         "taxApplicationLevel": "LINE_ITEM",
-        "taxTriggers": ["SALE"]
+        "supportedTaxCategories": ["STANDARD", "REDUCED", "ZERO_RATED", "EXEMPT"]
       }
       """
     Then the response status should be 400
     And the response error message should be "Name must not be blank"
     And Tax_Type table should have no records in database
 
-  Scenario: A tax type needs at least one trigger
+  Scenario: A tax type needs at least one tax category
     When I POST to /secured/tax-types with payload:
       """json
       {
@@ -79,12 +79,68 @@ Feature: Tax types
         "calculationMethod": "PERCENTAGE",
         "taxRecoveryType": "RECOVERABLE",
         "taxApplicationLevel": "LINE_ITEM",
-        "taxTriggers": []
+        "supportedTaxCategories": []
       }
       """
     Then the response status should be 400
-    And the response error message should be "At least one tax trigger is required"
+    And the response error message should be "At least one tax category is required"
     And Tax_Type table should have no records in database
+
+  Scenario: A transaction level tax type is stored with no tax categories
+    When I POST to /secured/tax-types with payload:
+      """json
+      {
+        "name": "TOT",
+        "calculationMethod": "PERCENTAGE",
+        "taxRecoveryType": "NON_RECOVERABLE",
+        "taxApplicationLevel": "TRANSACTION"
+      }
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {"name": "TOT", "taxApplicationLevel": "TRANSACTION", "supportedTaxCategories": []}
+      """
+    And Tax_Type should match example:
+      """json
+      {"name": "TOT", "taxApplicationLevel": "TRANSACTION", "supportedTaxCategories": []}
+      """
+
+  Scenario: Moving an unused tax type to the transaction level empties its tax categories
+    Given a tax type named "GST" exists
+    When I PUT to /secured/tax-types with payload:
+      """json
+      {"id": "{{taxType:GST}}", "taxApplicationLevel": "TRANSACTION"}
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {"name": "GST", "taxApplicationLevel": "TRANSACTION", "supportedTaxCategories": []}
+      """
+    And Tax_Type should match example:
+      """json
+      {"name": "GST", "taxApplicationLevel": "TRANSACTION", "supportedTaxCategories": []}
+      """
+
+  Scenario: A transaction level tax type moves to the line level together with its tax categories
+    Given a transaction level tax type named "Service Charge" exists
+    When I PUT to /secured/tax-types with payload:
+      """json
+      {
+        "id": "{{taxType:Service Charge}}",
+        "taxApplicationLevel": "LINE_ITEM",
+        "supportedTaxCategories": ["STANDARD", "EXEMPT"]
+      }
+      """
+    Then the response status should be 200
+    And Tax_Type should match example:
+      """json
+      {
+        "name": "Service Charge",
+        "taxApplicationLevel": "LINE_ITEM",
+        "supportedTaxCategories": ["STANDARD", "EXEMPT"]
+      }
+      """
 
   Scenario Outline: Tax type names are unique ignoring case and spacing
     Given a tax type named "GST" exists
@@ -95,7 +151,7 @@ Feature: Tax types
         "calculationMethod": "PERCENTAGE",
         "taxRecoveryType": "RECOVERABLE",
         "taxApplicationLevel": "LINE_ITEM",
-        "taxTriggers": ["SALE"]
+        "supportedTaxCategories": ["STANDARD", "REDUCED", "ZERO_RATED", "EXEMPT"]
       }
       """
     Then the response status should be 400
@@ -128,7 +184,7 @@ Feature: Tax types
         "calculationMethod": "PERCENTAGE",
         "taxRecoveryType": "RECOVERABLE",
         "taxApplicationLevel": "LINE_ITEM",
-        "taxTriggers": ["SALE"]
+        "supportedTaxCategories": ["STANDARD", "REDUCED", "ZERO_RATED", "EXEMPT"]
       }
       """
     Then the response status should be 200
@@ -152,21 +208,33 @@ Feature: Tax types
         "calculationMethod": "PERCENTAGE",
         "taxRecoveryType": "RECOVERABLE",
         "taxApplicationLevel": "LINE_ITEM",
-        "taxTriggers": ["SALE"]
+        "supportedTaxCategories": ["STANDARD", "REDUCED", "ZERO_RATED", "EXEMPT"]
       }
       """
 
-  Scenario: An update cannot remove every trigger from a tax type
+  Scenario: An update cannot remove every tax category from a tax type
     Given a tax type named "GST" exists
     When I PUT to /secured/tax-types with payload:
       """json
-      {"id": "{{taxType:GST}}", "taxTriggers": []}
+      {"id": "{{taxType:GST}}", "supportedTaxCategories": []}
       """
     Then the response status should be 400
-    And the response error message should be "At least one tax trigger is required"
+    And the response error message should be "At least one tax category is required"
     And Tax_Type should match example:
       """json
-      {"name": "GST", "taxTriggers": ["SALE"]}
+      {"name": "GST", "supportedTaxCategories": ["STANDARD", "REDUCED", "ZERO_RATED", "EXEMPT"]}
+      """
+
+  Scenario: A tax category nobody uses can be removed from a tax type
+    Given a tax type named "GST" exists
+    When I PUT to /secured/tax-types with payload:
+      """json
+      {"id": "{{taxType:GST}}", "supportedTaxCategories": ["STANDARD", "REDUCED"]}
+      """
+    Then the response status should be 200
+    And Tax_Type should match example:
+      """json
+      {"name": "GST", "supportedTaxCategories": ["STANDARD", "REDUCED"]}
       """
 
   Scenario: A tax type cannot be renamed to another tax type's name

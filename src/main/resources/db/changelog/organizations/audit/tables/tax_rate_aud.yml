@@ -77,3 +77,25 @@ databaseChangeLog:
       rollback:
         - dropTable:
             tableName: tax_rate_aud
+
+  - changeSet:
+      id: add-org-tax-type-category-id-to-tax-rate-aud
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: tax_rate_aud
+                columnName: org_tax_type_category_id
+      changes:
+        - addColumn:
+            tableName: tax_rate_aud
+            columns:
+              - column:
+                  name: org_tax_type_category_id
+                  type: uuid
+      rollback:
+        - dropColumn:
+            tableName: tax_rate_aud
+            columnName: org_tax_type_category_id

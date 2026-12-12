@@ -7,6 +7,7 @@ import app.myliberty.easy_records.organizations.business.core.account.api.EntryT
 import app.myliberty.easy_records.organizations.business.core.account.api.SystemAccount
 import app.myliberty.easy_records.organizations.business.core.ledger.api.LedgerEntryRequest
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeFetcher
+import app.myliberty.easy_records.organizations.business.core.tax_treatment.api.TaxTreatment
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.springframework.stereotype.Service
 import java.math.BigDecimal
@@ -39,15 +40,15 @@ class SaleTaxLedgerEntriesBuilder(
         val payableAccountCode = payableAccountCodesByTaxTypeId[taxEntryDto.taxTypeId]
             ?: throwMissingPayableAccountCodeException(taxEntryDto)
 
-        return when {
-            taxEntryDto.taxIsBilledToCustomerSeparately ->
+        return when (TaxTreatment.of(taxEntryDto.paidBy, taxEntryDto.priceBasis)) {
+            TaxTreatment.ON_TOP ->
                 payableLeg(payableAccountCode, taxAmount, creditingPayable = !reversal)
 
-            taxEntryDto.taxIsIncludedInTaxableAmount ->
+            TaxTreatment.INCLUDED ->
                 grossSalesLeg(taxAmount, debitingGrossSales = !reversal) +
                     payableLeg(payableAccountCode, taxAmount, creditingPayable = !reversal)
 
-            else ->
+            TaxTreatment.BUSINESS_PAID ->
                 taxExpenseLeg(taxAmount, debitingExpense = !reversal) +
                     payableLeg(payableAccountCode, taxAmount, creditingPayable = !reversal)
         }

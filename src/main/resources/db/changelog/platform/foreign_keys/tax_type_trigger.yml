@@ -1,0 +1,21 @@
+databaseChangeLog:
+  - changeSet:
+      id: add-fk-tax-type-trigger-tax-type-id
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - foreignKeyConstraintExists:
+                foreignKeyName: tax_type_trigger_tax_type_id_fk
+      changes:
+        - addForeignKeyConstraint:
+            baseTableName: tax_type_trigger
+            baseColumnNames: tax_type_id
+            referencedTableName: tax_type
+            referencedColumnNames: id
+            constraintName: tax_type_trigger_tax_type_id_fk
+      rollback:
+        - dropForeignKeyConstraint:
+            baseTableName: tax_type_trigger
+            constraintName: tax_type_trigger_tax_type_id_fk

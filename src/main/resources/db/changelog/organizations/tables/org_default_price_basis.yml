@@ -1,0 +1,76 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-org-price-basis-table
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: org_default_price_basis
+      changes:
+        - createTable:
+            tableName: org_default_price_basis
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  defaultValueComputed: ${uuid_function}
+                  constraints:
+                    primaryKey: true
+
+              - column:
+                  name: module
+                  type: varchar(5)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: org_default_price_basis_module_notnull
+
+              - column:
+                  name: direction
+                  type: varchar(1)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: org_default_price_basis_direction_notnull
+
+              - column:
+                  name: price_basis
+                  type: varchar(5)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: org_default_price_basis_price_basis_notnull
+
+              - column:
+                  name: start_date
+                  type: date
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: org_default_price_basis_start_date_notnull
+
+              - column:
+                  name: end_date
+                  type: date
+
+              - column:
+                  name: created_by_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: org_default_price_basis_created_by_id_notnull
+
+              - column:
+                  name: created_on
+                  type: timestamptz
+                  defaultValueDate: ${now}
+
+              - column:
+                  name: reference_number
+                  type: varchar(30)
+                  constraints:
+                    unique: true
+                    uniqueConstraintName: uq_org_default_price_basis_reference_number
+                    nullable: false
+                    notNullConstraintName: org_default_price_basis_reference_number_notnull
+      rollback:
+        - dropTable:
+            tableName: org_default_price_basis

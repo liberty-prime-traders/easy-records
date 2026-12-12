@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-unique-index-org-price-basis-open-pair
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            indexExists:
+              indexName: uq_org_default_price_basis_open_pair
+      changes:
+        - sql:
+            sql: CREATE UNIQUE INDEX uq_org_default_price_basis_open_pair ON org_default_price_basis (module, direction) WHERE end_date IS NULL
+      rollback:
+        - sql:
+            sql: DROP INDEX IF EXISTS uq_org_default_price_basis_open_pair

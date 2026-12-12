@@ -15,4 +15,13 @@ interface TaxRateRepository : JpaRepository<TaxRateEntity, UUID> {
         AND (r.endDate IS NULL OR r.endDate >= :date)
     """)
     fun findActiveRateByDate(date: LocalDate): List<TaxRateEntity>
+
+    @Query("""
+        SELECT DISTINCT r.orgTaxTypeCategoryId FROM TaxRateEntity r
+        WHERE r.orgTaxTypeCategoryId IS NOT NULL
+        AND (r.endDate IS NULL OR r.endDate >= :date)
+    """)
+    fun findOrgTaxTypeCategoryIdsWithCurrentOrFutureRate(date: LocalDate): List<UUID>
+
+    fun findAllByOrgTaxTypeCategoryIdIn(orgTaxTypeCategoryIds: Collection<UUID>): List<TaxRateEntity>
 }

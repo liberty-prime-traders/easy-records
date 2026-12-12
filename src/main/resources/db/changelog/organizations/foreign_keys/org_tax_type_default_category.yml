@@ -1,0 +1,42 @@
+databaseChangeLog:
+  - changeSet:
+      id: add-fk-org-tax-type-default-category-org-jurisdiction-tax-type-id
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - foreignKeyConstraintExists:
+                foreignKeyName: org_tax_type_default_category_org_jurisdiction_tax_type_id_fk
+      changes:
+        - addForeignKeyConstraint:
+            baseTableName: org_tax_type_default_category
+            baseColumnNames: org_jurisdiction_tax_type_id
+            referencedTableName: org_jurisdiction_tax_type
+            referencedColumnNames: id
+            constraintName: org_tax_type_default_category_org_jurisdiction_tax_type_id_fk
+      rollback:
+        - dropForeignKeyConstraint:
+            baseTableName: org_tax_type_default_category
+            constraintName: org_tax_type_default_category_org_jurisdiction_tax_type_id_fk
+
+  - changeSet:
+      id: add-fk-org-tax-type-default-category-org-tax-type-category-id
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - foreignKeyConstraintExists:
+                foreignKeyName: org_tax_type_default_category_org_tax_type_category_id_fk
+      changes:
+        - addForeignKeyConstraint:
+            baseTableName: org_tax_type_default_category
+            baseColumnNames: org_tax_type_category_id
+            referencedTableName: org_tax_type_category
+            referencedColumnNames: id
+            constraintName: org_tax_type_default_category_org_tax_type_category_id_fk
+      rollback:
+        - dropForeignKeyConstraint:
+            baseTableName: org_tax_type_default_category
+            constraintName: org_tax_type_default_category_org_tax_type_category_id_fk

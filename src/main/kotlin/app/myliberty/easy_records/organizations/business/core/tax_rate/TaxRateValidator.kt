@@ -2,11 +2,13 @@ package app.myliberty.easy_records.organizations.business.core.tax_rate
 
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeFetcher
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeStatus
+import app.myliberty.easy_records.organizations.business.core.org_tax_type_category.api.OrgTaxTypeCategoryFetcher
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateInsertDto
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateUpdateDto
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.JurisdictionTaxTypeFetcher
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxApplicationLevel
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationMethod
+import app.myliberty.easy_records.platform.business.tax_type.api.TaxCategory
 import app.myliberty.easy_records.util.business.DateTimes
 import app.myliberty.easy_records.util.business.StringUtils
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
@@ -19,26 +21,34 @@ import java.util.UUID
 class TaxRateValidator(
     private val orgJurisdictionTaxTypeFetcher: OrgJurisdictionTaxTypeFetcher,
     private val jurisdictionTaxTypeFetcher: JurisdictionTaxTypeFetcher,
-    private val taxRateCache: TaxRateCache
+    private val taxRateCache: TaxRateCache,
+    private val orgTaxTypeCategoryFetcher: OrgTaxTypeCategoryFetcher
 ) {
 
-    fun validateForCreate(dto: TaxRateInsertDto) {
+    // Returns the category row the rate belongs to; null exactly when the tax type applies to the whole transaction.
+    fun validateForCreate(dto: TaxRateInsertDto): UUID? {
         validateName(dto.name)
         validateDates(dto.startDate, dto.endDate)
-        validateBillingAndInclusionAreNotBothTrue(dto.taxIsBilledToCustomerSeparately, dto.taxIsIncludedInTaxableAmount)
         val parent = orgJurisdictionTaxTypeFetcher.getAllDtos()
             .firstOrNull { it.id == dto.orgJurisdictionTaxTypeId }
             ?: throw LibertyGenericException("Org jurisdiction tax type not found")
         if (parent.status != OrgJurisdictionTaxTypeStatus.ACTIVE)
             throw LibertyGenericException("Cannot create a rate for an inactive Tax Type")
-        validateRateValue(parent.jurisdictionTaxTypeId, dto.ratePercentage, dto.rateFlatAmount?.toBigDecimal())
         val taxApplicationLevel = jurisdictionTaxTypeFetcher.getTaxApplicationLevel(parent.jurisdictionTaxTypeId)
-        val overlappingRates = overlappingRates(dto.orgJurisdictionTaxTypeId, dto.startDate, dto.endDate)
+        val orgTaxTypeCategoryId = resolveOrgTaxTypeCategoryId(dto, taxApplicationLevel)
+        validateRateValue(parent.jurisdictionTaxTypeId, dto.ratePercentage, dto.rateFlatAmount?.toBigDecimal())
+        val overlappingRates = overlappingRates(
+            dto.orgJurisdictionTaxTypeId,
+            orgTaxTypeCategoryId,
+            dto.startDate,
+            dto.endDate
+        )
         val conflictingRate = when (taxApplicationLevel) {
             TaxApplicationLevel.LINE_ITEM -> overlappingRates.firstOrNull { StringUtils.isEquivalent(it.name, dto.name) }
             TaxApplicationLevel.TRANSACTION -> overlappingRates.firstOrNull()
         }
         conflictingRate?.let { throwOverlapError(it) }
+        return orgTaxTypeCategoryId
     }
 
     fun validateForUpdate(taxRateDto: TaxRateDto, dto: TaxRateUpdateDto) {
@@ -51,7 +61,13 @@ class TaxRateValidator(
         val effectiveName = updatedName ?: taxRateDto.name
         val effectiveEndDate = updatedEndDate ?: taxRateDto.endDate
         val taxApplicationLevel = getTaxApplicationLevel(taxRateDto.orgJurisdictionTaxTypeId)
-        val candidates = overlappingRates(taxRateDto.orgJurisdictionTaxTypeId, taxRateDto.startDate, effectiveEndDate, excludeId = id)
+        val candidates = overlappingRates(
+            taxRateDto.orgJurisdictionTaxTypeId,
+            taxRateDto.orgTaxTypeCategoryId,
+            taxRateDto.startDate,
+            effectiveEndDate,
+            excludeId = id
+        )
         val conflict = when (taxApplicationLevel) {
             TaxApplicationLevel.LINE_ITEM -> candidates.firstOrNull { StringUtils.isEquivalent(it.name, effectiveName) }
             TaxApplicationLevel.TRANSACTION -> candidates.firstOrNull()
@@ -59,12 +75,16 @@ class TaxRateValidator(
         conflict?.let { throwOverlapError(it) }
     }
 
-    private fun validateBillingAndInclusionAreNotBothTrue(
-        taxIsBilledToCustomerSeparately: Boolean,
-        taxIsIncludedInTaxableAmount: Boolean
-    ) {
-        if (taxIsBilledToCustomerSeparately && taxIsIncludedInTaxableAmount)
-            throw LibertyGenericException("A tax already included in the taxable amount cannot also be billed separately")
+    private fun resolveOrgTaxTypeCategoryId(dto: TaxRateInsertDto, taxApplicationLevel: TaxApplicationLevel): UUID? {
+        if (taxApplicationLevel == TaxApplicationLevel.TRANSACTION) {
+            if (dto.taxCategory != null)
+                throw LibertyGenericException("This tax type applies to the whole transaction, so it takes no tax category")
+            return null
+        }
+        val taxCategory = dto.taxCategory ?: TaxCategory.STANDARD
+        if (!taxCategory.carriesRate)
+            throw LibertyGenericException("Only the Standard and Reduced tax categories carry rates")
+        return orgTaxTypeCategoryFetcher.requireOpenCategoryId(dto.orgJurisdictionTaxTypeId, taxCategory)
     }
 
     private fun validateName(name: String) {
@@ -80,12 +100,14 @@ class TaxRateValidator(
 
     private fun overlappingRates(
         orgJurisdictionTaxTypeId: UUID,
+        orgTaxTypeCategoryId: UUID?,
         startDate: LocalDate,
         endDate: LocalDate?,
         excludeId: UUID? = null
     ): List<TaxRateDto> =
         taxRateCache.getAll().filter {
             it.orgJurisdictionTaxTypeId == orgJurisdictionTaxTypeId &&
+            it.orgTaxTypeCategoryId == orgTaxTypeCategoryId &&
             (excludeId == null || it.id != excludeId) &&
             (endDate == null || !it.startDate.isAfter(endDate)) &&
             (it.endDate == null || !it.endDate.isBefore(startDate))

@@ -2,21 +2,26 @@ package app.myliberty.easy_records.organizations.business.core.tax_rate
 
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeDto
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeFetcher
+import app.myliberty.easy_records.organizations.business.core.org_tax_type_category.api.OrgTaxTypeCategoryFetcher
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeStatus
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateInsertDto
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateUpdateDto
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.JurisdictionTaxTypeFetcher
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxApplicationLevel
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationMethod
+import app.myliberty.easy_records.platform.business.tax_type.api.TaxCategory
 import app.myliberty.easy_records.support.WithDefaultOrganizationSession
 import app.myliberty.easy_records.util.business.DateTimes
 import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -32,7 +37,14 @@ class TaxRateValidatorGuardsTest {
     private val orgJurisdictionTaxTypeFetcher = mock(OrgJurisdictionTaxTypeFetcher::class.java)
     private val jurisdictionTaxTypeFetcher = mock(JurisdictionTaxTypeFetcher::class.java)
     private val taxRateCache = mock(TaxRateCache::class.java)
-    private val taxRateValidator = TaxRateValidator(orgJurisdictionTaxTypeFetcher, jurisdictionTaxTypeFetcher, taxRateCache)
+    private val orgTaxTypeCategoryFetcher = mock(OrgTaxTypeCategoryFetcher::class.java)
+    private val orgTaxTypeCategoryId = UUID.randomUUID()
+    private val taxRateValidator =
+        TaxRateValidator(orgJurisdictionTaxTypeFetcher, jurisdictionTaxTypeFetcher, taxRateCache, orgTaxTypeCategoryFetcher)
+
+    init {
+        `when`(orgTaxTypeCategoryFetcher.requireOpenCategoryId(any(), any())).thenReturn(orgTaxTypeCategoryId)
+    }
 
     private val today: LocalDate
         get() = DateTimes.Local.Now.organization()
@@ -42,15 +54,6 @@ class TaxRateValidatorGuardsTest {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
 
         assertRefused("Name must not be blank") { taxRateValidator.validateForCreate(insertDto(name = " ")) }
-    }
-
-    @Test
-    fun `a rate that is both billed separately and included in the taxable amount is refused`() {
-        stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
-
-        assertRefused("A tax already included in the taxable amount cannot also be billed separately") {
-            taxRateValidator.validateForCreate(insertDto(billedSeparately = true, includedInTaxableAmount = true))
-        }
     }
 
     @Test
@@ -171,7 +174,7 @@ class TaxRateValidatorGuardsTest {
     @Test
     fun `an open ended rate overlapping an expiring transaction level rate names its expiry`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
-        val expiringRate = existingRate("Other", today.minusDays(5), today.plusDays(30))
+        val expiringRate = existingTransactionRate("Other", today.minusDays(5), today.plusDays(30))
         stubCacheHolding(expiringRate)
 
         assertRefused("'Other' starts on ${expiringRate.startDate} and expires on ${expiringRate.endDate}. " +
@@ -183,7 +186,7 @@ class TaxRateValidatorGuardsTest {
     @Test
     fun `an open ended rate overlapping an open ended transaction level rate says it never expires`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
-        val openRate = existingRate("Other", today.minusDays(5), null)
+        val openRate = existingTransactionRate("Other", today.minusDays(5), null)
         stubCacheHolding(openRate)
 
         assertRefused("'Other' starts on ${openRate.startDate} and never expires. " +
@@ -195,7 +198,7 @@ class TaxRateValidatorGuardsTest {
     @Test
     fun `a rate that expired before the new start does not overlap`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
-        stubCacheHolding(existingRate("Old", today.minusDays(30), today.minusDays(1)))
+        stubCacheHolding(existingTransactionRate("Old", today.minusDays(30), today.minusDays(1)))
 
         assertDoesNotThrow { taxRateValidator.validateForCreate(insertDto(startDate = today, endDate = null)) }
     }
@@ -203,7 +206,7 @@ class TaxRateValidatorGuardsTest {
     @Test
     fun `a rate that ends on the day another starts overlaps it`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
-        stubCacheHolding(existingRate("Later", today.plusDays(10), null))
+        stubCacheHolding(existingTransactionRate("Later", today.plusDays(10), null))
 
         assertThrows(LibertyGenericException::class.java) {
             taxRateValidator.validateForCreate(insertDto(startDate = today, endDate = today.plusDays(10)))
@@ -216,7 +219,7 @@ class TaxRateValidatorGuardsTest {
     @Test
     fun `a rate under another tax type never overlaps`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
-        stubCacheHolding(existingRate("Other", today.minusDays(5), null, UUID.randomUUID()))
+        stubCacheHolding(existingTransactionRate("Other", today.minusDays(5), null, UUID.randomUUID()))
 
         assertDoesNotThrow { taxRateValidator.validateForCreate(insertDto()) }
     }
@@ -227,9 +230,67 @@ class TaxRateValidatorGuardsTest {
         stubCacheHolding(existingRate("State Tax", today.minusDays(5), null))
 
         assertThrows(LibertyGenericException::class.java) {
-            taxRateValidator.validateForCreate(insertDto(name = "state  tax"))
+            taxRateValidator.validateForCreate(insertDto(name = "state  tax", taxCategory = TaxCategory.STANDARD))
         }
-        assertDoesNotThrow { taxRateValidator.validateForCreate(insertDto(name = "County Tax")) }
+        assertDoesNotThrow {
+            taxRateValidator.validateForCreate(insertDto(name = "County Tax", taxCategory = TaxCategory.STANDARD))
+        }
+    }
+
+    @Test
+    fun `a transaction level rate carries no category and is created without one`() {
+        stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
+        stubCacheHolding()
+
+        assertNull(taxRateValidator.validateForCreate(insertDto()))
+    }
+
+    @Test
+    fun `a category is refused on a transaction level rate`() {
+        stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
+
+        assertRefused("This tax type applies to the whole transaction, so it takes no tax category") {
+            taxRateValidator.validateForCreate(insertDto(taxCategory = TaxCategory.STANDARD))
+        }
+    }
+
+    @Test
+    fun `a line item rate without a category is a standard rate`() {
+        stubParent(TaxApplicationLevel.LINE_ITEM, TaxCalculationMethod.PERCENTAGE)
+        stubCacheHolding()
+
+        taxRateValidator.validateForCreate(insertDto())
+
+        verify(orgTaxTypeCategoryFetcher).requireOpenCategoryId(orgJurisdictionTaxTypeId, TaxCategory.STANDARD)
+    }
+
+    @Test
+    fun `a line item rate takes the category row of its org tax type`() {
+        stubParent(TaxApplicationLevel.LINE_ITEM, TaxCalculationMethod.PERCENTAGE)
+        stubCacheHolding()
+
+        val categoryId = taxRateValidator.validateForCreate(insertDto(taxCategory = TaxCategory.REDUCED))
+
+        assertEquals(orgTaxTypeCategoryId, categoryId)
+    }
+
+    @Test
+    fun `a line item rate of a category that carries no rate is refused`() {
+        stubParent(TaxApplicationLevel.LINE_ITEM, TaxCalculationMethod.PERCENTAGE)
+
+        assertRefused("Only the Standard and Reduced tax categories carry rates") {
+            taxRateValidator.validateForCreate(insertDto(taxCategory = TaxCategory.ZERO_RATED))
+        }
+    }
+
+    @Test
+    fun `a transaction level rate overlapping another rate of the same org tax type is refused whatever its name`() {
+        stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
+        stubCacheHolding(existingTransactionRate("Turnover", today.minusDays(5), null))
+
+        assertThrows(LibertyGenericException::class.java) {
+            taxRateValidator.validateForCreate(insertDto(name = "Different name"))
+        }
     }
 
     @Test
@@ -374,17 +435,15 @@ class TaxRateValidatorGuardsTest {
         name: String = "State",
         ratePercentage: BigDecimal? = BigDecimal("5"),
         rateFlatAmount: Money? = null,
-        billedSeparately: Boolean = false,
-        includedInTaxableAmount: Boolean = false,
         startDate: LocalDate = today,
-        endDate: LocalDate? = null
+        endDate: LocalDate? = null,
+        taxCategory: TaxCategory? = null
     ) = TaxRateInsertDto(
         orgJurisdictionTaxTypeId = orgJurisdictionTaxTypeId,
+        taxCategory = taxCategory,
         name = name,
         ratePercentage = ratePercentage,
         rateFlatAmount = rateFlatAmount,
-        taxIsBilledToCustomerSeparately = billedSeparately,
-        taxIsIncludedInTaxableAmount = includedInTaxableAmount,
         startDate = startDate,
         endDate = endDate
     )
@@ -412,6 +471,13 @@ class TaxRateValidatorGuardsTest {
         `when`(jurisdictionTaxTypeFetcher.getCalculationMethod(jurisdictionTaxTypeId)).thenReturn(taxCalculationMethod)
     }
 
+    private fun existingTransactionRate(
+        name: String,
+        startDate: LocalDate,
+        endDate: LocalDate?,
+        parentId: UUID = orgJurisdictionTaxTypeId
+    ) = existingRate(name, startDate, endDate, parentId).copy(orgTaxTypeCategoryId = null)
+
     private fun existingRate(
         name: String,
         startDate: LocalDate,
@@ -423,9 +489,8 @@ class TaxRateValidatorGuardsTest {
         createdOn = OffsetDateTime.now(),
         referenceNumber = "TR000001",
         orgJurisdictionTaxTypeId = parentId,
+        orgTaxTypeCategoryId = orgTaxTypeCategoryId,
         name = name,
-        taxIsBilledToCustomerSeparately = true,
-        taxIsIncludedInTaxableAmount = false,
         startDate = startDate,
         endDate = endDate,
     )

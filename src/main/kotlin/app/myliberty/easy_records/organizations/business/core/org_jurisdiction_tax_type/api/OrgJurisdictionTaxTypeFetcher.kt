@@ -13,4 +13,7 @@ class OrgJurisdictionTaxTypeFetcher(private val orgJurisdictionTaxTypeCache: Org
 
     fun getAlreadyAssignedIds(): Set<UUID> =
         orgJurisdictionTaxTypeCache.getAll().mapTo(HashSet()) { it.jurisdictionTaxTypeId }
+
+    fun existsForJurisdictionTaxTypes(jurisdictionTaxTypeIds: Collection<UUID>): Boolean =
+        orgJurisdictionTaxTypeCache.getAll().any { it.jurisdictionTaxTypeId in jurisdictionTaxTypeIds }
 }

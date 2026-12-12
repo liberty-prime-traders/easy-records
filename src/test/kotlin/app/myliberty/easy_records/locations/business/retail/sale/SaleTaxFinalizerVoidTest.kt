@@ -14,6 +14,7 @@ import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeFetcher
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateService
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.JurisdictionTaxTypeFetcher
+import app.myliberty.easy_records.platform.business.tax_type.api.PaidBy
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationMethod
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
@@ -27,6 +28,8 @@ import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import java.math.BigDecimal
 import java.time.LocalDate
+import app.myliberty.easy_records.organizations.business.core.org_default_price_basis.api.PriceBasis
+import app.myliberty.easy_records.organizations.business.core.tax_treatment.api.TaxTreatmentResolver
 import app.myliberty.easy_records.platform.business.module.api.ModuleResolver
 import java.time.ZoneOffset
 import java.util.UUID
@@ -43,6 +46,7 @@ class SaleTaxFinalizerVoidTest {
         taxRateService = mock(TaxRateService::class.java),
         fiscalPeriodService = fiscalPeriodService,
         moduleResolver = mock(ModuleResolver::class.java),
+        taxTreatmentResolver = mock(TaxTreatmentResolver::class.java),
     )
     private val firstVoidDate = LocalDate.of(2026, 11, 2)
     private val secondVoidDate = LocalDate.of(2026, 11, 3)
@@ -81,8 +85,8 @@ class SaleTaxFinalizerVoidTest {
         fiscalPeriodId = UUID.randomUUID(),
         calculationMethod = TaxCalculationMethod.PERCENTAGE,
         rate = BigDecimal("16"),
-        taxIsBilledToCustomerSeparately = true,
-        taxIsIncludedInTaxableAmount = false,
+        paidBy = PaidBy.PAYER,
+        priceBasis = PriceBasis.EXCLUDES_TAX,
         taxableAmount = BigDecimal("100.00"),
         resolvedTaxableBase = BigDecimal("100.00"),
         taxAmount = BigDecimal("16.00"),

@@ -14,6 +14,7 @@ Apply these rules to every Liquibase, entity, or repository change.
   Never add a changeset, or rename one, to keep a dev database's checksums valid. Dev databases get cleaned, while a
   workaround changeset ships to every live schema and stays in the changelog for good.
 - Blank lines between changesets and between column definitions.
+- Column additions, and the foreign keys and indexes on them, go in the table's original file in the same folder, appended as a new changeset after the create changeset (`tax_rate.yml` in `tables/`, `audit/tables/`, `foreign_keys/` and `indexes/`). Never a separate `<table>_add_<column>.yml`: one file per table per folder keeps a table's config easy to follow. The create changeset stays untouched once live.
 
 ## Column types
 

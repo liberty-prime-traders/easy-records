@@ -1,7 +1,11 @@
 package app.myliberty.easy_records.organizations.business.core.tax_rate.api
 
+import app.myliberty.easy_records.platform.business.tax_type.api.PaidBy
 import app.myliberty.easy_records.support.WithDefaultOrganizationSession
+import app.myliberty.easy_records.organizations.business.core.org_default_price_basis.api.PriceBasis
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxAmountCalculator.ActiveTaxTypeForCalculation
+import app.myliberty.easy_records.organizations.business.core.tax_treatment.api.ResolvedTaxTreatment
+import app.myliberty.easy_records.organizations.business.core.tax_treatment.api.TaxTreatment
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationMethod
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -144,11 +148,11 @@ class TaxAmountCalculatorTest {
     fun `only taxes billed separately count toward the amount billed to the customer`() {
         val billedSeparately = percentageTax("10", taxIsIncludedInTaxableAmount = false)
         val notBilledSeparately = percentageTax("5", taxIsIncludedInTaxableAmount = false)
-            .let { it.copy(activeTaxRateDto = it.activeTaxRateDto.copy(taxIsBilledToCustomerSeparately = false)) }
+            .copy(resolvedTaxTreatment = ResolvedTaxTreatment(TaxTreatment.BUSINESS_PAID, PaidBy.BUSINESS, null))
 
         val taxCalculationResult = TaxAmountCalculator.calculate(BigDecimal("100.00"), listOf(billedSeparately, notBilledSeparately))
 
-        assertEquals(listOf(true, false), taxCalculationResult.entries.map { it.taxIsBilledToCustomerSeparately })
+        assertEquals(listOf(TaxTreatment.ON_TOP, TaxTreatment.BUSINESS_PAID), taxCalculationResult.entries.map { it.treatment })
         assertEquals(0, BigDecimal("10.00").compareTo(taxCalculationResult.taxBilled))
     }
 
@@ -172,9 +176,8 @@ class TaxAmountCalculatorTest {
         activeTaxRateDto = ActiveTaxRateDto(
             ratePercentage = null,
             rateFlatAmount = BigDecimal(rateFlatAmount),
-            taxIsBilledToCustomerSeparately = true,
-            taxIsIncludedInTaxableAmount = taxIsIncludedInTaxableAmount,
         ),
+        resolvedTaxTreatment = treatmentOf(taxIsIncludedInTaxableAmount),
     )
 
     private fun percentageTax(ratePercentage: String, taxIsIncludedInTaxableAmount: Boolean) = ActiveTaxTypeForCalculation(
@@ -184,8 +187,11 @@ class TaxAmountCalculatorTest {
         activeTaxRateDto = ActiveTaxRateDto(
             ratePercentage = BigDecimal(ratePercentage),
             rateFlatAmount = null,
-            taxIsBilledToCustomerSeparately = true,
-            taxIsIncludedInTaxableAmount = taxIsIncludedInTaxableAmount,
         ),
+        resolvedTaxTreatment = treatmentOf(taxIsIncludedInTaxableAmount),
     )
+
+    private fun treatmentOf(taxIsIncludedInTaxableAmount: Boolean) =
+        if (taxIsIncludedInTaxableAmount) ResolvedTaxTreatment(TaxTreatment.INCLUDED, PaidBy.PAYER, PriceBasis.INCLUDES_TAX)
+        else ResolvedTaxTreatment(TaxTreatment.ON_TOP, PaidBy.PAYER, PriceBasis.EXCLUDES_TAX)
 }

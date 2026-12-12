@@ -89,3 +89,42 @@ databaseChangeLog:
       rollback:
         - dropTable:
             tableName: tax_rate
+
+  - changeSet:
+      id: add-org-tax-type-category-id-to-tax-rate
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: tax_rate
+                columnName: org_tax_type_category_id
+      changes:
+        - addColumn:
+            tableName: tax_rate
+            columns:
+              - column:
+                  name: org_tax_type_category_id
+                  type: uuid
+      rollback:
+        - dropColumn:
+            tableName: tax_rate
+            columnName: org_tax_type_category_id
+
+  - changeSet:
+      id: drop-not-null-tax-rate-old-treatment-flags
+      author: ezra
+      labels: 2.0.0
+      changes:
+        - dropNotNullConstraint:
+            tableName: tax_rate
+            columnName: tax_is_billed_to_customer_separately
+            columnDataType: boolean
+        - dropNotNullConstraint:
+            tableName: tax_rate
+            columnName: tax_is_included_in_taxable_amount
+            columnDataType: boolean
+      rollback:
+        - sql:
+            sql: SELECT 1

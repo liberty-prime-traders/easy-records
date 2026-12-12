@@ -36,7 +36,7 @@ class RequestMoneyFieldPrecisionTest {
         {
             read<TaxRateInsertDto>(
                 """{"orgJurisdictionTaxTypeId":"$id","name":"Levy","rateFlatAmount":$amount,""" +
-                    """"taxIsBilledToCustomerSeparately":false,"taxIsIncludedInTaxableAmount":false,"startDate":"2026-01-01"}"""
+                    """"startDate":"2026-01-01"}"""
             )
         },
         { read<LoanCreateRequest>("""{"lenderContactReference":"C1","assetAccountCode":"1000","amount":$amount,"loanDate":"2026-01-01"}""") },

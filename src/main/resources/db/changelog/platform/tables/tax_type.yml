@@ -83,3 +83,45 @@ databaseChangeLog:
       rollback:
         - dropTable:
             tableName: tax_type
+
+  - changeSet:
+      id: add-supported-tax-categories-to-tax-type
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: tax_type
+                columnName: supported_tax_categories
+      changes:
+        - addColumn:
+            tableName: tax_type
+            columns:
+              - column:
+                  name: supported_tax_categories
+                  type: varchar(100)
+                  defaultValue: STD
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: tax_type_supported_tax_categories_notnull
+      rollback:
+        - dropColumn:
+            tableName: tax_type
+            columnName: supported_tax_categories
+
+  - changeSet:
+      id: drop-not-null-tax-type-tax-triggers
+      author: ezra
+      labels: 2.0.0
+      changes:
+        - dropNotNullConstraint:
+            tableName: tax_type
+            columnName: tax_triggers
+            columnDataType: nvarchar2(100)
+      rollback:
+        - addNotNullConstraint:
+            tableName: tax_type
+            columnName: tax_triggers
+            columnDataType: nvarchar2(100)
+            defaultNullValue: SAL

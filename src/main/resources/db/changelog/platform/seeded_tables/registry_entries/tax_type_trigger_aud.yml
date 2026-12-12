@@ -1,0 +1,33 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-entry-for-tax-type-trigger-aud-in-table-registry
+      author: ezra
+      labels: 2.0.0
+      changes:
+        - insert:
+            tableName: table_registry
+            columns:
+              - column:
+                  name: id
+                  valueComputed: ${uuid_function}
+              - column:
+                  name: table_name
+                  value: tax_type_trigger_aud
+              - column:
+                  name: default_prefix
+                  value: TXTTA
+              - column:
+                  name: minimum_version_id
+                  valueComputed: ${version_2_id}
+              - column:
+                  name: schema_level
+                  value: PLT
+              - column:
+                  name: display_name
+                  value: Tax Type Trigger Audit
+              - column:
+                  name: description
+                  value: Audit table for tax_type_trigger
+              - column:
+                  name: reference_number
+                  valueComputed: ${table_registry_ref}

@@ -1,0 +1,37 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-index-tax-type-trigger-aud-rev
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            indexExists:
+              indexName: idx_tax_type_trigger_aud_rev
+      changes:
+        - createIndex:
+            indexName: idx_tax_type_trigger_aud_rev
+            tableName: tax_type_trigger_aud
+            columns:
+              - column:
+                  name: rev
+      rollback:
+        - dropIndex:
+            indexName: idx_tax_type_trigger_aud_rev
+            tableName: tax_type_trigger_aud
+
+  - changeSet:
+      id: create-index-tax-type-trigger-aud-id-rev-partial
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            indexExists:
+              indexName: idx_tax_type_trigger_aud_id_rev_partial
+      changes:
+        - sql:
+            sql: CREATE INDEX idx_tax_type_trigger_aud_id_rev_partial ON tax_type_trigger_aud (id, rev) WHERE revend IS NULL
+      rollback:
+        - sql:
+            sql: DROP INDEX IF EXISTS idx_tax_type_trigger_aud_id_rev_partial

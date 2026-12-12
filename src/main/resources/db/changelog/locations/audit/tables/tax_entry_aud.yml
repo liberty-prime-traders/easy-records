@@ -102,3 +102,31 @@ databaseChangeLog:
       rollback:
         - dropTable:
             tableName: tax_entry_aud
+
+  - changeSet:
+      id: add-tax-entry-aud-paid-by-and-price-basis
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: tax_entry_aud
+                columnName: paid_by
+      changes:
+        - addColumn:
+            tableName: tax_entry_aud
+            columns:
+              - column:
+                  name: paid_by
+                  type: varchar(5)
+              - column:
+                  name: price_basis
+                  type: varchar(5)
+      rollback:
+        - dropColumn:
+            tableName: tax_entry_aud
+            columnName: paid_by
+        - dropColumn:
+            tableName: tax_entry_aud
+            columnName: price_basis

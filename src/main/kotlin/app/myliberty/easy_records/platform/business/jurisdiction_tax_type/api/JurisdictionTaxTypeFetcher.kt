@@ -4,6 +4,7 @@ import app.myliberty.easy_records.configuration.datasource.TransactionalOnPlatfo
 import app.myliberty.easy_records.platform.business.jurisdiction.api.JurisdictionFetcher
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.JurisdictionTaxTypeCache
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationMethod
+import app.myliberty.easy_records.platform.business.tax_type.api.TaxCategory
 import app.myliberty.easy_records.platform.business.tax_type.api.PlatformTaxTypeDto
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxApplicationLevel
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxTypeDto
@@ -26,6 +27,15 @@ class JurisdictionTaxTypeFetcher(
 
     fun getTaxApplicationLevel(jurisdictionTaxTypeId: UUID): TaxApplicationLevel {
         return getTaxType(jurisdictionTaxTypeId).taxApplicationLevel
+    }
+
+    fun getSupportedTaxCategories(jurisdictionTaxTypeId: UUID): Set<TaxCategory> =
+        getTaxType(jurisdictionTaxTypeId).supportedTaxCategories
+
+    fun requireSupportedTaxCategory(jurisdictionTaxTypeId: UUID, taxCategory: TaxCategory) {
+        val taxType = getTaxType(jurisdictionTaxTypeId)
+        if (taxCategory !in taxType.supportedTaxCategories)
+            throw LibertyGenericException("${taxType.name} does not support the ${taxCategory.name} tax category")
     }
 
     fun getTaxType(jurisdictionTaxTypeId: UUID): TaxTypeDto {
@@ -55,6 +65,9 @@ class JurisdictionTaxTypeFetcher(
             ?: throw LibertyGenericException("Jurisdiction tax type not found for link id: $jurisdictionTaxTypeId")
     }
 
+    fun getIdsByTaxTypeId(taxTypeId: UUID): Set<UUID> =
+        jurisdictionTaxTypeCache.getAll().filter { it.taxTypeId == taxTypeId }.mapTo(HashSet()) { it.id }
+
     fun isInUse(taxTypeId: UUID): Boolean =
         jurisdictionTaxTypeCache.getAll().any { it.taxTypeId == taxTypeId }
 
@@ -67,7 +80,13 @@ class JurisdictionTaxTypeFetcher(
         return jurisdictionTaxTypeCache.getAll().mapNotNull { link ->
             val jurisdiction = jurisdictionIndex[link.jurisdictionId] ?: return@mapNotNull null
             val taxType = taxTypeIndex[link.taxTypeId] ?: return@mapNotNull null
-            link.id to PlatformTaxTypeDto(taxType.id, "${jurisdiction.name} - ${taxType.name}", taxType.taxRecoveryType)
+            link.id to PlatformTaxTypeDto(
+                taxType.id,
+                "${jurisdiction.name} - ${taxType.name}",
+                taxType.taxRecoveryType,
+                taxType.taxApplicationLevel,
+                taxType.supportedTaxCategories
+            )
         }.toMap()
     }
 

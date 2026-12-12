@@ -27,8 +27,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -42,6 +40,70 @@ Feature: Tax rates
       [{"name": "Standard", "ratePercentage": 16}]
       """
 
+  Scenario Outline: A line item rate takes the category it names and Standard when it names none
+    When I POST to /secured/tax-rates with payload:
+      """json
+      {
+        "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
+        <categoryField>
+        "name": "Rate",
+        "ratePercentage": 8,
+        "startDate": "2030-01-01"
+      }
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {"taxCategory": "<expectedCategory>", "name": "Rate", "ratePercentage": 8}
+      """
+    And Tax_Rate table should have exactly 1 records in database
+
+    Examples:
+      | categoryField                 | expectedCategory |
+      | "taxCategory": "REDUCED",     | REDUCED          |
+      |                               | STANDARD         |
+
+  Scenario: A transaction level rate carries no tax category
+    Given a transaction level tax type named "Service Charge" exists
+    And the tax type "Service Charge" applies in the jurisdiction "Kenya"
+    And the organization has registered "Kenya - Service Charge" with payable "VAT Payable"
+    When I POST to /secured/tax-rates with payload:
+      """json
+      {
+        "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - Service Charge}}",
+        "name": "Service",
+        "ratePercentage": 10,
+        "startDate": "2030-01-01"
+      }
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {"taxLabel": "Kenya - Service Charge", "name": "Service", "ratePercentage": 10}
+      """
+    And Tax_Rate table should contain exactly these records:
+      """json
+      [{"name": "Service", "orgTaxTypeCategoryId": null}]
+      """
+
+  Scenario: A tax category is refused on a transaction level rate
+    Given a transaction level tax type named "Service Charge" exists
+    And the tax type "Service Charge" applies in the jurisdiction "Kenya"
+    And the organization has registered "Kenya - Service Charge" with payable "VAT Payable"
+    When I POST to /secured/tax-rates with payload:
+      """json
+      {
+        "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - Service Charge}}",
+        "taxCategory": "STANDARD",
+        "name": "Service",
+        "ratePercentage": 10,
+        "startDate": "2030-01-01"
+      }
+      """
+    Then the response status should be 400
+    And the response error message should be "This tax type applies to the whole transaction, so it takes no tax category"
+    And Tax_Rate table should have no records in database
+
   Scenario: A listed rate shows its tax label and that its registration is active
     Given the tax rate "Standard" is created with payload:
       """json
@@ -49,8 +111,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -73,8 +133,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -104,8 +162,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -120,8 +176,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "00000000-0000-0000-0000-000000000001",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -136,8 +190,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": <ratePercentage>,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -156,8 +208,6 @@ Feature: Tax rates
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -173,8 +223,6 @@ Feature: Tax rates
         "name": "Standard",
         "ratePercentage": 16,
         "rateFlatAmount": 5,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -191,8 +239,6 @@ Feature: Tax rates
       {
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - Stamp Duty}}",
         "name": "Stamp",
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -210,8 +256,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - Stamp Duty}}",
         "name": "Stamp",
         "rateFlatAmount": 5.5,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -236,29 +280,11 @@ Feature: Tax rates
         "name": "Stamp",
         "ratePercentage": 10,
         "rateFlatAmount": 5.5,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
     Then the response status should be 400
     And the response error message should be "ratePercentage must not be provided for FIXED_VALUE tax types"
-    And Tax_Rate table should have no records in database
-
-  Scenario: A tax cannot be both billed separately and included in the taxable amount
-    When I POST to /secured/tax-rates with payload:
-      """json
-      {
-        "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
-        "name": "Standard",
-        "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": true,
-        "taxIsIncludedInTaxableAmount": true,
-        "startDate": "2030-01-01"
-      }
-      """
-    Then the response status should be 400
-    And the response error message should be "A tax already included in the taxable amount cannot also be billed separately"
     And Tax_Rate table should have no records in database
 
   Scenario: A rate needs a name
@@ -268,8 +294,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -284,8 +308,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2019-01-01",
         "endDate": "2020-01-01"
       }
@@ -301,8 +323,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-07-01",
         "endDate": "2030-06-01"
       }
@@ -318,8 +338,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -329,8 +347,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 18,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-06-01"
       }
       """
@@ -352,8 +368,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -363,8 +377,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Reduced",
         "ratePercentage": 5,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-06-01"
       }
       """
@@ -388,8 +400,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - Service Charge}}",
         "name": "Standard",
         "ratePercentage": 10,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -399,8 +409,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - Service Charge}}",
         "name": "<name>",
         "ratePercentage": 5,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-06-01"
       }
       """
@@ -423,8 +431,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01",
         "endDate": "2030-12-31"
       }
@@ -435,8 +441,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 18,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2031-01-01"
       }
       """
@@ -460,8 +464,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -486,8 +488,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -512,8 +512,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -535,8 +533,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -558,8 +554,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01",
         "endDate": "2030-12-31"
       }
@@ -570,8 +564,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 18,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2031-01-01"
       }
       """
@@ -600,8 +592,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01",
         "endDate": "2030-12-31"
       }
@@ -612,8 +602,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Reduced",
         "ratePercentage": 5,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-06-01"
       }
       """
@@ -642,8 +630,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -665,8 +651,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """
@@ -688,8 +672,6 @@ Feature: Tax rates
         "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
         "name": "Standard",
         "ratePercentage": 16,
-        "taxIsBilledToCustomerSeparately": false,
-        "taxIsIncludedInTaxableAmount": false,
         "startDate": "2030-01-01"
       }
       """

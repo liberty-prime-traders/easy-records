@@ -1,0 +1,37 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-index-org-tax-type-default-category-aud-rev
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            indexExists:
+              indexName: idx_org_tax_type_default_category_aud_rev
+      changes:
+        - createIndex:
+            indexName: idx_org_tax_type_default_category_aud_rev
+            tableName: org_tax_type_default_category_aud
+            columns:
+              - column:
+                  name: rev
+      rollback:
+        - dropIndex:
+            indexName: idx_org_tax_type_default_category_aud_rev
+            tableName: org_tax_type_default_category_aud
+
+  - changeSet:
+      id: create-index-org-tax-type-default-category-aud-id-rev-partial
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            indexExists:
+              indexName: idx_org_tax_type_default_category_aud_id_rev_partial
+      changes:
+        - sql:
+            sql: CREATE INDEX idx_org_tax_type_default_category_aud_id_rev_partial ON org_tax_type_default_category_aud (id, rev) WHERE revend IS NULL
+      rollback:
+        - sql:
+            sql: DROP INDEX IF EXISTS idx_org_tax_type_default_category_aud_id_rev_partial
