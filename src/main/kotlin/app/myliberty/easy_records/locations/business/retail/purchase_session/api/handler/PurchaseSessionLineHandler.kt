@@ -1,6 +1,5 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session.api.handler
 
-import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocationSchema
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionBarcodeLineFolder
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionLineChangeApplier
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionStore
@@ -21,7 +20,6 @@ class PurchaseSessionLineHandler(
   private val purchaseSessionBarcodeLineFolder: PurchaseSessionBarcodeLineFolder,
 ) {
 
-  @TransactionalOnLocationSchema
   fun applyLineChanges(
     sessionId: UUID,
     requestedLineChanges: PurchaseSessionLineRequestDto,
