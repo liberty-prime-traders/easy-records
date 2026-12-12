@@ -2,12 +2,12 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session.ap
 
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionBarcodeLineFolder
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionLineChangeApplier
+import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionLock
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionStore
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionUpdateFinalizer
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionValidator
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineRequestDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionResponseDto
-import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -18,12 +18,13 @@ class PurchaseSessionLineHandler(
   private val purchaseSessionUpdateFinalizer: PurchaseSessionUpdateFinalizer,
   private val purchaseSessionLineChangeApplier: PurchaseSessionLineChangeApplier,
   private val purchaseSessionBarcodeLineFolder: PurchaseSessionBarcodeLineFolder,
+  private val purchaseSessionLock: PurchaseSessionLock,
 ) {
 
   fun applyLineChanges(
     sessionId: UUID,
     requestedLineChanges: PurchaseSessionLineRequestDto,
-  ): PurchaseSessionResponseDto {
+  ): PurchaseSessionResponseDto = purchaseSessionLock.withLock(sessionId) {
     val session = purchaseSessionStore.load(sessionId)
     purchaseSessionValidator.guardMutable(session)
     val lineChanges = withoutUpdatesToRemovedLines(requestedLineChanges)
@@ -42,7 +43,7 @@ class PurchaseSessionLineHandler(
       effectiveLineChanges.updates.isEmpty() &&
       effectiveLineChanges.removals.isEmpty()
     if (lineChanges.barcodesToAddOrIncrement.isNotEmpty() && carriesNoLineChange) {
-      return purchaseSessionUpdateFinalizer.finalizeReportingRefusals(
+      return@withLock purchaseSessionUpdateFinalizer.finalizeReportingRefusals(
         sessionWithScanBatch,
         foldedScans.refusedBarcodes,
       )
@@ -68,7 +69,7 @@ class PurchaseSessionLineHandler(
     val updatedSession = sessionWithoutRemovedLines.copy(
       lastProcessedScanBatchId = sessionWithScanBatch.lastProcessedScanBatchId
     )
-    return purchaseSessionUpdateFinalizer.finalizeReportingRefusals(
+    purchaseSessionUpdateFinalizer.finalizeReportingRefusals(
       updatedSession,
       foldedScans.refusedBarcodes,
     )

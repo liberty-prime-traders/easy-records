@@ -116,6 +116,7 @@ class PurchaseAssembler(
         referenceNumber = line.requiredReference(),
         userProvidedQuantityOrdered = line.userProvidedQuantityOrdered,
         unitId = line.unitId,
+        storageUnitsPerUserProvidedUnit = line.storageUnitsPerUserProvidedUnit,
         conversionFactor = BaseUnitDisplay.conversionFactor(line.storageUnitsPerUserProvidedUnit, storageUnitsPerBaseUnit),
         unitCost = line.unitCost,
         lineTotal = line.getTotalCost(),

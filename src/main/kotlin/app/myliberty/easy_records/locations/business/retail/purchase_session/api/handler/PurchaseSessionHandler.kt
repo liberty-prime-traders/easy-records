@@ -9,7 +9,6 @@ import app.myliberty.easy_records.locations.business.retail.purchase_session.Pur
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionResponseDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionStartDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionSummaryDto
-import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -28,7 +27,7 @@ class PurchaseSessionHandler(
       return purchaseSessionLock.withLock(purchaseId) {
         val existingSession = purchaseSessionStore.findOpenSessionForPurchase(purchaseId)
         if (existingSession != null) {
-          return@withLock visit(existingSession)
+          return@withLock visit(existingSession.sessionId)
         }
         purchaseSessionUpdateFinalizer.finalize(
           purchaseSessionLoader.loadFromDraft(UUID.randomUUID(), purchaseId)
@@ -41,8 +40,7 @@ class PurchaseSessionHandler(
     )
   }
 
-  fun acquireSession(sessionId: UUID): PurchaseSessionResponseDto =
-    visit(purchaseSessionStore.load(sessionId))
+  fun acquireSession(sessionId: UUID): PurchaseSessionResponseDto = visit(sessionId)
 
   fun getSessionsForUnsavedPurchases(mineOnly: Boolean): List<PurchaseSessionSummaryDto> {
     val userId = SessionContextProvider.getUserId()
@@ -52,12 +50,16 @@ class PurchaseSessionHandler(
   }
 
   fun abandon(sessionId: UUID) {
-    purchaseSessionStore.delete(sessionId)
+    purchaseSessionLock.withLock(sessionId) {
+      purchaseSessionStore.delete(sessionId)
+    }
   }
 
-  private fun visit(session: PurchaseSession): PurchaseSessionResponseDto {
-    val visitedSession = session.markVisited(SessionContextProvider.getUserId())
-    purchaseSessionStore.save(visitedSession)
-    return purchaseSessionAssembler.buildResponse(visitedSession)
-  }
+  private fun visit(sessionId: UUID): PurchaseSessionResponseDto =
+    purchaseSessionLock.withLock(sessionId) {
+      val session = purchaseSessionStore.load(sessionId)
+      val visitedSession = session.markVisited(SessionContextProvider.getUserId())
+      purchaseSessionStore.save(visitedSession)
+      purchaseSessionAssembler.buildResponse(visitedSession)
+    }
 }

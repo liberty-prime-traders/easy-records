@@ -16,6 +16,7 @@ data class PurchaseLineResponseDto(
   @get:JsonProperty("quantityOrdered")
   val userProvidedQuantityOrdered: BigDecimal,
   val unitId: UUID,
+  val storageUnitsPerUserProvidedUnit: Long,
   val conversionFactor: BigDecimal,
   val unitCost: BigDecimal,
   val lineTotal: BigDecimal,

@@ -1,5 +1,6 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session.api.handler
 
+import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionLock
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionStore
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionUpdateFinalizer
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionValidator
@@ -16,17 +17,19 @@ class PurchaseSessionHeaderHandler(
   private val purchaseSessionStore: PurchaseSessionStore,
   private val purchaseSessionValidator: PurchaseSessionValidator,
   private val purchaseSessionUpdateFinalizer: PurchaseSessionUpdateFinalizer,
+  private val purchaseSessionLock: PurchaseSessionLock,
   private val contactService: ContactService,
   private val userQualifier: UserQualifier,
 ) {
 
-  fun update(sessionId: UUID, headerUpdateDto: PurchaseSessionHeaderUpdateDto): PurchaseSessionResponseDto {
-    val session = purchaseSessionStore.load(sessionId)
-    purchaseSessionValidator.guardMutable(session)
-    return purchaseSessionUpdateFinalizer.finalize(
-      session.copy(header = applyTo(session.header, headerUpdateDto))
-    )
-  }
+  fun update(sessionId: UUID, headerUpdateDto: PurchaseSessionHeaderUpdateDto): PurchaseSessionResponseDto =
+    purchaseSessionLock.withLock(sessionId) {
+      val session = purchaseSessionStore.load(sessionId)
+      purchaseSessionValidator.guardMutable(session)
+      purchaseSessionUpdateFinalizer.finalize(
+        session.copy(header = applyTo(session.header, headerUpdateDto))
+      )
+    }
 
   private fun applyTo(
     header: PurchaseSessionHeader,
