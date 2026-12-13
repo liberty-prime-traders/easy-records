@@ -1,6 +1,6 @@
 package app.myliberty.easy_records.organizations.business.core.organization_user.api
 
-import app.myliberty.easy_records.organizations.business.core.organization_admin.api.OrganizationAdminService
+import app.myliberty.easy_records.organizations.business.core.organization_admin.api.OrganizationAdminDataFetcher
 import app.myliberty.easy_records.organizations.business.core.organization_user.OrganizationUserCache
 import app.myliberty.easy_records.organizations.business.core.organization_user.OrganizationUserDto
 import app.myliberty.easy_records.organizations.business.core.organization_user.OrganizationUserMapper
@@ -20,8 +20,7 @@ class OrganizationUserServiceMembershipTest {
     fun `terminated membership is not treated as active membership`() {
         val userId = UUID.randomUUID()
         val organizationUserCache = mock(OrganizationUserCache::class.java)
-        val organizationAdminService = mock(OrganizationAdminService::class.java)
-        `when`(organizationAdminService.isOrganizationAdmin()).thenReturn(false)
+        val organizationAdminDataFetcher = mock(OrganizationAdminDataFetcher::class.java)
         `when`(organizationUserCache.getOrganizationUsers()).thenReturn(
             listOf(
                 OrganizationUserDto(
@@ -36,13 +35,13 @@ class OrganizationUserServiceMembershipTest {
         )
         val service = OrganizationUserService(
             organizationUserCache,
-            organizationAdminService,
+            organizationAdminDataFetcher,
             mock(OrganizationUserMapper::class.java),
             mock(OrgRoleAssignmentService::class.java),
             mock(OrgPermissionAssignmentService::class.java),
             mock(SysUserService::class.java)
         )
 
-        assertFalse(service.isOrganizationMember(userId))
+        assertFalse(service.isActiveOrganizationMember(userId))
     }
 }

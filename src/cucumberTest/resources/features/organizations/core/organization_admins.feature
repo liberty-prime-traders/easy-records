@@ -94,7 +94,9 @@ Feature: Organization users, admins and liberty access
 
   Scenario: Making a user an organization admin records the admin with the user's name
     Given I am authenticated as a platform admin
-    And a user "ada@test.local" named "Ada Lovelace" exists
+    And a user "ada@test.local" named "Ada Lovelace" who is an active organization member
+    And the user "ada@test.local" is remembered under the name "Ada Lovelace"
+    And the user "platform-admin@test.local" is remembered under the name "Platform Admin"
     When I make the organization user "ada@test.local" an organization admin
     Then response returns with status 200
     And response contains details:
@@ -103,18 +105,26 @@ Feature: Organization users, admins and liberty access
       """
     And Organization_Admin table should contain exactly these records:
       """json
-      [{"endOn": null}, {"endOn": null}]
+      [
+        {"userId": "{{userId:Platform Admin}}", "endOn": null},
+        {"userId": "{{userId:Ada Lovelace}}", "createdById": "{{userId:Platform Admin}}", "endOn": null}
+      ]
       """
 
   Scenario: Terminating an organization admin ends the admin record and keeps it
     Given I am authenticated as a platform admin
-    And a user "ada@test.local" named "Ada Lovelace" exists
+    And a user "ada@test.local" named "Ada Lovelace" who is an active organization member
+    And the user "ada@test.local" is remembered under the name "Ada Lovelace"
+    And the user "platform-admin@test.local" is remembered under the name "Platform Admin"
     And the organization user "ada@test.local" is an organization admin
     When I terminate the organization admin "ada@test.local"
     Then response returns with status 204
     And Organization_Admin table should contain exactly these records:
       """json
-      [{"endOn": null}, {"endOn": "^{{today}}.*$"}]
+      [
+        {"userId": "{{userId:Platform Admin}}", "endOn": null},
+        {"userId": "{{userId:Ada Lovelace}}", "createdById": "{{userId:Platform Admin}}", "endOn": "{{offsetDateTime}}"}
+      ]
       """
 
   Scenario: Only organization admins can list the admin history

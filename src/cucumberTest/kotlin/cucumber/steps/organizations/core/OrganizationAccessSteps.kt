@@ -27,11 +27,6 @@ class OrganizationAccessSteps(
   private val orgPermissionAssignmentService: OrgPermissionAssignmentService,
 ) {
 
-  @Given("a user {string} named {string} exists")
-  fun userExists(userEmail: String, userFullName: String) {
-    organizationAccessFixtureBuilder.ensureUser(userEmail, userFullName)
-  }
-
   @Given("the user {string} is remembered under the name {string}")
   fun rememberUser(userEmail: String, userName: String) {
     injectContext.storeNamed(PlatformKey.USER, userName, organizationAccessFixtureBuilder.userIdOf(userEmail))

@@ -5,6 +5,7 @@ import app.myliberty.easy_records.configuration.session.SessionContext
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationService
 import app.myliberty.easy_records.organizations.business.core.org_profile.api.OrgProfileService
+import app.myliberty.easy_records.organizations.business.core.organization_admin.api.OrganizationAdminDataFetcher
 import app.myliberty.easy_records.organizations.business.core.organization_admin.api.OrganizationAdminService
 import app.myliberty.easy_records.organizations.business.core.organization_user.api.OrganizationUserService
 import app.myliberty.easy_records.platform.business.authorization_pass.api.AuthorizationPassService
@@ -40,6 +41,7 @@ class OrganizationServiceMembershipTest {
         mock(LocationService::class.java),
         mock(ReservedSubdomainService::class.java),
         mock(OrganizationAdminService::class.java),
+        mock(OrganizationAdminDataFetcher::class.java),
         mock(OrganizationValidator::class.java),
         mock(OrganizationJoinRequestService::class.java),
         mock(OrganizationSchemaService::class.java),
@@ -53,7 +55,7 @@ class OrganizationServiceMembershipTest {
     fun setSession() {
         SessionContextProvider.setSession(SessionContext(systemUserId = userId, organization = originalOrganization))
         `when`(organizationCache.getAllOrganizations()).thenReturn(listOf(firstOrganization, secondOrganization))
-        `when`(organizationUserService.isOrganizationMember(userId)).thenReturn(true, false)
+        `when`(organizationUserService.isActiveOrganizationMember(userId)).thenReturn(true, false)
         `when`(organizationMapper.toResponseDto(firstOrganization)).thenReturn(response(firstOrganization))
     }
 

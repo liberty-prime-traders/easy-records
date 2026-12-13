@@ -5,6 +5,7 @@ import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationResponseDto
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationService
 import app.myliberty.easy_records.organizations.business.core.org_profile.api.OrgProfileService
+import app.myliberty.easy_records.organizations.business.core.organization_admin.api.OrganizationAdminDataFetcher
 import app.myliberty.easy_records.organizations.business.core.organization_admin.api.OrganizationAdminService
 import app.myliberty.easy_records.organizations.business.core.organization_user.api.OrganizationUserService
 import app.myliberty.easy_records.platform.business.authorization_pass.api.AuthorizationPassService
@@ -33,6 +34,7 @@ class OrganizationService(
     private val locationService: LocationService,
     private val reservedSubdomainService: ReservedSubdomainService,
     private val organizationAdminService: OrganizationAdminService,
+    private val organizationAdminDataFetcher: OrganizationAdminDataFetcher,
     private val organizationValidator: OrganizationValidator,
     private val organizationJoinRequestService: OrganizationJoinRequestService,
     private val organizationSchemaService: OrganizationSchemaService,
@@ -54,7 +56,7 @@ class OrganizationService(
             organizationCache.getAllOrganizations()
                 .filter { organization ->
                     SessionContextProvider.initOrganization(organization)
-                    organizationUserService.isOrganizationMember(userId)
+                    organizationUserService.isActiveOrganizationMember(userId)
                 }
                 .map { organizationMapper.toResponseDto(it) }
         } finally {
@@ -131,10 +133,10 @@ class OrganizationService(
         val organization = organizationCache.getOrganizationByDomain(domain)
             ?: return organizationJoinRequestService.createJoinRequest(domain, userId, null)
         SessionContextProvider.initOrganization(organization)
-        return if (organizationUserService.isOrganizationMember(userId)) {
+        return if (organizationUserService.isActiveOrganizationMember(userId)) {
             organizationJoinRequestService.buildMemberLaunchResponse(
                 organization = organizationMapper.toResponseDto(organization),
-                isOrganizationAdmin = organizationAdminService.isOrganizationAdmin()
+                isOrganizationAdmin = organizationAdminDataFetcher.isCurrentUserActiveOrganizationAdmin()
             )
         } else {
             organizationJoinRequestService.createJoinRequest(domain, userId, organization)
