@@ -1,5 +1,6 @@
 package app.myliberty.easy_records.organizations.rest.endpoints.core
 
+import app.myliberty.easy_records.organizations.business.core.organization_admin.api.OrganizationAdminDataFetcher
 import app.myliberty.easy_records.organizations.business.core.organization_admin.api.OrganizationAdminResponseDto
 import app.myliberty.easy_records.organizations.business.core.organization_admin.api.OrganizationAdminService
 import org.springframework.http.HttpStatus
@@ -17,16 +18,19 @@ import app.myliberty.easy_records.util.annotations.CoreEndpoint
 @RestController
 @RequestMapping("secured/organization-admins")
 @PreAuthorize("@esrPermissions.isOrganizationAdmin()")
-class OrganizationAdminEndpoint(private val organizationAdminService: OrganizationAdminService) {
+class OrganizationAdminEndpoint(
+    private val organizationAdminService: OrganizationAdminService,
+    private val organizationAdminDataFetcher: OrganizationAdminDataFetcher,
+) {
 
     @GetMapping
     fun getAdminHistoryForOrganization(): Collection<OrganizationAdminResponseDto> =
-        organizationAdminService.getAdminHistory()
+        organizationAdminDataFetcher.getAdminHistory()
 
     @GetMapping("is-admin")
     @PreAuthorize("permitAll()")
     fun isOrganizationAdmin(): ResponseEntity<Boolean> {
-        val isAdmin = organizationAdminService.isOrganizationAdmin()
+        val isAdmin = organizationAdminDataFetcher.isCurrentUserActiveOrganizationAdmin()
         return ResponseEntity.ok(isAdmin)
     }
 

@@ -47,6 +47,7 @@ class BoilerPlateDataInitializer(
   private val sysUserService: SysUserService,
   private val platformRoleAssignmentService: PlatformRoleAssignmentService,
   private val organizationMembershipSeeder: OrganizationMembershipSeeder,
+  private val locationMembershipSeeder: LocationMembershipSeeder,
   private val organizationAdminSeeder: OrganizationAdminSeeder
 ) {
 
@@ -92,11 +93,17 @@ class BoilerPlateDataInitializer(
     val organization: OrganizationDto = checkNotNull(
       organizationCache.getAllOrganizations().find { it.subdomain == SUBDOMAIN }
     ) { "Test organization was not created" }
+    val locationId: UUID = injectContext.get(PersistentKey.LOCATION)
     val userIds = listOfNotNull(TestUserRegistry.platformAdminUserId, TestUserRegistry.organizationUserId)
     ServiceAccountContext.runWithServiceAccount<Unit>(ServiceAccount.RECORD_INITIALIZER) {
       SessionContextProvider.initOrganization(organization)
       try {
         userIds.forEach { userId -> organizationMembershipSeeder.ensureMember(userId) }
+        val location = checkNotNull(locationCache.getAllLocations().find { it.id == locationId }) {
+          "Test location was not created"
+        }
+        SessionContextProvider.initLocation(location)
+        userIds.forEach { userId -> locationMembershipSeeder.ensureMember(userId) }
       } finally {
         SessionContextProvider.clear()
       }
