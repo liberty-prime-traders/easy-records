@@ -255,7 +255,7 @@ Location load order:
 10. `locations/audit/tables/stock_count*.yml`
 11. `locations/audit/foreign_keys/stock_count*.yml`
 12. `locations/audit/indexes/stock_count*.yml`
-13. `locations/registry-entries/stock_count*.yml`
+13. `platform/seeded_tables/registry_entries/stock_count*.yml`
 
 The parent table must load before its child tables' foreign keys. Existing `stock_adjustment`,
 `stock_movement`, or other tables are not altered by the initial model. If implementation
@@ -304,6 +304,8 @@ remains frozen until asynchronous adjustment creation finishes; otherwise the ex
 could become stale before posting. Enforce the freeze across all relevant stock-writing endpoint
 classes using the class-level annotation and interceptor/aspect. The count's own approval postings
 are exempt. Keep the partial unique index because the service check alone is race-prone.
+Before starting a count, require zero open reservations for the location using the existing `ReservationShortfallChecker` predicate.
+The freeze prevents sales from clearing reservations after the count starts, so the gate belongs at start.
 
 ## Mockup mapping
 
