@@ -23,9 +23,6 @@ class ProductCategoryService(
     fun getAllCategoryDtos(): Collection<ProductCategoryDto> = productCategoryCache.getAllCategories()
 
     @TransactionalOnOrganizationSchema(readOnly = true)
-    fun getCategoryNamesById(): Map<UUID, String> = productCategoryCache.getCategoryNamesById()
-
-    @TransactionalOnOrganizationSchema(readOnly = true)
     fun getAllCategories(): Collection<ProductCategoryResponseDto> {
         return productCategoryCache.getAllCategories().map { productCategoryMapper.toResponseDto(it) }
     }

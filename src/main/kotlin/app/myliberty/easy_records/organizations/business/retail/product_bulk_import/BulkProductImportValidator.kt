@@ -1,12 +1,12 @@
 package app.myliberty.easy_records.organizations.business.retail.product_bulk_import
 
-import app.myliberty.easy_records.organizations.business.retail.product.api.OrganizationProductService
+import app.myliberty.easy_records.organizations.business.retail.product.api.OrganizationProductDataFetcher
 import app.myliberty.easy_records.organizations.business.retail.product_bulk_import.api.BulkProductImportRequestDto
 import app.myliberty.easy_records.organizations.business.retail.product_bulk_import.api.ProductBulkInsertDto
 import app.myliberty.easy_records.organizations.business.retail.product_bulk_import.api.ProductCategoryBulkInsertDto
 import app.myliberty.easy_records.organizations.business.retail.product_bulk_import.api.ProductGroupBulkInsertDto
 import app.myliberty.easy_records.organizations.business.retail.product_category.api.ProductCategoryService
-import app.myliberty.easy_records.organizations.business.retail.product_group.api.ProductGroupService
+import app.myliberty.easy_records.organizations.business.retail.product_group.api.ProductGroupDataFetcher
 import app.myliberty.easy_records.organizations.business.retail.unitvalue.api.UnitValueFetcher
 import app.myliberty.easy_records.util.business.StringUtils
 import org.springframework.stereotype.Component
@@ -14,8 +14,8 @@ import org.springframework.stereotype.Component
 @Component
 class BulkProductImportValidator(
     private val productCategoryService: ProductCategoryService,
-    private val productGroupService: ProductGroupService,
-    private val organizationProductService: OrganizationProductService,
+    private val productGroupDataFetcher: ProductGroupDataFetcher,
+    private val organizationProductDataFetcher: OrganizationProductDataFetcher,
     private val unitValueFetcher: UnitValueFetcher
 ) {
 
@@ -81,7 +81,7 @@ class BulkProductImportValidator(
         errors: MutableList<String>
     ) {
         val existingUnitValues = unitValueFetcher.getAllUnitValues()
-        val existingGroups = productGroupService.getAllGroupDtos()
+        val existingGroups = productGroupDataFetcher.getAllGroupDtos()
 
         products.forEachIndexed { index, product ->
             if (!StringUtils.hasValue(product.name)) {
@@ -104,7 +104,7 @@ class BulkProductImportValidator(
             val duplicateIndex = products.take(index).indexOfFirst { StringUtils.isEquivalentOnAlphanumerics(it.name, product.name) }
             if (duplicateIndex != -1) {
                 errors.add("Product at position ${index + 1}: duplicates product name '${product.name}' at position ${duplicateIndex + 1}")
-            } else if (organizationProductService.isDuplicateProductName(product.name)) {
+            } else if (organizationProductDataFetcher.isDuplicateProductName(product.name)) {
                 errors.add("Product at position ${index + 1}: a product with the name '${product.name}' already exists")
             }
 

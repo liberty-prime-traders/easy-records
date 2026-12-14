@@ -30,6 +30,10 @@ enum class Module(
         "RENTL", "Rental Management", "Units, leases and rent collection",
         ModuleScope.ORGANIZATION, setOf(ACCOUNTING), RemovalPolicy.FREE
     ),
+    BARCODE_SCANNING(
+        "BARCD", "Barcode Scanning", "Barcode registration, scanning and lookup on products, purchases and sales",
+        ModuleScope.ORGANIZATION, setOf(INVENTORY_MANAGEMENT), RemovalPolicy.FREE
+    ),
     SALES(
         "SALE", "Sales", "Sales, sale sessions and receipts",
         ModuleScope.LOCATION, setOf(INVENTORY_MANAGEMENT, ACCOUNTING), RemovalPolicy.FREE

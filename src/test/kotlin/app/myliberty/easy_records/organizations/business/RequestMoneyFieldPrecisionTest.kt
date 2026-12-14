@@ -4,9 +4,9 @@ import app.myliberty.easy_records.support.WithDefaultOrganizationSession
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductUpdateDto
 import app.myliberty.easy_records.locations.business.retail.sale_payment.api.SalePaymentCreateDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionAdjustmentAddDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLineUpdateDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionPaymentAddDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionAdjustmentAddDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionLineUpdateDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionPaymentAddDto
 import app.myliberty.easy_records.locations.business.retail.supplier_payment.api.SupplierPaymentCreateDto
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactInsertDto
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactUpdateDto

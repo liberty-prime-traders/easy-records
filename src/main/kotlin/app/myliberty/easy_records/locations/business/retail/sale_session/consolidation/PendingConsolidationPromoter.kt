@@ -4,8 +4,8 @@ import app.myliberty.easy_records.locations.business.retail.location_product.api
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleDataFetcher
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionCopier
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionStockOverlay
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionKind
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionKind
 import org.springframework.stereotype.Component
 
 @Component

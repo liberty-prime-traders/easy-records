@@ -1,15 +1,15 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.consolidation
 
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.ConsolidationSourceSale
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.PendingConsolidation
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.RemovedSaleLine
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionHeader
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionKind
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLine
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionTotals
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.ConsolidationSourceSale
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.PendingConsolidation
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.RemovedSaleLine
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionHeader
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionKind
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionLine
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionTotals
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.UnitConversionGraph
 import app.myliberty.easy_records.organizations.business.retail.unitvalue.api.UnitPlacement
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException

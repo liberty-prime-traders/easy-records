@@ -206,10 +206,10 @@ on the pending form (`ReviewedProductLines.carriesSourceLine`). So removing one 
 even when the product survives through another sale's line. Each merged line gets one `LINE_CONSOLIDATED` row on the new sale, with a distribution only across the source lines it carried.
 
 **After the commit only.** `ConsolidationSessionCleanup` deletes the open sessions of the source sales and the pending session,
-then saves the new session to Redis, in a `TransactionSynchronization.afterCommit`, so a rolled-back Generate never leaves
-Redis pointing at a sale that does not exist. A delete that fails is logged only, since the session expires by itself. A save
-that fails is rethrown as one sentence for the error summary: the sales were consolidated, and the cashier refreshes and opens
-the new draft from the sales grid, where it is rebuilt from the database.
+then saves the new session, all through `SaleSessionStore`, which writes to Redis after the commit, so a rolled-back Generate
+never leaves Redis pointing at a sale that does not exist. A delete that fails is logged only, since the session expires by
+itself. A save that fails is reported as `SES11`: the changes were saved, and the cashier refreshes and reopens the sale from
+the sales grid, where it is rebuilt from the database.
 
 **Order-level adjustments.** Adjustments of the same reason, direction, method and approver become one. An order-level
 percentage is money on its own sale (`ConsolidationCopy.orderLevelAmountByAdjustmentKey`, the percentage of that sale's

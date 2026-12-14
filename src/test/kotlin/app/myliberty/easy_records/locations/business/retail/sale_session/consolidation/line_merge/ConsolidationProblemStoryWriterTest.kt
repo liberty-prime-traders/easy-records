@@ -1,7 +1,7 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.line_merge
 
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLine
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionLine
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test

@@ -3,7 +3,7 @@ package app.myliberty.easy_records.locations.business.retail.sale_session.consol
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleHeaderDto
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleLineDto
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.StockHeldBySales
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.StockHeldBySales
 import app.myliberty.easy_records.util.quantity.ExactQuantity
 import java.math.BigDecimal
 import java.util.UUID

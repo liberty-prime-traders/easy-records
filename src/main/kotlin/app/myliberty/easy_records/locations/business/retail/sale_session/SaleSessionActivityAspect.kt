@@ -16,6 +16,7 @@ import java.util.UUID
 @Component
 class SaleSessionActivityAspect(
     private val saleSessionFailureRecorder: SaleSessionFailureRecorder,
+    private val saleSessionLock: SaleSessionLock,
 ) {
 
     @Around("@annotation(app.myliberty.easy_records.locations.business.retail.sale_activity.api.RecordsSaleActivity)")
@@ -25,7 +26,7 @@ class SaleSessionActivityAspect(
         val sessionId = joinPoint.args.firstOrNull { it is UUID } as? UUID?
             ?: return joinPoint.proceed()
         try {
-            return joinPoint.proceed()
+            return saleSessionLock.withLock(sessionId) { joinPoint.proceed() }
         } catch (exception: SaleFailure) {
             saleSessionFailureRecorder.record(
                 sessionId,

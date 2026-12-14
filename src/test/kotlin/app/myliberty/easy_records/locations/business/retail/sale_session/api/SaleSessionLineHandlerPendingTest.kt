@@ -1,5 +1,10 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.api
 
+import app.myliberty.easy_records.organizations.business.retail.product_barcode.api.ProductBarcodeDataFetcher
+import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
+import app.myliberty.easy_records.locations.business.retail.location_product.api.ScannedBarcodeResolver
+import app.myliberty.easy_records.platform.business.module.api.ModuleGuard
+import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionBarcodeLineFolder
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineChangeApplier
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionLineActivityRecorder
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
@@ -23,6 +28,17 @@ import org.mockito.Mockito.mock
 import java.math.BigDecimal
 import java.time.OffsetDateTime
 import java.util.UUID
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionLineAddDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionLineRequestDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionRowIdentityDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.handler.SaleSessionLineHandler
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.PendingConsolidation
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionHeader
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionKind
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionLine
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionTotals
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 
 class SaleSessionLineHandlerPendingTest {
 
@@ -30,6 +46,12 @@ class SaleSessionLineHandlerPendingTest {
     private val saleSessionStore = SaleSessionInMemoryStore()
     private val saleSessionLineHandler = SaleSessionLineHandler(
         saleSessionStore = saleSessionStore,
+        saleSessionBarcodeLineFolder = SaleSessionBarcodeLineFolder(
+            ScannedBarcodeResolver(
+                mock(ProductBarcodeDataFetcher::class.java), mock(LocationProductDataFetcher::class.java)
+            ),
+            mock(ModuleGuard::class.java)
+        ),
         saleSessionValidator = SaleSessionValidator(
             mock(AdjustmentReasonService::class.java), mock(LocationProductService::class.java)
         ),

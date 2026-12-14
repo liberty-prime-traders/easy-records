@@ -32,6 +32,7 @@ Feature: What a sale costs when stock came in at different prices
     When I POST to /secured/sale-sessions/{{saleSessionId}}/confirm
     Then the response status should be 200
     And I remember the response field "referenceNumber" as "saleReference"
+    And the Redis sale session {{saleSessionId}} is not stored
     And the location product named "Milk" should have "8" on hand
     And the ledger entries for "{{saleReference}}" should be exactly:
       | account         | name               | type   | amount |
@@ -85,6 +86,7 @@ Feature: What a sale costs when stock came in at different prices
     When I POST to /secured/sale-sessions/{{saleSessionId}}/confirm
     Then the response status should be 200
     And I remember the response field "referenceNumber" as "saleReference"
+    And the Redis sale session {{saleSessionId}} is not stored
     And the location product named "Milk" should have "4" on hand
     And the ledger entries for "{{saleReference}}" should be exactly:
       | account         | name               | type   | amount |

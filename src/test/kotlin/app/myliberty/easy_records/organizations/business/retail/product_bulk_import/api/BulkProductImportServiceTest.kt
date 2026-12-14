@@ -10,6 +10,7 @@ import app.myliberty.easy_records.organizations.business.retail.product_category
 import app.myliberty.easy_records.organizations.business.retail.product_category.api.ProductCategoryResponseDto
 import app.myliberty.easy_records.organizations.business.retail.product_category.api.ProductCategoryService
 import app.myliberty.easy_records.organizations.business.retail.product_group.api.ProductGroupDto
+import app.myliberty.easy_records.organizations.business.retail.product_group.api.ProductGroupDataFetcher
 import app.myliberty.easy_records.organizations.business.retail.product_group.api.ProductGroupInsertDto
 import app.myliberty.easy_records.organizations.business.retail.product_group.api.ProductGroupResponseDto
 import app.myliberty.easy_records.organizations.business.retail.product_group.api.ProductGroupService
@@ -62,6 +63,7 @@ class BulkProductImportServiceTest {
         val bulkProductImportValidator = mock(BulkProductImportValidator::class.java)
         val productCategoryService = mock(ProductCategoryService::class.java)
         val productGroupService = mock(ProductGroupService::class.java)
+        val productGroupDataFetcher = mock(ProductGroupDataFetcher::class.java)
         val organizationProductService = mock(OrganizationProductService::class.java)
         val unitValueFetcher = mock(UnitValueFetcher::class.java)
 
@@ -77,7 +79,7 @@ class BulkProductImportServiceTest {
 
         `when`(bulkProductImportValidator.validate(request)).thenReturn(emptyList())
         `when`(productCategoryService.getAllCategoryDtos()).thenReturn(emptyList())
-        `when`(productGroupService.getAllGroupDtos()).thenReturn(emptyList())
+        `when`(productGroupDataFetcher.getAllGroupDtos()).thenReturn(emptyList())
         `when`(unitValueFetcher.getAllUnitValues()).thenReturn(listOf(unitValueDto(unitValueId, "jc-jug")))
         `when`(productCategoryService.bulkCreateValidatedList(listOf(ProductCategoryInsertDto(categoryName = "Beverages", description = null))))
             .thenReturn(listOf(categoryResponseDto(categoryId, "Beverages")))
@@ -89,7 +91,12 @@ class BulkProductImportServiceTest {
         )).thenReturn(listOf(productResponseDto(UUID.randomUUID(), "Juice Cola")))
 
         val service = BulkProductImportService(
-            bulkProductImportValidator, productCategoryService, productGroupService, organizationProductService, unitValueFetcher
+            bulkProductImportValidator,
+            productCategoryService,
+            productGroupService,
+            productGroupDataFetcher,
+            organizationProductService,
+            unitValueFetcher
         )
 
         service.bulkImport(request)
@@ -106,6 +113,7 @@ class BulkProductImportServiceTest {
         val bulkProductImportValidator = mock(BulkProductImportValidator::class.java)
         val productCategoryService = mock(ProductCategoryService::class.java)
         val productGroupService = mock(ProductGroupService::class.java)
+        val productGroupDataFetcher = mock(ProductGroupDataFetcher::class.java)
         val organizationProductService = mock(OrganizationProductService::class.java)
         val unitValueFetcher = mock(UnitValueFetcher::class.java)
 
@@ -119,11 +127,17 @@ class BulkProductImportServiceTest {
 
         `when`(bulkProductImportValidator.validate(request)).thenReturn(emptyList())
         `when`(productCategoryService.getAllCategoryDtos()).thenReturn(listOf(categoryDto(categoryId, "Beverages")))
-        `when`(productGroupService.getAllGroupDtos()).thenReturn(listOf(groupDto(groupId, categoryId, "Soft Drinks")))
+        `when`(productGroupDataFetcher.getAllGroupDtos())
+            .thenReturn(listOf(groupDto(groupId, categoryId, "Soft Drinks")))
         `when`(unitValueFetcher.getAllUnitValues()).thenReturn(emptyList())
 
         val service = BulkProductImportService(
-            bulkProductImportValidator, productCategoryService, productGroupService, organizationProductService, unitValueFetcher
+            bulkProductImportValidator,
+            productCategoryService,
+            productGroupService,
+            productGroupDataFetcher,
+            organizationProductService,
+            unitValueFetcher
         )
 
         service.bulkImport(request)
@@ -137,6 +151,7 @@ class BulkProductImportServiceTest {
         val bulkProductImportValidator = mock(BulkProductImportValidator::class.java)
         val productCategoryService = mock(ProductCategoryService::class.java)
         val productGroupService = mock(ProductGroupService::class.java)
+        val productGroupDataFetcher = mock(ProductGroupDataFetcher::class.java)
         val organizationProductService = mock(OrganizationProductService::class.java)
         val unitValueFetcher = mock(UnitValueFetcher::class.java)
 
@@ -151,7 +166,7 @@ class BulkProductImportServiceTest {
 
         `when`(bulkProductImportValidator.validate(request)).thenReturn(emptyList())
         `when`(productCategoryService.getAllCategoryDtos()).thenReturn(listOf(categoryDto(existingCategoryId, "Beverages")))
-        `when`(productGroupService.getAllGroupDtos()).thenReturn(emptyList())
+        `when`(productGroupDataFetcher.getAllGroupDtos()).thenReturn(emptyList())
         `when`(unitValueFetcher.getAllUnitValues()).thenReturn(emptyList())
         `when`(productCategoryService.bulkCreateValidatedList(listOf(ProductCategoryInsertDto(categoryName = "Snacks", description = null))))
             .thenReturn(listOf(categoryResponseDto(newCategoryId, "Snacks")))
@@ -160,7 +175,12 @@ class BulkProductImportServiceTest {
         )).thenReturn(listOf(groupResponseDto(newGroupId, existingCategoryId, "Soft Drinks")))
 
         val service = BulkProductImportService(
-            bulkProductImportValidator, productCategoryService, productGroupService, organizationProductService, unitValueFetcher
+            bulkProductImportValidator,
+            productCategoryService,
+            productGroupService,
+            productGroupDataFetcher,
+            organizationProductService,
+            unitValueFetcher
         )
 
         service.bulkImport(request)
@@ -176,6 +196,7 @@ class BulkProductImportServiceTest {
         val bulkProductImportValidator = mock(BulkProductImportValidator::class.java)
         val productCategoryService = mock(ProductCategoryService::class.java)
         val productGroupService = mock(ProductGroupService::class.java)
+        val productGroupDataFetcher = mock(ProductGroupDataFetcher::class.java)
         val organizationProductService = mock(OrganizationProductService::class.java)
         val unitValueFetcher = mock(UnitValueFetcher::class.java)
 
@@ -183,11 +204,16 @@ class BulkProductImportServiceTest {
 
         `when`(bulkProductImportValidator.validate(request)).thenReturn(emptyList())
         `when`(productCategoryService.getAllCategoryDtos()).thenReturn(emptyList())
-        `when`(productGroupService.getAllGroupDtos()).thenReturn(emptyList())
+        `when`(productGroupDataFetcher.getAllGroupDtos()).thenReturn(emptyList())
         `when`(unitValueFetcher.getAllUnitValues()).thenReturn(emptyList())
 
         val service = BulkProductImportService(
-            bulkProductImportValidator, productCategoryService, productGroupService, organizationProductService, unitValueFetcher
+            bulkProductImportValidator,
+            productCategoryService,
+            productGroupService,
+            productGroupDataFetcher,
+            organizationProductService,
+            unitValueFetcher
         )
 
         service.bulkImport(request)
@@ -202,6 +228,7 @@ class BulkProductImportServiceTest {
         val bulkProductImportValidator = mock(BulkProductImportValidator::class.java)
         val productCategoryService = mock(ProductCategoryService::class.java)
         val productGroupService = mock(ProductGroupService::class.java)
+        val productGroupDataFetcher = mock(ProductGroupDataFetcher::class.java)
         val organizationProductService = mock(OrganizationProductService::class.java)
         val unitValueFetcher = mock(UnitValueFetcher::class.java)
 
@@ -230,7 +257,7 @@ class BulkProductImportServiceTest {
 
         `when`(bulkProductImportValidator.validate(request)).thenReturn(emptyList())
         `when`(productCategoryService.getAllCategoryDtos()).thenReturn(listOf(categoryDto(existingCategoryId, "Beverages")))
-        `when`(productGroupService.getAllGroupDtos()).thenReturn(emptyList())
+        `when`(productGroupDataFetcher.getAllGroupDtos()).thenReturn(emptyList())
         `when`(unitValueFetcher.getAllUnitValues()).thenReturn(listOf(unitValueDto(unitId, "u1")))
 
         val newCategoryInsertDtos = listOf(
@@ -248,7 +275,12 @@ class BulkProductImportServiceTest {
             .thenReturn(listOf(groupResponseDto(softDrinksGroupId, snacksId, "Soft Drinks"), groupResponseDto(chipsGroupId, snacksId, "Chips")))
 
         val service = BulkProductImportService(
-            bulkProductImportValidator, productCategoryService, productGroupService, organizationProductService, unitValueFetcher
+            bulkProductImportValidator,
+            productCategoryService,
+            productGroupService,
+            productGroupDataFetcher,
+            organizationProductService,
+            unitValueFetcher
         )
 
         service.bulkImport(request)
@@ -269,6 +301,7 @@ class BulkProductImportServiceTest {
         val bulkProductImportValidator = mock(BulkProductImportValidator::class.java)
         val productCategoryService = mock(ProductCategoryService::class.java)
         val productGroupService = mock(ProductGroupService::class.java)
+        val productGroupDataFetcher = mock(ProductGroupDataFetcher::class.java)
         val organizationProductService = mock(OrganizationProductService::class.java)
         val unitValueFetcher = mock(UnitValueFetcher::class.java)
 
@@ -278,11 +311,16 @@ class BulkProductImportServiceTest {
         `when`(bulkProductImportValidator.validate(request)).thenReturn(emptyList())
         // Stored name has different case and extra whitespace from what the payload sends.
         `when`(productCategoryService.getAllCategoryDtos()).thenReturn(listOf(categoryDto(existingCategoryId, "  BEVERAGES ")))
-        `when`(productGroupService.getAllGroupDtos()).thenReturn(emptyList())
+        `when`(productGroupDataFetcher.getAllGroupDtos()).thenReturn(emptyList())
         `when`(unitValueFetcher.getAllUnitValues()).thenReturn(emptyList())
 
         val service = BulkProductImportService(
-            bulkProductImportValidator, productCategoryService, productGroupService, organizationProductService, unitValueFetcher
+            bulkProductImportValidator,
+            productCategoryService,
+            productGroupService,
+            productGroupDataFetcher,
+            organizationProductService,
+            unitValueFetcher
         )
 
         service.bulkImport(request)
@@ -297,6 +335,7 @@ class BulkProductImportServiceTest {
         val bulkProductImportValidator = mock(BulkProductImportValidator::class.java)
         val productCategoryService = mock(ProductCategoryService::class.java)
         val productGroupService = mock(ProductGroupService::class.java)
+        val productGroupDataFetcher = mock(ProductGroupDataFetcher::class.java)
         val organizationProductService = mock(OrganizationProductService::class.java)
         val unitValueFetcher = mock(UnitValueFetcher::class.java)
 
@@ -311,11 +350,17 @@ class BulkProductImportServiceTest {
 
         `when`(bulkProductImportValidator.validate(request)).thenReturn(emptyList())
         `when`(productCategoryService.getAllCategoryDtos()).thenReturn(listOf(categoryDto(beveragesId, "Beverages"), categoryDto(snacksId, "Snacks")))
-        `when`(productGroupService.getAllGroupDtos()).thenReturn(listOf(groupDto(existingGroupId, beveragesId, "Soft Drinks")))
+        `when`(productGroupDataFetcher.getAllGroupDtos())
+            .thenReturn(listOf(groupDto(existingGroupId, beveragesId, "Soft Drinks")))
         `when`(unitValueFetcher.getAllUnitValues()).thenReturn(emptyList())
 
         val service = BulkProductImportService(
-            bulkProductImportValidator, productCategoryService, productGroupService, organizationProductService, unitValueFetcher
+            bulkProductImportValidator,
+            productCategoryService,
+            productGroupService,
+            productGroupDataFetcher,
+            organizationProductService,
+            unitValueFetcher
         )
 
         service.bulkImport(request)
@@ -329,6 +374,7 @@ class BulkProductImportServiceTest {
         val bulkProductImportValidator = mock(BulkProductImportValidator::class.java)
         val productCategoryService = mock(ProductCategoryService::class.java)
         val productGroupService = mock(ProductGroupService::class.java)
+        val productGroupDataFetcher = mock(ProductGroupDataFetcher::class.java)
         val organizationProductService = mock(OrganizationProductService::class.java)
         val unitValueFetcher = mock(UnitValueFetcher::class.java)
 
@@ -337,12 +383,23 @@ class BulkProductImportServiceTest {
         `when`(bulkProductImportValidator.validate(request)).thenReturn(validationErrors)
 
         val service = BulkProductImportService(
-            bulkProductImportValidator, productCategoryService, productGroupService, organizationProductService, unitValueFetcher
+            bulkProductImportValidator,
+            productCategoryService,
+            productGroupService,
+            productGroupDataFetcher,
+            organizationProductService,
+            unitValueFetcher
         )
 
         val exception = assertThrows(LibertyGenericException::class.java) { service.bulkImport(request) }
 
         assertEquals(validationErrors, exception.payload)
-        verifyNoInteractions(productCategoryService, productGroupService, organizationProductService, unitValueFetcher)
+        verifyNoInteractions(
+            productCategoryService,
+            productGroupService,
+            productGroupDataFetcher,
+            organizationProductService,
+            unitValueFetcher
+        )
     }
 }

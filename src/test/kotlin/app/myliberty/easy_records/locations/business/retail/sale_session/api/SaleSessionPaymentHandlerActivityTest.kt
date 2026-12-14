@@ -1,5 +1,11 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.api
 
+import app.myliberty.easy_records.locations.business.retail.sale_session.payment.SessionPaymentActivityRecorder
+import app.myliberty.easy_records.locations.business.retail.sale_session.payment.SessionPaymentAdder
+import app.myliberty.easy_records.locations.business.retail.sale_session.payment.SessionPaymentRemover
+import app.myliberty.easy_records.locations.business.retail.sale_session.payment.StagedPaymentPoster
+import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionDraftRecovery
+import app.myliberty.easy_records.locations.business.retail.sale_payment_intent.api.SalePaymentIntentService
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityAction
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityDetail
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityContext
@@ -24,6 +30,13 @@ import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import java.math.BigDecimal
 import java.util.UUID
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionPaymentAddDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionPaymentRemoveDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.handler.SaleSessionPaymentHandler
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionHeader
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionPayment
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 
 @WithDefaultLocationSession
 class SaleSessionPaymentHandlerActivityTest {
@@ -55,17 +68,39 @@ class SaleSessionPaymentHandlerActivityTest {
     private val paymentMethodDataFetcher = mock(PaymentMethodDataFetcher::class.java).also {
         `when`(it.getNamesById()).thenReturn(mapOf(paymentMethodId to "Cash"))
     }
+    private val salePaymentIntentService = mock(SalePaymentIntentService::class.java)
+    private val savedSaleId = UUID.randomUUID()
+    private val stagedPaymentPoster = mock(StagedPaymentPoster::class.java) { invocation ->
+        if (invocation.method.name == "postStagedPayments") {
+            invocation.getArgument<SaleSession>(0).copy(saleId = savedSaleId, saleVersion = 1L)
+        } else null
+    }
+    private val sessionPaymentActivityRecorder = SessionPaymentActivityRecorder(
+        saleActivityRecorder,
+        paymentMethodDataFetcher,
+    )
     private val saleSessionPaymentHandler = SaleSessionPaymentHandler(
         saleSessionStore = saleSessionStore,
         saleSessionValidator = mock(SaleSessionValidator::class.java),
-        saleSessionUpdateFinalizer = mock(SaleSessionUpdateFinalizer::class.java),
-        salePaymentService = salePaymentService,
-        saleActivityRecorder = saleActivityRecorder,
-        paymentMethodDataFetcher = paymentMethodDataFetcher,
+        saleSessionDraftRecovery = mock(SaleSessionDraftRecovery::class.java) { it.getArgument<SaleSession>(0) },
+        sessionPaymentAdder = SessionPaymentAdder(
+            salePaymentService = salePaymentService,
+            salePaymentIntentService = salePaymentIntentService,
+            saleActivityRecorder = saleActivityRecorder,
+            sessionPaymentActivityRecorder = sessionPaymentActivityRecorder,
+            stagedPaymentPoster = stagedPaymentPoster,
+            saleSessionUpdateFinalizer = mock(SaleSessionUpdateFinalizer::class.java),
+        ),
+        sessionPaymentRemover = SessionPaymentRemover(
+            salePaymentService = salePaymentService,
+            salePaymentIntentService = salePaymentIntentService,
+            sessionPaymentActivityRecorder = sessionPaymentActivityRecorder,
+            saleSessionUpdateFinalizer = mock(SaleSessionUpdateFinalizer::class.java),
+        ),
     )
 
     @Test
-    fun `adding a payment to an unsaved sale writes one payment row with the method and amount`() {
+    fun `adding a payment to an unsaved sale saves the draft and writes one payment row with the method and amount`() {
         val amount = PositiveMoney.of(BigDecimal("10.00"))
         `when`(saleSessionStore.load(sessionId)).thenReturn(savedSession())
 
@@ -75,7 +110,7 @@ class SaleSessionPaymentHandlerActivityTest {
         )
 
         verify(saleActivityRecorder).recordSucceeded(
-            activityContext(),
+            SaleActivityContext(sessionId = sessionId, sessionRef = sessionRef, saleIds = setOf(savedSaleId)),
             SaleActivityAction.PAYMENT_ADDED,
             mapOf(
                 SaleActivityDetail.PAYMENT_METHOD to "Cash",

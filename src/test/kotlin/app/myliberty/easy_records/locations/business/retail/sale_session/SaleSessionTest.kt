@@ -1,13 +1,16 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session
 
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.PendingConsolidation
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionKind
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionHeader
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionTotals
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.PendingConsolidation
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionKind
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionHeader
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionTotals
 import app.myliberty.easy_records.util.enums.SystemContact
+import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.OffsetDateTime
@@ -36,6 +39,20 @@ class SaleSessionTest {
             pendingConsolidation = PendingConsolidation(emptyList(), emptyMap()),
         )
         assertFalse(pendingSession.showUnreservedChangesWarning)
+    }
+
+    @Test
+    fun `a session without a sale id refuses to hand one out, a session with one returns it`() {
+        val persistedSession = buildSaleSession(productsVersion = 0, productsReservedAtVersion = 0)
+        assertEquals(persistedSession.saleId, persistedSession.requiredSaleId())
+
+        val unsavedSession = persistedSession.copy(saleId = null, saleVersion = null)
+        val refusal = assertThrows(LibertyGenericException::class.java) { unsavedSession.requiredSaleId() }
+
+        assertEquals(
+            "SaleSession ${unsavedSession.sessionId} with status DRAFT is missing its saleId",
+            refusal.message,
+        )
     }
 
     private fun buildSaleSession(productsVersion: Long, productsReservedAtVersion: Long): SaleSession {

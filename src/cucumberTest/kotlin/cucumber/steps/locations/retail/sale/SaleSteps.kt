@@ -51,7 +51,7 @@ class SaleSteps(
     injectContext.rememberText(keyName, saleId.toString())
   }
 
-  // Loan features already own "a customer named {string} exists" and keep the contact under CONTACT; sales need named keys.
+  // Core's "a customer named {string} exists" stores one unnamed CONTACT; sales find customers by name under CUSTOMER.
   @Given("a sale customer named {string} exists")
   fun createCustomer(companyName: String) {
     val customerInsertDto = ContactInsertDto(

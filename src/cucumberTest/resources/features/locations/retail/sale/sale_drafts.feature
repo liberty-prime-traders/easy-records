@@ -32,6 +32,20 @@ Feature: Holding stock for a draft sale
       """
     And the location product named "Milk" should have "12" on hand
     And LedgerEntryGroup table should have exactly 1 records in database
+    And the Redis sale session {{saleSessionId}} holds:
+      """json
+      {
+        "originalStatus": "DRAFT",
+        "saleId": "{{saleId}}",
+        "saleLines": [
+          {
+            "locationProductId": "{{locationProductId:Milk}}",
+            "userProvidedQuantity": 3,
+            "lineTotal": 30.00
+          }
+        ]
+      }
+      """
     When I POST to /secured/sale-sessions with payload:
       """json
       {"contactId": "{{customerId:Zed Stores}}"}
@@ -44,6 +58,21 @@ Feature: Holding stock for a draft sale
     Then response contains details:
       """json
       {"saleLines": [{"quantityOnHand": 12, "quantityReserved": 3, "quantityAvailable": 9}]}
+      """
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "header": {
+          "contactId": "{{customerId:Zed Stores}}"
+        },
+        "saleLines": [
+          {
+            "locationProductId": "{{locationProductId:Milk}}",
+            "userProvidedQuantity": 2,
+            "lineTotal": 20.00
+          }
+        ]
+      }
       """
     And Sale activity table should contain exactly these records:
       """json
@@ -61,6 +90,19 @@ Feature: Holding stock for a draft sale
     When I POST to /secured/sale-sessions/{{saleSessionId}}/draft
     Then the response status should be 400
     And the response error should contain "Milk. Available: 9 Pieces, Requested: 10 Pieces"
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "saleId": null,
+        "saleLines": [
+          {
+            "locationProductId": "{{locationProductId:Milk}}",
+            "userProvidedQuantity": 10,
+            "lineTotal": 100.00
+          }
+        ]
+      }
+      """
     And Sale table should have exactly 1 records in database
     And StockReservation table should contain exactly these records:
       """json
@@ -93,6 +135,7 @@ Feature: Holding stock for a draft sale
       """json
       {"saleStatus": "DISCARDED"}
       """
+    And the Redis sale session {{saleSessionId}} is not stored
     And Sale should exist in database with id {{saleId}} and options:
       """json
       {"status": "DISCARDED", "notes": "Discarded: Changed my mind"}
@@ -130,6 +173,7 @@ Feature: Holding stock for a draft sale
       """json
       {"status": "CONFIRMED", "notes": "Deliver on Friday"}
       """
+    And the Redis sale session {{saleSessionId}} is not stored
     And Sale activity table should contain exactly these records:
       """json
       [

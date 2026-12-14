@@ -11,7 +11,15 @@ Apply these rules to every Liquibase, entity, or repository change.
 - A changeset that touches existing rows carries its data migration and rollback in the same changeset. A column drop's rollback restores the column and its data.
 - A changeset that has not reached a live environment (new on the branch, only dev databases ran it) is edited in place.
   Clean the dev databases with `/pre-deploy-migrate`.
+  Never add a changeset, or rename one, to keep a dev database's checksums valid. Dev databases get cleaned, while a
+  workaround changeset ships to every live schema and stays in the changelog for good.
 - Blank lines between changesets and between column definitions.
+
+## Column types
+
+- Use portable Liquibase types. Text columns are `varchar(n)`, never `nvarchar2`: `nvarchar2` is Oracle's type, and existing
+  `nvarchar2` columns stay as they are because their changesets are immutable. New changesets never copy it.
+- Audit every new or edited changeset for `nvarchar2` before handing over: `grep -rn nvarchar2` over the changed files.
 
 ## Constraint naming
 

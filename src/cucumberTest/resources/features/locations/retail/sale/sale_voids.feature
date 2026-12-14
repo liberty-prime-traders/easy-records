@@ -59,6 +59,7 @@ Feature: Voiding a sale
       | 004.001.001     | Gross Sales        | debit  | 30.00  |
       | 001.001.003     | Inventory          | debit  | 12.00  |
       | 005.001.001     | Cost of Goods Sold | credit | 12.00  |
+    And the Redis sale session {{saleSessionId}} is not stored
     And the subledger entries of source type "SALE_VOID" for "{{saleReference}}" should be exactly:
       | contact                            | payable | receivable | running payable | running receivable |
       | {{customerReference:Mara Traders}} | 30.00   | 0.00       | 30.00           | 30.00              |
@@ -123,6 +124,21 @@ Feature: Voiding a sale
     And the location product named "Milk" should have "9" on hand
     And SalePaymentVoid table should have exactly 0 records in database
     And no "SALE_VOID" ledger group should exist
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "saleId": "{{saleId}}",
+        "originalStatus": "CONFIRMED",
+        "salePayments": [
+          {"paymentMethodId": "{{paymentMethodId:Till}}", "amount": 10.00, "voidedReason": null}
+        ],
+        "totals": {
+          "receivableTotal": 30.00,
+          "paymentTotal": 10.00,
+          "balance": 20.00
+        }
+      }
+      """
     And Sale activity table should contain exactly these records:
       """json
       [
@@ -146,6 +162,19 @@ Feature: Voiding a sale
       """
     Then the response status should be 200
     And SalePaymentVoid table should have exactly 1 records in database
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "salePayments": [
+          {"paymentMethodId": "{{paymentMethodId:Till}}", "amount": 10.00, "voidedReason": "Wrong tender"}
+        ],
+        "totals": {
+          "receivableTotal": 30.00,
+          "paymentTotal": 0.00,
+          "balance": 30.00
+        }
+      }
+      """
     When I POST to /secured/sale-sessions/{{saleSessionId}}/void with payload:
       """json
       {"reason": "Customer cancelled"}
@@ -175,6 +204,7 @@ Feature: Voiding a sale
       | 002.001         | Accounts Payable   | 48.00   |
       | 002             | Liabilities        | 48.00   |
     And no other account should have a balance
+    And the Redis sale session {{saleSessionId}} is not stored
     And Sale activity table should contain exactly these records:
       """json
       [
@@ -250,4 +280,12 @@ Feature: Voiding a sale
           "failureMessage": "Sale {{saleReference}} is already voided"
         }
       ]
+      """
+    And the Redis sale session {{saleSessionId}} holds exactly:
+      """json
+      {
+        "saleId": "{{saleId}}",
+        "originalStatus": "VOIDED",
+        "saleLines": [{"locationProductId": "{{locationProductId:Milk}}"}]
+      }
       """

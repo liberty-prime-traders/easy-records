@@ -4,8 +4,8 @@
 the gaps, close them, re-sweep. Run it package by package. Unit rules are in `/esrc-unit-tests`, scenario rules in
 `/esrc-integration-tests`; follow both when writing tests.
 
-Typing this command authorizes the sweep and PIT runs below for that package. No other Gradle, test or cucumber run is
-covered by it.
+Typing this command authorizes the sweep and PIT runs below for that package, and the `cucumber.sh files` re-runs of
+section 4. No other Gradle, test or cucumber run is covered by it.
 
 ---
 
@@ -49,6 +49,13 @@ For each uncovered range in the table, read the lines and classify:
 Write the tests, then score every touched feature with the 10-point rubric (`/esrc-integration-tests`); fix anything under
 8/10 before moving on. Then re-run the sweep, reusing the unaffected side: `--unit-only` when only unit tests changed,
 `--cucumber-only` when only scenarios changed.
+
+When only a few feature files changed, or a sweep names failing scenarios, re-test just those files instead of the whole
+package: `./scripts/cucumber.sh files <path>[,<path>...] [workers]`. A path is project-relative or relative to the
+features root (`locations/retail/sale/sale_search.feature`). Send the output to a log file
+(`> build/cucumber-files.log 2>&1`) and read only the failing scenario names and messages from
+`build/test-results/cucumberWorker*/*.xml`, never the whole log. It runs no coverage, so finish with one `--cucumber-only`
+sweep before reporting numbers.
 
 ## 5. Verify the assertions
 

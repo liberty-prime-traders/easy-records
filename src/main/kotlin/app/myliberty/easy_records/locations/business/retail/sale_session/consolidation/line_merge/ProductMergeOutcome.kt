@@ -1,7 +1,7 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.line_merge
 
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionAdjustment
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLine
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionAdjustment
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionLine
 
 sealed interface ProductMergeOutcome {
 

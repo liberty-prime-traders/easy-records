@@ -7,8 +7,8 @@ import app.myliberty.easy_records.locations.business.retail.sale_payment.api.Sal
 import app.myliberty.easy_records.locations.business.retail.sale_payment.api.SalePaymentSnapshot
 import app.myliberty.easy_records.locations.business.retail.sale_payment.api.SalePaymentVoidCreateDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.DomainToSessionMapper
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionPayment
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionPayment
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import org.springframework.stereotype.Component
 
 @Component

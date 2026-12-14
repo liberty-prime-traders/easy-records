@@ -5,7 +5,7 @@ import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.cross_tier.core.authority.MembershipPeriod
 import app.myliberty.easy_records.cross_tier.core.authority.MembershipUserSummary
 import app.myliberty.easy_records.cross_tier.core.authority.UserAccessDetail
-import app.myliberty.easy_records.organizations.business.core.organization_admin.api.OrganizationAdminService
+import app.myliberty.easy_records.organizations.business.core.organization_admin.api.OrganizationAdminDataFetcher
 import app.myliberty.easy_records.organizations.business.core.organization_user.OrganizationUserCache
 import app.myliberty.easy_records.organizations.business.core.organization_user.OrganizationUserMapper
 import app.myliberty.easy_records.organizations.business.core.permission_assignment.api.OrgPermissionAssignmentService
@@ -23,16 +23,15 @@ import java.util.UUID
 @TransactionalOnOrganizationSchema
 class OrganizationUserService(
     private val organizationUserCache: OrganizationUserCache,
-    private val organizationAdminService: OrganizationAdminService,
+    private val organizationAdminDataFetcher: OrganizationAdminDataFetcher,
     private val organizationUserMapper: OrganizationUserMapper,
     private val orgRoleAssignmentService: OrgRoleAssignmentService,
     private val orgPermissionAssignmentService: OrgPermissionAssignmentService,
     private val sysUserService: SysUserService
 ) {
     @TransactionalOnOrganizationSchema(readOnly = true)
-    fun isOrganizationMember(userId: UUID): Boolean {
-        return organizationAdminService.isOrganizationAdmin()
-                || organizationUserCache.getOrganizationUsers().any { it.userId == userId }
+    fun isActiveOrganizationMember(userId: UUID): Boolean {
+        return organizationUserCache.getOrganizationUsers().any { it.userId == userId && it.isActive() }
     }
 
     @TransactionalOnOrganizationSchema(readOnly = true)
@@ -69,9 +68,17 @@ class OrganizationUserService(
             throw LibertyGenericException("No users provided for termination")
         }
 
-        return organizationUserCache.getOrganizationUsers().filter {
+        val membershipsToTerminate = organizationUserCache.getOrganizationUsers().filter {
             organizationUserIds.contains(it.userId) && it.isActive()
-        }.map { dto ->
+        }
+        val adminUserIdsToTerminate = membershipsToTerminate
+            .map { it.userId }
+            .filter { organizationAdminDataFetcher.isActiveOrganizationAdmin(it) }
+        if (adminUserIdsToTerminate.isNotEmpty()) {
+            throw LibertyGenericException("Cannot terminate membership of an organization admin; remove admin status first")
+        }
+
+        return membershipsToTerminate.map { dto ->
             val saved = organizationUserCache.save(dto.copy(endOn = OffsetDateTime.now()))
             orgRoleAssignmentService.removeAllRoles(dto.userId)
             orgPermissionAssignmentService.removeAllPermissions(dto.userId)

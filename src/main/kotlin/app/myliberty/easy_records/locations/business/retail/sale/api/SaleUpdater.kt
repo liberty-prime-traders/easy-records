@@ -6,6 +6,8 @@ import app.myliberty.easy_records.locations.business.retail.sale_activity.api.Sa
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
+import app.myliberty.easy_records.locations.business.retail.sale_payment_intent.api.SalePaymentIntentCancelReason
+import app.myliberty.easy_records.locations.business.retail.sale_payment_intent.api.SalePaymentIntentService
 import app.myliberty.easy_records.util.business.StringUtils
 import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocationSchema
 import app.myliberty.easy_records.util.enums.PaymentStatus
@@ -39,6 +41,7 @@ class SaleUpdater(
     private val saleFiscalPeriodGuard: SaleFiscalPeriodGuard,
     private val saleTaxFinalizer: SaleTaxFinalizer,
     private val saleActivityRecorder: SaleActivityRecorder,
+    private val salePaymentIntentService: SalePaymentIntentService,
 ) {
 
     fun updatePaymentStatus(id: UUID, status: PaymentStatus): Long =
@@ -94,6 +97,9 @@ class SaleUpdater(
         saleValidator.guardCanVoid(sales)
         val (draftSales, confirmedSales) = sales.partition { it.status == SaleStatus.DRAFT }
         stockReserver.clearBySales(draftSales.map { it.id!! })
+        draftSales.forEach { draftSale ->
+            salePaymentIntentService.cancelPendingForSale(draftSale.id!!, SalePaymentIntentCancelReason.SALE_VOIDED)
+        }
         draftSales.forEach { draftSale ->
             draftSale.status = SaleStatus.DISCARDED
             draftSale.notes = notesWithDiscardReason(draftSale.notes, reason)

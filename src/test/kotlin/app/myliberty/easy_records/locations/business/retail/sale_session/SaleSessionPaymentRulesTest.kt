@@ -1,9 +1,9 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session
 
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionHeader
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionTotals
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionHeader
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionTotals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test

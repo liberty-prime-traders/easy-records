@@ -97,6 +97,11 @@ class LocationUserService(
     }
 
     @TransactionalOnLocationSchema(readOnly = true)
+    fun isActiveLocationMember(userId: UUID): Boolean {
+        return locationUserCache.getLocationUsers().any { it.userId == userId && it.isActive() }
+    }
+
+    @TransactionalOnLocationSchema(readOnly = true)
     fun getActiveMembershipIds(userIds: Collection<UUID>): Map<UUID, UUID> {
         val activeMembershipIdByUserId = locationUserCache.getLocationUsers()
             .filter { it.isActive() }

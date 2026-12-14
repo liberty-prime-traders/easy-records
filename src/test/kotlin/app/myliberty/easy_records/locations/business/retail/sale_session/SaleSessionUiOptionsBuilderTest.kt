@@ -1,15 +1,15 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session
 
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.PendingConsolidation
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleDiscardAction
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionHeader
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionKind
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLine
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionPayment
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionTotals
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.PendingConsolidation
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.rules.SaleDiscardAction
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionHeader
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionKind
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionLine
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionPayment
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionTotals
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
 import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.api.AdjustmentReasonService
 import app.myliberty.easy_records.util.enums.SystemContact
@@ -133,6 +133,14 @@ class SaleSessionUiOptionsBuilderTest {
         assertEquals(listOf("Sugar is no longer active"), uiOptions.confirmBlockers)
     }
 
+    @Test
+    fun `a saved payment locks the customer, voided or not, and a payment still in the session does not`() {
+        assertTrue(build(session()).canChangeContact)
+        assertTrue(build(session(payments = listOf(payment(null)))).canChangeContact)
+        assertFalse(build(session(payments = listOf(savedPayment(null)))).canChangeContact)
+        assertFalse(build(session(payments = listOf(savedPayment("Mistake")))).canChangeContact)
+    }
+
     private fun totalsOfTenPaid(paymentTotal: String) = SaleSessionTotals.ZERO.copy(
         receivableTotal = BigDecimal("10"),
         paymentTotal = BigDecimal(paymentTotal),
@@ -141,6 +149,9 @@ class SaleSessionUiOptionsBuilderTest {
     private fun payment(voidedReason: String?) = SaleSessionPayment(
         SessionIdentity.mintFreshIdentity(), UUID.randomUUID(), BigDecimal.ONE, null, null, voidedReason
     )
+
+    private fun savedPayment(voidedReason: String?) =
+        payment(voidedReason).copy(identity = SessionIdentity.persisted(UUID.randomUUID()))
 
     private fun line() = SaleSessionLine(
         identity = SessionIdentity.mintFreshIdentity(),

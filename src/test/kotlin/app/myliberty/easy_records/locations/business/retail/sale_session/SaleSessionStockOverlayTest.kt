@@ -1,14 +1,14 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session
 
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.PendingConsolidation
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionHeader
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionKind
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLine
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionTotals
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SessionIdentity
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.StockHeldBySales
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.PendingConsolidation
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionHeader
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionKind
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionLine
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionTotals
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.StockHeldBySales
 import app.myliberty.easy_records.locations.business.retail.stock.api.availability.StockAvailability
 import app.myliberty.easy_records.locations.business.retail.stock.api.availability.StockAvailabilityFetcher
 import app.myliberty.easy_records.locations.business.retail.stock_reservation.api.ProductReservations

@@ -6,19 +6,15 @@ import app.myliberty.easy_records.configuration.session.SessionContext
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionBuilder
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionStore
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionHeader
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Assertions.assertThrows
-import org.junit.jupiter.api.Assertions.assertTrue
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionHeader
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.mockito.Mockito.doThrow
+import org.mockito.InOrder
+import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
-import org.mockito.Mockito.verifyNoInteractions
-import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.UUID
 
 class ConsolidationSessionCleanupTest {
@@ -36,53 +32,30 @@ class ConsolidationSessionCleanupTest {
                 location = LocationSession(id = UUID.randomUUID(), schemaName = "loc-1"),
             )
         )
-        TransactionSynchronizationManager.initSynchronization()
-    }
-
-    @AfterEach
-    fun clearTransactionSynchronization() {
-        TransactionSynchronizationManager.clearSynchronization()
     }
 
     private fun newSession(): SaleSession = SaleSessionBuilder(UUID.randomUUID())
         .withHeader(SaleSessionHeader(null, UUID.randomUUID(), null, null, null))
         .build()
 
-    private fun commit() = TransactionSynchronizationManager.getSynchronizations().forEach { it.afterCommit() }
-
     @Test
-    fun `nothing is touched before the commit, and the replaced sessions go after it`() {
+    fun `the pending session is deleted before the new session is saved`() {
         val newSession = newSession()
-        consolidationSessionCleanup.replaceAfterCommit(newSession, emptyList(), pendingSessionId)
 
-        verifyNoInteractions(saleSessionStore)
-        commit()
+        consolidationSessionCleanup.replace(newSession, emptyList(), pendingSessionId)
 
-        verify(saleSessionStore).save(newSession)
-        verify(saleSessionStore).delete(pendingSessionId)
+        val callOrder: InOrder = inOrder(saleSessionStore)
+        callOrder.verify(saleSessionStore).delete(pendingSessionId)
+        callOrder.verify(saleSessionStore).save(newSession)
     }
 
     @Test
-    fun `a failed save after the commit says the sales were consolidated and where to find the draft`() {
+    fun `without a pending session only the new session is saved`() {
         val newSession = newSession()
-        doThrow(IllegalStateException("redis down")).`when`(saleSessionStore).save(newSession)
-        consolidationSessionCleanup.replaceAfterCommit(newSession, emptyList(), pendingSessionId)
 
-        val refusal = assertThrows(LibertyGenericException::class.java) { commit() }
-
-        assertTrue(refusal.message.contains("The sales were consolidated"))
-        assertTrue(refusal.message.contains("sales grid"))
-        verify(saleSessionStore).delete(pendingSessionId)
-    }
-
-    @Test
-    fun `a failed delete of a replaced session is only logged`() {
-        val newSession = newSession()
-        doThrow(IllegalStateException("redis down")).`when`(saleSessionStore).delete(pendingSessionId)
-        consolidationSessionCleanup.replaceAfterCommit(newSession, emptyList(), pendingSessionId)
-
-        commit()
+        consolidationSessionCleanup.replace(newSession, emptyList(), null)
 
         verify(saleSessionStore).save(newSession)
+        verify(saleSessionStore, never()).delete(pendingSessionId)
     }
 }

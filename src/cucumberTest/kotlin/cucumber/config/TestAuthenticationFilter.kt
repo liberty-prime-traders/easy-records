@@ -25,6 +25,8 @@ class TestAuthenticationFilter : OncePerRequestFilter() {
 
   private fun mapTokenToUserId(token: String?): UUID? {
     if (token.isNullOrBlank() || token == "null") return null
+    val isUserIdToken = token.startsWith(TestConstants.Tokens.USER_ID_PREFIX)
+    if (isUserIdToken) return UUID.fromString(token.removePrefix(TestConstants.Tokens.USER_ID_PREFIX))
     return when (token) {
       TestConstants.Tokens.PLATFORM_ADMIN -> TestUserRegistry.platformAdminUserId
       TestConstants.Tokens.ORG_USER -> TestUserRegistry.organizationUserId

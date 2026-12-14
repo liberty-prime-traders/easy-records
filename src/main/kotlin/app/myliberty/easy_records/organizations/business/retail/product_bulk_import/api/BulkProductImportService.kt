@@ -6,6 +6,7 @@ import app.myliberty.easy_records.organizations.business.retail.product.api.Orga
 import app.myliberty.easy_records.organizations.business.retail.product_bulk_import.BulkProductImportValidator
 import app.myliberty.easy_records.organizations.business.retail.product_category.api.ProductCategoryInsertDto
 import app.myliberty.easy_records.organizations.business.retail.product_category.api.ProductCategoryService
+import app.myliberty.easy_records.organizations.business.retail.product_group.api.ProductGroupDataFetcher
 import app.myliberty.easy_records.organizations.business.retail.product_group.api.ProductGroupInsertDto
 import app.myliberty.easy_records.organizations.business.retail.product_group.api.ProductGroupService
 import app.myliberty.easy_records.organizations.business.retail.unitvalue.api.UnitValueFetcher
@@ -20,6 +21,7 @@ class BulkProductImportService(
     private val bulkProductImportValidator: BulkProductImportValidator,
     private val productCategoryService: ProductCategoryService,
     private val productGroupService: ProductGroupService,
+    private val productGroupDataFetcher: ProductGroupDataFetcher,
     private val organizationProductService: OrganizationProductService,
     private val unitValueFetcher: UnitValueFetcher
 ) {
@@ -53,7 +55,7 @@ class BulkProductImportService(
         productGroups: List<ProductGroupBulkInsertDto>,
         categoryIdByNormalizedName: Map<String, UUID>
     ): Map<String, UUID> {
-        val groupIdByNormalizedName = productGroupService.getAllGroupDtos()
+        val groupIdByNormalizedName = productGroupDataFetcher.getAllGroupDtos()
             .associateTo(mutableMapOf()) { StringUtils.alphanumericKey(it.groupName) to it.id }
 
         val newProductGroups = productGroups.filter {

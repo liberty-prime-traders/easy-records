@@ -6,10 +6,10 @@ import app.myliberty.easy_records.locations.business.retail.location_product.api
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleDataFetcher
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleVoidInfoDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionKind
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionResponseDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionSummaryDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionKind
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionResponseDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionSummaryDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.PendingConsolidationAssessment
 import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.PendingConsolidationAssessor
 import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.api.AdjustmentDirection

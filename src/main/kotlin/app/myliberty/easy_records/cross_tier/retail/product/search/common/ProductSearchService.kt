@@ -17,17 +17,17 @@ abstract class ProductSearchService<DTO>(
   protected abstract fun countAllProducts(): Long
   protected abstract fun findAllProducts(parameters: ProductSearchParameters): List<DTO>
 
-  open fun searchWithParameters(pageRequest: PageRequest<ProductSearchParameters, String>): PageResponse<DTO, String> {
+  open fun searchWithParameters(
+    requestedPage: PageRequest<ProductSearchParameters, String>
+  ): PageResponse<DTO, String> {
+    val sanitizedParameters = requestedPage.parameters.withSanitizedBarcodeValues()
 
     if (shouldUseClientSideFiltering()) {
-      return loadAllProductsForClientFiltering(pageRequest.parameters)
+      return loadAllProductsForClientFiltering(sanitizedParameters)
     }
 
-    ProductSearchValidator.validateArraySizes(
-      pageRequest.parameters.categoryIds,
-      pageRequest.parameters.statusList,
-      pageRequest.parameters.tagIds
-    )
+    validateArraySizes(sanitizedParameters)
+    val pageRequest = requestedPage.copy(parameters = sanitizedParameters)
     val searchText = pageRequest.parameters.searchText
 
     if (searchText.isNullOrBlank()) {
@@ -38,6 +38,15 @@ abstract class ProductSearchService<DTO>(
       searchText = searchText,
       pageRequest = pageRequest,
       fetcher = fetcher
+    )
+  }
+
+  private fun validateArraySizes(productSearchParameters: ProductSearchParameters) {
+    ProductSearchValidator.validateArraySizes(
+      productSearchParameters.categoryIds,
+      productSearchParameters.statusList,
+      productSearchParameters.tagIds,
+      productSearchParameters.barcodeValues
     )
   }
 
@@ -55,12 +64,9 @@ abstract class ProductSearchService<DTO>(
   }
 
   open fun generateFormattedQuery(pageRequest: PageRequest<ProductSearchParameters, String>): String {
-    ProductSearchValidator.validateArraySizes(
-      pageRequest.parameters.categoryIds,
-      pageRequest.parameters.statusList,
-      pageRequest.parameters.tagIds
-    )
-    val sqlQuery = queryBuilder(pageRequest.parameters, pageRequest.previousCursor)
+    val sanitizedParameters = pageRequest.parameters.withSanitizedBarcodeValues()
+    validateArraySizes(sanitizedParameters)
+    val sqlQuery = queryBuilder(sanitizedParameters, pageRequest.previousCursor)
     return QueryFormatter.formatQueryWithParameters(sqlQuery, pageRequest.requestedSize, QueryParameterNames.PAGE_SIZE)
   }
 }

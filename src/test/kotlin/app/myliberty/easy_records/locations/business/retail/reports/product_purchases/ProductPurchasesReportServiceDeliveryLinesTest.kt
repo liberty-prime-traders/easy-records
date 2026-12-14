@@ -8,7 +8,7 @@ import app.myliberty.easy_records.locations.business.retail.purchase.api.deliver
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactDto
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactIdentity
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactService
-import app.myliberty.easy_records.organizations.business.retail.product_category.api.ProductCategoryService
+import app.myliberty.easy_records.organizations.business.retail.product_category.api.ProductCategoryDataFetcher
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.QuantityBreakdownFactory
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.UnitConversionGraph
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.UnitConversionGraphFacade
@@ -37,7 +37,7 @@ class ProductPurchasesReportServiceDeliveryLinesTest {
   private val unitConversionGraphFacade = mock(UnitConversionGraphFacade::class.java)
   private val quantityBreakdownFactory = mock(QuantityBreakdownFactory::class.java)
   private val contactService = mock(ContactService::class.java)
-  private val productCategoryService = mock(ProductCategoryService::class.java)
+  private val productCategoryDataFetcher = mock(ProductCategoryDataFetcher::class.java)
 
   private val service = ProductPurchasesReportService(
     productPurchasesReportFetcher,
@@ -45,7 +45,7 @@ class ProductPurchasesReportServiceDeliveryLinesTest {
     unitConversionGraphFacade,
     quantityBreakdownFactory,
     contactService,
-    productCategoryService
+    productCategoryDataFetcher
   )
 
   private val locationProductId = UUID.randomUUID()

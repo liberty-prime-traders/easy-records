@@ -7,7 +7,7 @@ import app.myliberty.easy_records.locations.business.retail.location_product.Loc
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductMapper
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductRepository
 import app.myliberty.easy_records.locations.business.retail.location_product.LocationProductValidator
-import app.myliberty.easy_records.organizations.business.retail.product.api.OrganizationProductService
+import app.myliberty.easy_records.organizations.business.retail.product.api.OrganizationProductDataFetcher
 import app.myliberty.easy_records.organizations.business.retail.product.api.ProductStatus
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.UnitConversionGraphFacade
 import app.myliberty.easy_records.util.business.Money
@@ -23,7 +23,7 @@ class LocationProductService(
     private val locationProductCache: LocationProductCache,
     private val locationProductMapper: LocationProductMapper,
     private val locationProductEnricher: LocationProductEnricher,
-    private val organizationProductService: OrganizationProductService,
+    private val organizationProductDataFetcher: OrganizationProductDataFetcher,
     private val unitConversionGraphFacade: UnitConversionGraphFacade,
 ) {
 
@@ -84,7 +84,9 @@ class LocationProductService(
     }
 
     fun verifyOrgProductIsActive(orgProductId: UUID) {
-        organizationProductService.verifyProductIsActive(orgProductId)
+        if (!organizationProductDataFetcher.isActiveProduct(orgProductId)) {
+            throw LibertyGenericException("Cannot reactivate location product: organization product is not active")
+        }
     }
 
     private fun convertToResponseDto(locationProductDto: LocationProductDto): LocationProductResponseDto {

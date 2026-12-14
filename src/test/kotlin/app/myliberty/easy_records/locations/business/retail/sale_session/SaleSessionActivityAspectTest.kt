@@ -6,9 +6,9 @@ import app.myliberty.easy_records.locations.business.retail.sale_activity.api.Sa
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionFailureRecorder
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionHeader
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionHeader
 import app.myliberty.easy_records.support.WithDefaultLocationSession
 import org.aspectj.lang.ProceedingJoinPoint
 import org.aspectj.lang.reflect.MethodSignature
@@ -28,8 +28,12 @@ class SaleSessionActivityAspectTest {
 
     private val saleSessionStore = mock(SaleSessionStore::class.java)
     private val saleActivityRecorder = mock(SaleActivityRecorder::class.java)
+    private val passThroughSaleSessionLock = object : SaleSessionLock {
+        override fun <RESULT> withLock(sessionId: UUID, action: () -> RESULT): RESULT = action()
+    }
     private val saleSessionActivityAspect = SaleSessionActivityAspect(
-        SaleSessionFailureRecorder(saleSessionStore, saleActivityRecorder)
+        SaleSessionFailureRecorder(saleSessionStore, saleActivityRecorder),
+        passThroughSaleSessionLock,
     )
     private val removeLineMethod = FakeSessionEndpoint::class.java.getMethod("removeLine", UUID::class.java)
 

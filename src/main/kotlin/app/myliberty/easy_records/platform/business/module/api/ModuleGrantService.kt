@@ -134,7 +134,7 @@ class ModuleGrantService(
     }
 
     private fun activeDependents(organizationId: UUID, module: Module): List<Module> =
-        moduleResolver.grantsOf(organizationId).map { it.module }.filter { module in it.requires }.distinct()
+        moduleResolver.grantsOf(organizationId).map { it.module }.filter { module in it.requires }.distinct().sorted()
 
     private fun grantedModules(organizationId: UUID, locationId: UUID?): Set<Module> =
         if (locationId == null) moduleResolver.organizationModules(organizationId)

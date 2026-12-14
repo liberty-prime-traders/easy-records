@@ -8,8 +8,8 @@ import app.myliberty.easy_records.locations.business.retail.sale_activity.api.Sa
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SucceededSaleActivity
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLine
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionLine
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.QuantityBreakdownFactory
 import app.myliberty.easy_records.util.quantity.ExactQuantity
 import app.myliberty.easy_records.util.quantity.QuantityBreakdown
@@ -99,8 +99,8 @@ class ConsolidationActivityRecorderTest {
         val requestedSaleId = UUID.randomUUID()
         val saleIdNamedByFailure = UUID.randomUUID()
         val failure = SaleFailure(
-            SaleFailureCode.Consolidation.DRAFT_NOT_OPENED,
-            "Could not open the draft",
+            SaleFailureCode.Consolidation.SALE_NOT_CONSOLIDATABLE,
+            "Sale cannot be consolidated",
             saleIds = setOf(saleIdNamedByFailure),
         )
 
@@ -110,7 +110,7 @@ class ConsolidationActivityRecorderTest {
         assertEquals(null, row.context)
         assertEquals(SaleActivityAction.CONSOLIDATION_STARTED, row.action)
         assertEquals(setOf(requestedSaleId, saleIdNamedByFailure), row.involvedSaleIds)
-        assertEquals(SaleFailureCode.Consolidation.DRAFT_NOT_OPENED.code, row.code)
+        assertEquals(SaleFailureCode.Consolidation.SALE_NOT_CONSOLIDATABLE.code, row.code)
     }
 
     @Test

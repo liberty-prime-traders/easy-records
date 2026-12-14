@@ -1,0 +1,114 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-sale-payment-intent-table
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: sale_payment_intent
+      changes:
+        - createTable:
+            tableName: sale_payment_intent
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  defaultValueComputed: ${uuid_function}
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: sale_payment_intent_id_pk
+
+              - column:
+                  name: reference_number
+                  type: varchar(30)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: sale_payment_intent_reference_number_notnull
+                    unique: true
+                    uniqueConstraintName: uq_sale_payment_intent_reference_number
+
+              - column:
+                  name: sale_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: sale_payment_intent_sale_id_notnull
+
+              - column:
+                  name: session_ref
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: sale_payment_intent_session_ref_notnull
+
+              - column:
+                  name: session_payment_key
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: sale_payment_intent_session_payment_key_notnull
+
+              - column:
+                  name: status
+                  type: varchar(5)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: sale_payment_intent_status_notnull
+
+              - column:
+                  name: amount
+                  type: numeric(19, 4)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: sale_payment_intent_amount_notnull
+
+              - column:
+                  name: payment_method_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: sale_payment_intent_payment_method_id_notnull
+
+              - column:
+                  name: reference
+                  type: text
+
+              - column:
+                  name: payment_date
+                  type: timestamptz
+
+              - column:
+                  name: sale_payment_id
+                  type: uuid
+
+              - column:
+                  name: cancel_reason
+                  type: varchar(5)
+
+              - column:
+                  name: created_by_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: sale_payment_intent_created_by_id_notnull
+
+              - column:
+                  name: created_on
+                  type: timestamptz
+                  defaultValueDate: ${now}
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: sale_payment_intent_created_on_notnull
+
+              - column:
+                  name: resolved_on
+                  type: timestamptz
+
+              - column:
+                  name: resolved_by_id
+                  type: uuid
+      rollback:
+        - dropTable:
+            tableName: sale_payment_intent

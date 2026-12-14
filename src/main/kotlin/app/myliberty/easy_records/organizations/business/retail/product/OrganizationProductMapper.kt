@@ -34,6 +34,7 @@ interface OrganizationProductMapper {
     @Mapping(source = "productGroupId", target = "categoryId", qualifiedBy = [ProductCategoryId::class])
     @Mapping(target = "baseUnit", expression = "java(baseUnit)")
     @Mapping(source = "id", target = "activeTags", qualifiedBy = [ActiveProductTags::class])
+    @Mapping(target = "persistedBarcodes", ignore = true)
     fun toResponseDto(productDto: OrganizationProductDto, @Context baseUnit: String): OrganizationProductResponseDto
 
     @Mapping(source = "createdById", target = "createdBy", qualifiedBy = [CreatorFullName::class])
@@ -41,5 +42,6 @@ interface OrganizationProductMapper {
     @Mapping(source = "productGroupId", target = "categoryId", qualifiedBy = [ProductCategoryId::class])
     @Mapping(target = "baseUnit", expression = "java(baseUnit)")
     @Mapping(target = "activeTags", ignore = true)
+    @Mapping(target = "persistedBarcodes", ignore = true)
     fun toResponseDtoWithoutTags(productDto: OrganizationProductDto, @Context baseUnit: String): OrganizationProductResponseDto
 }

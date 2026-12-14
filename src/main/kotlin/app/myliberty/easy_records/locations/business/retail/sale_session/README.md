@@ -17,7 +17,16 @@ locations/business/retail/sale_session/
 locations/business/retail/sale_session/api/
 ```
 
-Public surface (everything else in this package is internal):
+Public surface (everything else in this package is internal). `api/` is grouped by role:
+
+| Subpackage    | Holds                                                                          |
+|---------------|--------------------------------------------------------------------------------|
+| `api/model`   | The session and its parts: `SaleSession`, header, lines, adjustments, payments, totals, `SessionIdentity` |
+| `api/dto`     | Request and response DTOs                                                       |
+| `api/handler` | The handlers behind the endpoints                                               |
+| `api/commit`  | The draft, confirm and void pipelines                                           |
+| `api/rules`   | `SaleSessionAction`, `SaleSessionRules`, `SaleDiscardAction`                    |
+
 
 | Class                          | Purpose                                                                      |
 |--------------------------------|------------------------------------------------------------------------------|
@@ -26,13 +35,15 @@ Public surface (everything else in this package is internal):
 | `SaleSessionLineHandler`       | Add, update, remove session lines                                            |
 | `SaleSessionAdjustmentHandler` | Add, remove session adjustments                                              |
 | `SaleSessionPaymentHandler`    | Add, remove session payments                                                 |
-| `SaleSessionPersister`         | `saveDraft`, `confirm`, `voidSale` — server-side commit / terminal pipelines |
+| `SaleSessionDraftSaver`        | `saveDraft`, `validateAndSave` — the draft save pipeline                      |
+| `SaleSessionPaymentHandler`    | `add`, `remove` — thin entry; the work lives in the `payment/` package        |
+| `SaleSessionConfirmer`         | `confirm` — the confirm pipeline                                             |
+| `SaleSessionVoider`            | `voidSale` — the discard / void pipeline                                     |
 
 Internal collaborators (do not call from outside `sale_session`):
 
 - `SaleSessionStore` — storage interface; `SaleSessionRedisStore`
-  (`redis-active` profile) or `SaleSessionInMemoryStore` (default —
-  `!redis-active`)
+  (default, `!no-redis`) or `SaleSessionInMemoryStore` (`no-redis` profile)
 - `SaleSessionBuilder` — stamps session id, location, user and timestamps from the request context; the loader
   composes the rest (sale link, header, lines, adjustments, payments, reservation state) onto it
 - `SaleSessionLineChangeApplier` — builds added lines, applies line updates, reconciles the adjustments tied to them,
@@ -190,8 +201,13 @@ CONFIRMED-session payments **short-circuit**: `SaleSessionPaymentHandler.add`
 calls `SalePaymentService.recordPayment` immediately, then folds the persisted
 payment back into the session so the cashier's view stays in sync. There is no
 separate commit step — every CONFIRMED-session payment exists in the DB the
-moment the handler returns. DRAFT sessions still buffer payments (the sale may
-not yet exist) and flush them at `saveDraft` / `confirm`. Removing a persisted
+moment the handler returns. DRAFT sessions buffer payments in the session and post them at `saveDraft` /
+`confirm`. Every buffered payment has a `PENDING` row in `sale_payment_intent` (see that package's README), written
+as soon as it is added. `StagedPaymentPoster.postStagedPayments` is the one place that decides when staged payments
+post: a named customer's post at once, by saving the draft (the first payment on a session with no saved sale saves
+it first, and a customer chosen after walk-in payments were taken posts them the same way). A walk-in draft save never
+posts payments: walk-in payments post only at `confirm`. Reopening a DRAFT sale restores its `PENDING`
+rows as buffered payments. Removing a persisted
 payment from a CONFIRMED session routes through `SalePaymentService.voidPayments`
 with a `voidReason`.
 
@@ -260,12 +276,33 @@ sale-session:open             → SET of sessionId text driving `listOpenSession
 `SaleSessionRedisStore` keeps all three in lockstep on every save / delete.
 `SaleSessionInMemoryStore` is API-equivalent for tests / local dev.
 
+Redis is written after the database commit: `SaleSessionRedisStore` registers its `save` / `delete` as an
+`afterCommit` callback when a transaction is active, so a rolled-back request never reaches the store. A Redis
+failure after the commit surfaces to the caller with the database changes already committed, and the session in
+Redis is then behind the database. The handler's response is built from the in-memory object, not read back.
+
+A session that never learned its first draft exists (the store write failed after the commit) would save a second
+draft on retry. `SaleSessionDraftRecovery` prevents that: for a SALE session with no `saleId`, it looks up a
+successful `DRAFT_SAVED` activity row for the session id and, if one exists, rebuilds the session from that sale
+(keeping the session's own `sessionRef`, creator and creation time). It runs at the start of add-payment and
+save-draft.
+
+Requests on one session are serialised by `SaleSessionLock` (`SaleSessionRedisLock`, key
+`sale-session:lock:{sessionId}`, 30s expiry, 5s wait then `SES10`). `SaleSessionActivityAspect` takes it around
+each `@RecordsSaleActivity` endpoint, outside the handler's transaction, and releases it after the commit and the
+Redis write. A transaction-scoped database lock would release at commit, before the Redis write.
+
 `lastAccessedById` + `lastAccessedAt` update on every mutation
 (`SaleSessionUpdateFinalizer.finalize` → `markTouched`), on
 `SaleSessionHandler.acquireSession` (→ `markVisited`), and on successful
 `saveDraft` (the persister bumps both inside `applySaleSaveResult` before saving).
 `start` short-circuits and `listOpenSessions` are passive — they don't bump
 the timestamp. This is what drives `SaleSessionSummaryDto.activeUser`.
+
+`uiOptions.showActiveUserWarning` is true only when the response is built from a session the caller has not touched:
+every other path stamps the caller before the response is built, so the caller is always the last accessor there.
+That leaves `start` on a sale that already has an open session (the passive short-circuit) as the one path that
+warns, and only while the last access by someone else is under five minutes old.
 
 ---
 
@@ -290,7 +327,7 @@ product gets deactivated).
 
 ### Save Draft (`POST /secured/sale-sessions/{sessionId}/draft`)
 ```
-1. SaleSessionPersister.saveDraft
+1. SaleSessionDraftSaver.saveDraft
 2. `guardAllowed` (`SAVE_DRAFT` / `CONFIRM`), recompute totals, run full structural `validate`
    (`loadAndValidate`, which also runs `guardNoInactiveProducts`)
 3. transform SaleSession → SaleSaveRequest (`SessionToSaveRequestMapper`)
@@ -310,7 +347,7 @@ product gets deactivated).
          - apply line + adjustment totals onto the sale (`SaleTotalsApplier`)
          - append new payments only (`SalePaymentAppender.appendNew`)
          - set `paymentStatus`, save sale
-5. apply outcome to session (`SaleSessionPersister.applySaleSaveResult`):
+5. apply outcome to session (`SaleSaveResultApplier.apply`):
    saleId, version, sync header (`referenceNumber`, `dateSold`, `soldById`
    from the persisted entity), flip transient→id where applicable, copy the
    resolved `paymentDate` onto each new session payment, bump
@@ -320,7 +357,7 @@ product gets deactivated).
 
 ### Confirm (`POST /secured/sale-sessions/{sessionId}/confirm`)
 ```
-1. SaleSessionPersister.confirm
+1. SaleSessionConfirmer.confirm
 2. `guardAllowed` (`SAVE_DRAFT` / `CONFIRM`), recompute totals, run full structural `validate`
    (`loadAndValidate`, which also runs `guardNoInactiveProducts`)
 3. `guardNonEmptyLines`, `guardWalkInFullyCovered`, `guardPaymentsWithinTotal`
@@ -355,7 +392,7 @@ product gets deactivated).
 
 ### Void (`POST /secured/sale-sessions/{sessionId}/void`)
 ```
-1. SaleSessionPersister.voidSale(sessionId, SaleSessionVoidDto(reason))
+1. SaleSessionVoider.voidSale(sessionId, SaleSessionVoidDto(reason))
 2. load session; reject if session has no persisted saleId
 3. delegate to SaleUpdater.voidSale(SaleVoidCreateDto(saleId, reason)):
      - DRAFT  → DISCARDED (clears reservations)
@@ -381,7 +418,7 @@ endpoint — each add is durable when the handler returns.
 The persisters live in `sale/api/` but operate on a `SaleSaveRequest` DTO —
 they do not know about `SaleSession`. The translation `SaleSession →
 SaleSaveRequest` happens through `SessionToSaveRequestMapper`, called from
-`SaleSessionPersister`. This keeps the package boundary intact.
+the session classes (`SaleSessionDraftSaver`, `SaleSessionConfirmer`, `SaleSessionVoider`). This keeps the package boundary intact.
 
 ---
 
@@ -421,7 +458,7 @@ session before finalize.
   existing session instead of minting a new one; the `by-sale` Redis key is the
   source of truth.
 - **Inactive products block commit, not editing.** `SaleSessionValidator.guardNoInactiveProducts` runs in
-  `SaleSessionPersister.loadAndValidate` (`saveDraft` and `confirm`), never in `validate()`: a copied or reloaded
+  `SaleSessionValidator.validatedForSave` (`saveDraft` and `confirm`), never in `validate()`: a copied or reloaded
   session may legitimately hold inactive lines and must stay loadable so the cashier can remove them. Each line
   response carries `productActive` for the UI. The same guard blocks an existing draft whose product was
   deactivated after it was saved.
@@ -495,7 +532,53 @@ decimals (`QuantityLimits`), and a typed price is rejected beyond the money scal
   point produced the state (line update, adjustment add, load-from-DB). It also keeps a percentage adjustment, whose
   base is the gross total, from stacking on an override.
 
-## 10. Where Things Live
+## 10. Barcode Scans
+
+A line request may carry `barcodesToAddOrIncrement`, a list of scans, beside its additions, updates and removals.
+`SaleSessionBarcodeLineFolder` turns each scan into one more unit of the scanned product before the request applies, so the
+scans and the pending edits go through `applyLineChanges` as one change. A client sends scans it held while a request was in
+flight together; a barcode listed twice was scanned twice. A request carrying scans answers 403 `MODULE_NOT_GRANTED` while
+`BARCODE_SCANNING` is not granted, before any barcode is resolved; requests without scans are unaffected. Each barcode is trimmed and resolved by
+`ScannedBarcodeResolver` (`location_product/api`), through `ProductBarcodeDataFetcher` (organization `product_barcode/api`),
+which knows only active barcodes, then to this location's product; the batch resolves in one query per step, and a barcode
+repeated in the list resolves once. At most `MAX_BARCODES_PER_RESOLUTION` distinct barcodes go in one request. Purchases
+resolve scans through the same resolver. Scans fold in list order, and each extra one lands on the first of:
+
+- the update already pending for the product's line: its quantity goes up by one, keeping the unit and price it carries;
+- the product's line itself: an update of its quantity plus one, in the line's own unit, with no `unitPriceOverride`, so
+  the price is unchanged;
+- an addition of the product in the same request: its quantity goes up by one;
+- otherwise, a new addition of one.
+
+So a repeated barcode finds the update or addition its earlier scan made and adds one more to it.
+
+A line removed in the same request stays removed, and the scan starts a fresh line of one.
+
+A refused scan never blocks the rest of the request: the good scans fold and every other change applies. The response
+carries `refusedBarcodes` beside the session: in scan order, each refused barcode once, with its `refusalMessage` and
+`canRegisterBarcode`, the same `RefusedBarcodeDto` a purchase scan returns. The list answers only the request that carried
+the scans; the session keeps no refusals. Each refusal is logged as a failed `LINE_ADDED` with its own code and message:
+`LIN10` (`BARCODE_INVALID`) for a format problem, `LIN11` (`BARCODE_NOT_REGISTERED`) for an unknown or expired barcode,
+`LIN12` (`BARCODE_PRODUCT_NOT_AT_LOCATION`) for a product with no location product here or an inactive one. A request
+whose scans are all refused and that carries no other line change leaves the session's lines and `productsVersion`
+alone. `canRegisterBarcode` is true only for an unregistered barcode the caller may register (`REGISTER_NEW_BARCODE`);
+it is the client's cue to offer registering it to a product, and the client never works the permission out itself.
+Registering is a separate barcode attach call, which enforces the same permission; the client then sends its lines with
+the product added the normal way.
+
+A scan request carries a client-minted `scanBatchId`, and the session keeps the last one it saved as
+`lastProcessedScanBatchId`, refusals or not. A request whose answer was lost may have saved, so the client resends the
+batch under the same id. A request repeating the processed id skips its scans and applies the rest as sent; the client's
+line updates carry absolute quantities, so they are safe to repeat. Its response still carries the batch's refusals,
+since the client never saw the first answer, but they are not logged a second time. Refusals are logged only after the
+session saves, so a request that fails logs none and its retry logs them once. The refusals are resolved again rather
+than stored, so a barcode registered between the two requests is skipped with the batch and reported as nothing; storing
+the first answer's refusals on the session would close that, should it ever matter. A request without a `scanBatchId`
+folds its scans every time. The session keeps one id, so the guard holds while one client writes to the session at a
+time. A second client on the same session (allowed, behind the active-user warning) can overwrite that id, just as its
+save overwrites any other edit made in between.
+
+## 11. Where Things Live
 
 | Topic                           | Class(es)                                                                                                                                                                                                                          |
 |---------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -504,18 +587,19 @@ decimals (`QuantityLimits`), and a typed price is rejected beyond the money scal
 | Storage                         | `SaleSessionStore`, `SaleSessionRedisStore`, `SaleSessionInMemoryStore`                                                                                                                                                            |
 | Validation                      | `SaleSessionValidator`                                                                                                                                                                                                             |
 | Price override reconciliation   | `PriceOverrideReconciler`                                                                                                                                                                                                          |
+| Barcode scans                   | `SaleSessionBarcodeLineFolder`, `FoldedScans` and `RefusedScan`; `ScannedBarcodeResolver`, `ScannedBarcodeResolution` and `RefusedBarcodeDto` (`location_product/api`)                                                                                                                       |
 | Totals                          | `SaleSessionTotalsCalculator`                                                                                                                                                                                                      |
 | Load / mint / copy              | `SaleSessionLoader`, `SaleSessionCopier`, `DomainToSessionMapper`                                                                                                                                                                                       |
 | Line merge (consolidation)      | `consolidation/`: `SaleLineMerger`, `PerProductLinesMerger`, `MergedQuantityCalculator`, `MergedAdjustmentsBuilder`, `MergedPriceOverrideBuilder`, `EffectiveLineTotal` (package `line_merge`)                                                          |
 | Build response/summary          | `SaleSessionAssembler`, `SessionToResponseMapper`                                                                                                                                                                                  |
 | Post-mutation pipeline          | `SaleSessionUpdateFinalizer`                                                                                                                                                                                                       |
-| Session orchestration           | `SaleSessionHandler`, `SaleSession{Header,Line,Adjustment,Payment}Handler`, `SaleSessionPersister`                                                                                                                                 |
+| Session orchestration           | `SaleSessionHandler`, `SaleSession{Header,Line,Adjustment,Payment}Handler`, `SaleSessionDraftSaver`, `SaleSessionConfirmer`, `SaleSessionVoider`                                                                                                                                 |
 | Save primitives (in sale/api)   | `SaleSaveRequest`, `SaleSaveResult`, `DraftSalePersister`, `ConfirmedSalePersister`                                                                                                                                                |
 | Save sub-pieces                 | `SaleLineSync` (sale internal), `SaleSaveFinalizer` (sale internal), `SaleAdjustmentSyncer` (sale_adjustment/api), `SalePaymentAppender` (sale_payment/api, delegates to `SalePaymentWriter`), `SaleTotalsApplier` (sale internal) |
 | Session→SaleSaveRequest mapping | `SessionToSaveRequestMapper`                                                                                                                                                                                                       |
 | REST entry point                | `SaleSessionEndpoint` at `/secured/sale-sessions`                                                                                                                                                                                  |
 
-## 11. Consolidation
+## 12. Consolidation
 
 Consolidating sales has its own package and README: `consolidation/README.md` covers the line merge, the pending
 consolidation session and how sales are selected and generated into one draft. This package supplies what it builds on

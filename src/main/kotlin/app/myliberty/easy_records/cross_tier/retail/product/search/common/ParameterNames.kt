@@ -9,4 +9,5 @@ object ParameterNames {
   const val TAG_IDS = "tagIds"
   const val EXCLUDE_IDS = "excludeIds"
   const val TAG_IDS_COUNT = "tagIdsCount"
+  const val BARCODE_OWNING_ORG_PRODUCT_IDS = "barcodeOwningOrgProductIds"
 }

@@ -101,6 +101,7 @@ class ContainerInitializer : ApplicationContextInitializer<ConfigurableApplicati
       "spring.data.redis.host=${redisContainer.host}",
       "spring.data.redis.port=${redisContainer.getMappedPort(REDIS_INTERNAL_PORT)}",
       "spring.data.redis.database=${CucumberWorker.redisDatabase}",
+      "spring.data.redis.timeout=10s",
       "esr.kafka.namespace=${CucumberWorker.kafkaNamespace}",
       "spring.kafka.bootstrap-servers=${kafka.bootstrapServers}",
       "esr.kafka.enabled=true",

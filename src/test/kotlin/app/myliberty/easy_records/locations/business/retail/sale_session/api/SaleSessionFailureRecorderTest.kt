@@ -10,10 +10,12 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSes
 import app.myliberty.easy_records.support.WithDefaultLocationSession
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import java.util.UUID
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionHeader
 
 @WithDefaultLocationSession
 class SaleSessionFailureRecorderTest {
@@ -86,6 +88,27 @@ class SaleSessionFailureRecorderTest {
             SaleFailureCode.Request.INVALID_BODY,
             "The request body could not be read",
             emptySet(),
+        )
+    }
+
+    @Test
+    fun `a failure to record the failure never replaces the business error the caller is about to report`() {
+        givenSessionLoads()
+        doThrow(IllegalStateException("activity table unavailable"))
+            .`when`(saleActivityRecorder)
+            .recordFailed(activityContext(), SaleActivityAction.LINE_QUANTITY_CHANGED, SaleFailureCode.Sale.NO_LINES, "No lines", emptySet())
+
+        saleSessionFailureRecorder.record(
+            sessionId = sessionId,
+            defaultAction = SaleActivityAction.LINE_QUANTITY_CHANGED,
+            failureAction = null,
+            saleFailureCode = SaleFailureCode.Sale.NO_LINES,
+            failureMessage = "No lines",
+            involvedSaleIds = emptySet(),
+        )
+
+        verify(saleActivityRecorder).recordFailed(
+            activityContext(), SaleActivityAction.LINE_QUANTITY_CHANGED, SaleFailureCode.Sale.NO_LINES, "No lines", emptySet()
         )
     }
 

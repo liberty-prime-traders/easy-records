@@ -4,10 +4,10 @@ import app.myliberty.easy_records.locations.business.retail.sale.api.SaleAdjustm
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleLineSaveRequest
 import app.myliberty.easy_records.locations.business.retail.sale.api.SalePaymentSaveRequest
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleSaveRequest
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionAdjustment
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLine
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionPayment
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionAdjustment
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionLine
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionPayment
 import app.myliberty.easy_records.util.business.mappers.LibertyMapperConfig
 import app.myliberty.easy_records.util.business.mappers.MultilineText
 import org.mapstruct.Mapper

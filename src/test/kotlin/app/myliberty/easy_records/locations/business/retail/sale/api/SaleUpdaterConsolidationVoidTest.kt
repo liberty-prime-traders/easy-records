@@ -20,6 +20,8 @@ import app.myliberty.easy_records.support.WithDefaultOrganizationSession
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityRecorder
+import app.myliberty.easy_records.locations.business.retail.sale_payment_intent.api.SalePaymentIntentCancelReason
+import app.myliberty.easy_records.locations.business.retail.sale_payment_intent.api.SalePaymentIntentService
 import org.mockito.ArgumentMatchers.anyList
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
@@ -41,6 +43,7 @@ class SaleUpdaterConsolidationVoidTest {
     private val saleVoidHandlerForKafka = mock(SaleVoidHandlerForKafka::class.java)
     private val saleVoidRepository = mock(SaleVoidRepository::class.java)
     private val saleTaxFinalizer = mock(SaleTaxFinalizer::class.java)
+    private val salePaymentIntentService = mock(SalePaymentIntentService::class.java)
 
     private val saleUpdater = SaleUpdater(
         saleLocker = saleLocker,
@@ -54,6 +57,7 @@ class SaleUpdaterConsolidationVoidTest {
         saleFiscalPeriodGuard = mock(SaleFiscalPeriodGuard::class.java),
         saleTaxFinalizer = saleTaxFinalizer,
         saleActivityRecorder = mock(SaleActivityRecorder::class.java),
+        salePaymentIntentService = salePaymentIntentService,
     )
 
     private fun sourceSale(
@@ -91,6 +95,17 @@ class SaleUpdaterConsolidationVoidTest {
         assertEquals(SaleStatus.DISCARDED, draftSale.status)
         verify(stockReserver).clearBySales(listOf(sourceSaleId))
         verifyNoInteractions(saleVoidRepository)
+        verify(salePaymentIntentService).cancelPendingForSale(sourceSaleId, SalePaymentIntentCancelReason.SALE_VOIDED)
+    }
+
+    @Test
+    fun `discarding a draft cancels its pending payment intents as voided`() {
+        val draftSale = sourceSale(SaleStatus.DRAFT)
+        `when`(saleLocker.lockAndGetSale(sourceSaleId)).thenReturn(draftSale)
+
+        saleUpdater.voidSale(SaleVoidCreateDto(sourceSaleId, "Customer left"))
+
+        verify(salePaymentIntentService).cancelPendingForSale(sourceSaleId, SalePaymentIntentCancelReason.SALE_VOIDED)
     }
 
     @Test
@@ -140,6 +155,7 @@ class SaleUpdaterConsolidationVoidTest {
         assertEquals(sourceSaleId, saleVoidEntity.saleId)
         assertEquals(SaleStatus.VOIDED, confirmedSale.status)
         verify(saleStockUpdater).restoreStock("SALE0001")
+        verifyNoInteractions(salePaymentIntentService)
     }
 
     @Test

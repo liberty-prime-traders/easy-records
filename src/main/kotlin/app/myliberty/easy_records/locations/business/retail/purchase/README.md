@@ -185,6 +185,17 @@ purchase with open lines falls back to `ORDERED`). Every delivered-total sum cou
 
 ## 4. Purchase Lines
 
+Lines are built on the client until the purchase is saved, so a barcode scan never reaches this package. The client
+holds scans while a lookup is in flight and resolves them together through
+`GET secured/location-products/scan-for-purchase?barcodeValues=` (`LocationProductBarcodeScanner`), one request and one
+query per resolution step however many barcodes it carries. Each distinct barcode is answered on its own: in
+`foundProducts` with the product the way `search-for-purchase` lists it, or in `refusedBarcodes` with the resolver's
+reason (a malformed barcode, an unregistered one, or a product not active at this location) and `canRegisterBarcode`,
+true only for an unregistered barcode the caller may register. A refusal never fails the request, since the lines are
+built locally and the found products still apply. The client adds a line, or one more of it, per scan, so a barcode
+scanned twice adds two. More than `ScannedBarcodeResolver.MAX_BARCODES_PER_RESOLUTION` distinct barcodes are refused
+as a whole.
+
 ### Identity & quantities
 
 A `PurchaseLineEntity` belongs to exactly one `PurchaseEntity`. What was ordered is a typed quantity in the line's unit;
@@ -218,10 +229,9 @@ change after `ORDERED`.
    `LocationProductDataFetcher.getStorageUnitsPerUserProvidedUnit`, which rejects a unit whose root differs from the product's storage
    unit. The REST response (`PurchaseLineResponseDto`) keeps its `quantity*` fields (the counters in the ordered unit,
    for display, so they can lose digits) and adds exact `storageQuantity*` fields and breakdown texts.
-2. **`userProvidedQuantityOrdered` must be positive** on create and on additions during an update, with at most 2 decimals
-   (`PurchaseLineCreateDto` holds it as a `PositiveUserProvidedQuantity`, so it fails when the request binds). On `linesToUpdate`
-   `PurchaseLineUpdateDto` holds a `UserProvidedQuantity`, which allows zero
-   because zero is the delete signal and rejects a negative — see Update DTO contract below.
+2. **`userProvidedQuantityOrdered` must be positive** on create and on every added or updated line, with at most 2 decimals.
+   `PurchaseLineCreateDto` and `PurchaseLineUpdateDto` both hold it as a `PositiveUserProvidedQuantity`, so zero or a
+   negative fails when the request binds. A line is removed through `linesToRemove` — see Update DTO contract below.
 3. **No duplicate products** in the same purchase
    (`PurchaseValidator.guardNoDuplicateProducts`). Checked at create and
    after the merged update set in both `updateDraft` and
@@ -253,12 +263,12 @@ change after `ORDERED`.
 - `linesToAdd`: new lines (same shape as create). Product must be
   active. Quantity must be strictly positive.
 - `linesToUpdate`: existing line ids with new `quantityOrdered` /
-  `unitId` / `unitCost`. There is **no separate `linesToRemove`** field
-  — `PurchaseLinesResolver.computeUpdates` treats a `quantityOrdered` of
-  exactly zero as a delete signal and routes the line into `toDelete`.
-  Negative quantities are rejected when the request binds (`UserProvidedQuantity`).
-- A line id that is not in the purchase is silently skipped by
-  `existingLinesById[lineDto.id] ?: continue`. The UI passes server-issued
+  `unitId` / `unitCost`. The quantity must be positive.
+- `linesToRemove`: existing line ids to delete; `PurchaseLinesResolver` routes them into `toDelete`.
+  **A removal wins over an update of the same line**, as sale session `removals` do: the update is dropped
+  and never touches the entity, so a line the buyer edited and then deleted is deleted.
+- A line id that is not in the purchase is silently skipped, whether it is updated
+  (`existingLinesById[lineDto.id] ?: continue`) or removed. The UI passes server-issued
   GUIDs through, so a "typo" isn't a real failure mode — but be aware
   that a stale id (e.g. a line that was deleted by another tab) simply
   no-ops rather than throwing.
@@ -686,9 +696,6 @@ Add new guards as early as the data they need is in scope.
 - **No product-active guard on delivery.** Active status is checked on
   the purchase-creation side; once ordered, deliveries against an
   inactivated product are still accepted by design (see §5).
-- **`PurchaseUpdateDto` has no `linesToRemove`.** Send
-  `quantityOrdered = 0` in `linesToUpdate` to delete a line. This is a
-  deliberate departure from the sale package.
 - **No fiscal-period guard on order creation.** Only deliveries and supplier
   payments (record and void) enforce fiscal periods. If you need order-time fiscal enforcement, add it
   consciously — there's no precedent in this package.
@@ -724,8 +731,8 @@ Add new guards as early as the data they need is in scope.
   + entity in one call).
 - Purchase must be `DRAFT`.
 - Applies header edits via `applyDraftUpdate`.
-- Detangles line changes via `PurchaseLinesResolver` (zero-qty rows are
-  deletes).
+- Detangles line changes via `PurchaseLinesResolver` (`linesToRemove` are
+  deletes, and win over an update of the same line).
 - Rejects duplicate products on the resulting set.
 
 ### `PurchaseService.createOrder(PurchaseCreateDto)`

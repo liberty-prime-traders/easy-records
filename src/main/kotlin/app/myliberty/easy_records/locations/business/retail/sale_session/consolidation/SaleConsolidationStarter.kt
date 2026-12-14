@@ -6,10 +6,10 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSes
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionUpdateFinalizer
 import app.myliberty.easy_records.locations.business.retail.sale_session.consolidation.line_merge.OrderLevelAdjustmentsCombiner
 import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocationSchema
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.ConsolidationSourceSale
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.PendingConsolidation
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.ConsolidationSourceSale
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.PendingConsolidation
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleActivityContext
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionResponseDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionResponseDto
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Propagation
 import java.util.UUID

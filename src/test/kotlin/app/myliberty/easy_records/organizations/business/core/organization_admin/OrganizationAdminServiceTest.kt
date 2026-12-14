@@ -1,6 +1,7 @@
 package app.myliberty.easy_records.organizations.business.core.organization_admin
 
 import app.myliberty.easy_records.organizations.business.core.organization_admin.api.OrganizationAdminService
+import app.myliberty.easy_records.organizations.business.core.organization_user.api.OrganizationUserService
 import app.myliberty.easy_records.platform.business.sysuser.api.SysUserService
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -17,6 +18,7 @@ class OrganizationAdminServiceTest {
     private val organizationAdminService = OrganizationAdminService(
         mock(OrganizationAdminMapper::class.java),
         organizationAdminCache,
+        mock(OrganizationUserService::class.java),
         sysUserService,
     )
 

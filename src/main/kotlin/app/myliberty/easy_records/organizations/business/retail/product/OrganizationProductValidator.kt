@@ -2,7 +2,7 @@ package app.myliberty.easy_records.organizations.business.retail.product
 
 import app.myliberty.easy_records.organizations.business.retail.product.api.OrganizationProductInsertDto
 import app.myliberty.easy_records.organizations.business.retail.product.api.OrganizationProductUpdateDto
-import app.myliberty.easy_records.organizations.business.retail.product_group.api.ProductGroupService
+import app.myliberty.easy_records.organizations.business.retail.product_group.api.ProductGroupDataFetcher
 import app.myliberty.easy_records.organizations.business.retail.unitvalue.api.UnitValueFetcher
 import app.myliberty.easy_records.util.business.StringUtils
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
@@ -12,7 +12,7 @@ import java.util.UUID
 @Component
 class OrganizationProductValidator(
     private val organizationProductRepository: OrganizationProductRepository,
-    private val productGroupService: ProductGroupService,
+    private val productGroupDataFetcher: ProductGroupDataFetcher,
     private val unitValueFetcher: UnitValueFetcher
 ) {
 
@@ -46,7 +46,7 @@ class OrganizationProductValidator(
     }
 
     private fun requireProductGroupExists(productGroupId: UUID) {
-        if (productGroupService.getAllGroupDtos().none { it.id == productGroupId }) {
+        if (productGroupDataFetcher.getAllGroupDtos().none { it.id == productGroupId }) {
             throw LibertyGenericException(PRODUCT_GROUP_DOES_NOT_EXIST)
         }
     }

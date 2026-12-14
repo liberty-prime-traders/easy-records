@@ -14,4 +14,7 @@ data class SaleSaveResult(
     val saleLineIdsByClientKey: Map<UUID, UUID>,
     val saleAdjustmentIdsByClientKey: Map<UUID, UUID>,
     val persistedSalePaymentsByClientKey: Map<UUID, PersistedSalePayment>,
-)
+) {
+    val postedSalePaymentIdsByClientKey: Map<UUID, UUID>
+        get() = persistedSalePaymentsByClientKey.mapValues { (_, persistedSalePayment) -> persistedSalePayment.id }
+}

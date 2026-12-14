@@ -38,6 +38,31 @@ class ProductSearchValidatorTest {
   }
 
   @Test
+  fun `accepts 20 barcodes and rejects a 21st`() {
+    val twentyBarcodeValues = (1..20).map { barcodeNumber -> "barcode-$barcodeNumber" }
+
+    assertDoesNotThrow {
+      ProductSearchValidator.validateArraySizes(
+        emptySet<UUID>(), setOf(ProductStatus.ACTIVE), null, twentyBarcodeValues
+      )
+    }
+    val exception = assertThrows<LibertyGenericException> {
+      ProductSearchValidator.validateArraySizes(
+        emptySet<UUID>(), setOf(ProductStatus.ACTIVE), null, twentyBarcodeValues + "barcode-21"
+      )
+    }
+    assertEquals("barcodeValues exceeds maximum size of 20", exception.message)
+  }
+
+  @Test
+  fun `blank and repeated barcodes are dropped before searching`() {
+    val productSearchParameters =
+      ProductSearchParameters(barcodeValues = listOf(" 4006381333931 ", "", "4006381333931"))
+
+    assertEquals(listOf("4006381333931"), productSearchParameters.withSanitizedBarcodeValues().barcodeValues)
+  }
+
+  @Test
   fun `rejects tagIds exceeding 50`() {
     val params = ProductSearchParameters(
       tagIds = (1..51).map { UUID.randomUUID() }.toSet()

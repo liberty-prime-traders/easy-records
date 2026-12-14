@@ -4,16 +4,16 @@ import app.myliberty.easy_records.locations.business.retail.location_product.api
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleHeaderDto
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
 import app.myliberty.easy_records.locations.business.retail.sale_adjustment.api.PriceAdjustmentMethod
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.PendingConsolidation
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionAction
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionAdjustment
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionHeader
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionKind
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionLine
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionPayment
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionTotals
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.PendingConsolidation
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.rules.SaleSessionAction
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionAdjustment
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionHeader
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionKind
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionLine
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionPayment
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionTotals
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.api.AdjustmentDirection
 import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.api.AdjustmentReasonService
 import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.api.SystemAdjustmentReason
@@ -348,6 +348,25 @@ class SaleSessionValidatorTest {
     }
 
     @Test
+    fun `a payment is refused on a fully paid sale and on a voided sale, and accepted while an amount is owing`() {
+        val owingTotals = SaleSessionTotals.ZERO.copy(receivableTotal = BigDecimal("30.00"), paymentTotal = BigDecimal("10.00"))
+        val owingDraft = saleSession(emptyList()).copy(totals = owingTotals)
+        saleSessionValidator.canAddPayments(owingDraft)
+
+        val fullyPaid = owingDraft.copy(totals = owingTotals.copy(paymentTotal = BigDecimal("30.00")))
+        val fullyPaidRefusal = assertThrows(LibertyGenericException::class.java) {
+            saleSessionValidator.canAddPayments(fullyPaid)
+        }
+        assertEquals("Cannot add a payment because the sale is DRAFT", fullyPaidRefusal.message)
+
+        val voided = owingDraft.copy(originalStatus = SaleStatus.VOIDED)
+        val voidedRefusal = assertThrows(LibertyGenericException::class.java) {
+            saleSessionValidator.canAddPayments(voided)
+        }
+        assertTrue(voidedRefusal.message.contains("VOIDED"))
+    }
+
+    @Test
     fun `a line with a price override refuses another adjustment on the same line but not on another line`() {
         val overriddenLine = saleSessionLine(BigDecimal("10.00"))
         val otherLine = saleSessionLine(BigDecimal("10.00"))
@@ -428,6 +447,33 @@ class SaleSessionValidatorTest {
         note = null,
         approvedById = null
     )
+
+    @Test
+    fun `the customer cannot change once a payment is saved, voided or not, but can while payments are only staged`() {
+        val withSavedPayment = saleSession(emptyList()).copy(salePayments = listOf(savedPayment(null)))
+        val withVoidedPayment = saleSession(emptyList()).copy(salePayments = listOf(savedPayment("Mistake")))
+        val withStagedPayment = saleSession(emptyList()).copy(salePayments = listOf(salePayment(null)))
+        val withoutPayments = saleSession(emptyList())
+
+        listOf(withSavedPayment, withVoidedPayment).forEach { paidSession ->
+            assertThrows(LibertyGenericException::class.java) {
+                saleSessionValidator.guardContactUnchangedWhilePaid(paidSession, UUID.randomUUID())
+            }
+            assertThrows(LibertyGenericException::class.java) {
+                saleSessionValidator.guardContactUnchangedWhilePaid(paidSession, SystemContact.WALK_IN.id)
+            }
+            saleSessionValidator.guardContactUnchangedWhilePaid(paidSession, paidSession.header.contactId)
+        }
+        saleSessionValidator.guardContactUnchangedWhilePaid(withStagedPayment, UUID.randomUUID())
+        saleSessionValidator.guardContactUnchangedWhilePaid(withoutPayments, UUID.randomUUID())
+    }
+
+    private fun salePayment(voidedReason: String?) = SaleSessionPayment(
+        SessionIdentity.mintFreshIdentity(), UUID.randomUUID(), BigDecimal.ONE, null, null, voidedReason
+    )
+
+    private fun savedPayment(voidedReason: String?) =
+        salePayment(voidedReason).copy(identity = SessionIdentity.persisted(UUID.randomUUID()))
 
     private fun saleSession(saleSessionLines: List<SaleSessionLine>, saleSessionAdjustments: List<SaleSessionAdjustment> = emptyList()) =
         SaleSession(

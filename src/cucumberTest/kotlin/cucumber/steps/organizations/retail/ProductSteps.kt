@@ -26,6 +26,8 @@ class ProductSteps(
 
   @Given("a product named {string} exists")
   fun createNamedProduct(name: String) {
-    injectContext.store(OrganizationRetailKey.PRODUCT, productFixtureBuilder.createNamed(name))
+    val orgProductId = productFixtureBuilder.createNamed(name)
+    injectContext.store(OrganizationRetailKey.PRODUCT, orgProductId)
+    injectContext.storeNamed(OrganizationRetailKey.PRODUCT, name, orgProductId)
   }
 }

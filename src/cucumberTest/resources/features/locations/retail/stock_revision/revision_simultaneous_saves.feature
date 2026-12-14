@@ -18,6 +18,7 @@ Feature: Two people saving the same revision at the same moment
     And a delivery is recorded on the purchase with lines:
       | product                 | quantity | unit cost | line |
       | {{purchaseLineId:Milk}} | 10       | 5.00      | Milk |
+    And the location product named "Milk" should have "10" on hand
 
   Scenario: One save is written and the other is refused as already changed
     When I POST to /secured/deliveries/line-revisions twice at the same time with payload:

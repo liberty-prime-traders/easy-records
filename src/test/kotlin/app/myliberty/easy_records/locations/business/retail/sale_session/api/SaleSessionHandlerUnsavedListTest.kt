@@ -15,6 +15,13 @@ import app.myliberty.easy_records.organizations.business.core.contact.api.Contac
 import org.mockito.Mockito.mock
 import java.time.OffsetDateTime
 import java.util.UUID
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionSummaryDto
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.handler.SaleSessionHandler
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.PendingConsolidation
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionHeader
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionKind
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionTotals
 
 class SaleSessionHandlerUnsavedListTest {
 

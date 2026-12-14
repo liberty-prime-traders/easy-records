@@ -10,12 +10,13 @@ class SaleFailure(
     val saleIds: Set<UUID> = emptySet(),
     val action: SaleActivityAction? = null,
     statusCode: HttpStatus = HttpStatus.BAD_REQUEST,
-) : LibertyGenericException(message, null, statusCode) {
+    payload: Any? = null,
+) : LibertyGenericException(message, payload, statusCode) {
 
     fun withActionIfUnset(saleActivityAction: SaleActivityAction): SaleFailure =
         if (action != null) {
             this
         } else {
-            SaleFailure(code, message, saleIds, saleActivityAction, HttpStatus.valueOf(statusCode.value()))
+            SaleFailure(code, message, saleIds, saleActivityAction, HttpStatus.valueOf(statusCode.value()), payload)
         }
 }

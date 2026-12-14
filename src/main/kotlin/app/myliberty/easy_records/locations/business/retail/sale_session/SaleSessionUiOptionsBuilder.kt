@@ -1,12 +1,12 @@
 package app.myliberty.easy_records.locations.business.retail.sale_session
 
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleStatus
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleDiscardAction
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSession
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionAction
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionKind
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionRules
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.SaleSessionUiOptions
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.rules.SaleDiscardAction
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSession
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.rules.SaleSessionAction
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SaleSessionKind
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.rules.SaleSessionRules
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionUiOptions
 import java.util.UUID
 
 object SaleSessionUiOptionsBuilder {
@@ -23,7 +23,8 @@ object SaleSessionUiOptionsBuilder {
         return SaleSessionUiOptions(
             canAddLines = saleSession.allows(SaleSessionAction.ADD_LINE),
             canEditLines = saleSession.allows(SaleSessionAction.EDIT_LINES),
-            canChangeContact = saleSession.allows(SaleSessionAction.UPDATE_CONTACT),
+            canChangeContact = saleSession.allows(SaleSessionAction.UPDATE_CONTACT) &&
+                !saleSession.contactIsLockedByPayments(),
             canSaveDraft = canSaveDraft,
             canConfirm = canConfirm,
             saveDraftBlockers = if (canSaveDraft) inactiveProductBlockers else emptyList(),

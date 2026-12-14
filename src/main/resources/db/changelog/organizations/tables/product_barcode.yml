@@ -1,0 +1,66 @@
+databaseChangeLog:
+  - changeSet:
+      id: 'create-product-barcode-table'
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: product_barcode
+      changes:
+        - createTable:
+            tableName: product_barcode
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  defaultValueComputed: ${uuid_function}
+                  constraints:
+                    primaryKey: true
+
+              - column:
+                  name: product_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: product_barcode_product_id_notnull
+
+              - column:
+                  name: barcode_value
+                  type: varchar(14)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: product_barcode_barcode_value_notnull
+
+              - column:
+                  name: barcode_type
+                  type: varchar(5)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: product_barcode_barcode_type_notnull
+
+              - column:
+                  name: end_on
+                  type: timestamptz
+
+              - column:
+                  name: created_by_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: product_barcode_created_by_id_notnull
+
+              - column:
+                  name: created_on
+                  type: timestamptz
+                  defaultValueDate: ${now}
+
+              - column:
+                  name: reference_number
+                  type: varchar(30)
+                  constraints:
+                    unique: true
+                    uniqueConstraintName: uq_product_barcode_reference_number
+                    nullable: false
+                    notNullConstraintName: product_barcode_reference_number_not_null

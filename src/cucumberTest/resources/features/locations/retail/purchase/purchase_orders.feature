@@ -69,7 +69,7 @@ Feature: Ordering from a supplier
     And StockEntry table should have no records in database
     And no other account should have a balance
 
-  Scenario: A draft line set to quantity 0 is removed and the other line stays
+  Scenario: A removed draft line is deleted and the other line stays
     Given a draft purchase from "{{supplierId:Acme Dairy}}" with lines:
       | product                     | quantity | unit cost |
       | {{locationProductId:Milk}}  | 10       | 5.00      |
@@ -78,14 +78,7 @@ Feature: Ordering from a supplier
       """json
       {
         "id": "{{purchaseId}}",
-        "linesToUpdate": [
-          {
-            "id": "{{purchaseLineId:Milk}}",
-            "quantityOrdered": 0,
-            "unitId": "{{unitValue}}",
-            "unitCost": 5.00
-          }
-        ]
+        "linesToRemove": ["{{purchaseLineId:Milk}}"]
       }
       """
     Then the response status should be 200
@@ -103,6 +96,53 @@ Feature: Ordering from a supplier
       """json
       [{"locationProductId": "{{locationProductId:Bread}}", "userProvidedQuantityOrdered": 12, "unitCost": 2.5}]
       """
+
+  Scenario: A draft line updated to quantity 0 is refused and the line stays
+    Given a draft purchase from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost |
+      | {{locationProductId:Milk}} | 10       | 5.00      |
+    When I PUT to /secured/purchases/draft with payload:
+      """json
+      {
+        "id": "{{purchaseId}}",
+        "linesToUpdate": [
+          {
+            "id": "{{purchaseLineId:Milk}}",
+            "quantityOrdered": 0,
+            "unitId": "{{unitValue}}",
+            "unitCost": 5.00
+          }
+        ]
+      }
+      """
+    Then the response status should be 400
+    And the response error message should be "Quantity must be greater than zero"
+    And PurchaseLine table should contain exactly these records:
+      """json
+      [{"locationProductId": "{{locationProductId:Milk}}", "userProvidedQuantityOrdered": 10, "unitCost": 5}]
+      """
+
+  Scenario: A draft line both updated and removed is deleted
+    Given a draft purchase from "{{supplierId:Acme Dairy}}" with lines:
+      | product                    | quantity | unit cost |
+      | {{locationProductId:Milk}} | 10       | 5.00      |
+    When I PUT to /secured/purchases/draft with payload:
+      """json
+      {
+        "id": "{{purchaseId}}",
+        "linesToUpdate": [
+          {
+            "id": "{{purchaseLineId:Milk}}",
+            "quantityOrdered": 4,
+            "unitId": "{{unitValue}}",
+            "unitCost": 5.00
+          }
+        ],
+        "linesToRemove": ["{{purchaseLineId:Milk}}"]
+      }
+      """
+    Then the response status should be 200
+    And PurchaseLine table should have no records in database
 
   Scenario: A line added to a saved draft joins the existing line
     Given a draft purchase from "{{supplierId:Acme Dairy}}" with lines:

@@ -1,6 +1,8 @@
 package app.myliberty.easy_records.organizations.business.retail.unitconversion
 
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
+import com.github.benmanes.caffeine.cache.Cache
+import com.github.benmanes.caffeine.cache.Caffeine
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.ConversionTargetDto
 import app.myliberty.easy_records.organizations.business.retail.unitconversion.api.UnitConversionGraph
 import app.myliberty.easy_records.organizations.business.retail.unitgroup.api.UnitGroupDataFetcher
@@ -13,7 +15,6 @@ import app.myliberty.easy_records.util.quantity.BreakdownUnit
 import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
-import java.util.concurrent.ConcurrentHashMap
 
 @Component
 class UnitConversionGraphBuilder(
@@ -21,11 +22,11 @@ class UnitConversionGraphBuilder(
     private val unitGroupDataFetcher: UnitGroupDataFetcher
 ) {
 
-    private val cache = ConcurrentHashMap<String, UnitConversionGraph>()
+    private val cache: Cache<String, UnitConversionGraph> = Caffeine.newBuilder().build()
 
     fun getOrLoad(): UnitConversionGraph {
         val orgSchema = SessionContextProvider.getOrganizationSchema()
-        return cache.getOrPut(orgSchema) { buildGraph() }
+        return cache.get(orgSchema) { buildGraph() }
     }
 
     // Evicts immediately so reads in the writing transaction see their own changes,
@@ -33,11 +34,11 @@ class UnitConversionGraphBuilder(
     // and a rolled-back transaction would cache rows that never existed
     fun invalidate() {
         val orgSchema = SessionContextProvider.getOrganizationSchema()
-        cache.remove(orgSchema)
+        cache.invalidate(orgSchema)
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
                 override fun afterCompletion(status: Int) {
-                    cache.remove(orgSchema)
+                    cache.invalidate(orgSchema)
                 }
             })
         }

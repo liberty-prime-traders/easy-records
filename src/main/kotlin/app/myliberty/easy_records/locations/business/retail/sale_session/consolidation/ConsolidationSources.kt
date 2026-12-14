@@ -3,7 +3,7 @@ package app.myliberty.easy_records.locations.business.retail.sale_session.consol
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleDataFetcher
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleHeaderDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionValidator
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.ConsolidationSourceSale
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.ConsolidationSourceSale
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailure
 import app.myliberty.easy_records.locations.business.retail.sale_activity.api.SaleFailureCode
 import org.springframework.stereotype.Component
