@@ -1,0 +1,59 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-stock-count-line-surplus-cost-table
+      author: adongo
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: stock_count_line_surplus_cost
+      changes:
+        - createTable:
+            tableName: stock_count_line_surplus_cost
+            columns:
+              - column:
+                  name: stock_count_line_reason_id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: unit_cost
+                  type: numeric(28,10)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_surplus_cost_unit_cost_notnull
+              - column:
+                  name: unit_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_surplus_cost_unit_id_notnull
+              - column:
+                  name: storage_units_per_user_provided_unit
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_surplus_cost_storage_units_per_user_provided_unit_notnull
+              - column:
+                  name: created_by_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_surplus_cost_created_by_id_notnull
+              - column:
+                  name: created_on
+                  type: timestamptz
+                  defaultValueDate: ${now}
+        - addCheckConstraint:
+            tableName: stock_count_line_surplus_cost
+            constraintName: ck_stock_count_line_surplus_cost_unit_cost_nonnegative
+            constraintBody: unit_cost >= 0
+        - addCheckConstraint:
+            tableName: stock_count_line_surplus_cost
+            constraintName: ck_stock_count_line_surplus_cost_storage_units_per_user_provided_unit_positive
+            constraintBody: storage_units_per_user_provided_unit >= 1
+      rollback:
+        - dropTable:
+            tableName: stock_count_line_surplus_cost

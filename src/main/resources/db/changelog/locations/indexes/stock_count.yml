@@ -1,0 +1,51 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-index-stock-count-one-pending
+      author: adongo
+      labels: 2.0.0
+      changes:
+        - sql:
+            sql: create unique index uq_stock_count_one_pending on stock_count ((1)) where status in ('OPN', 'REV', 'CLOS')
+      rollback:
+        - sql:
+            sql: drop index if exists uq_stock_count_one_pending
+  - changeSet:
+      id: create-index-stock-count-line-count-product
+      author: adongo
+      labels: 2.0.0
+      changes:
+        - addUniqueConstraint:
+            tableName: stock_count_line
+            columnNames: stock_count_id, location_product_id
+            constraintName: uq_stock_count_line_count_product
+      rollback:
+        - dropUniqueConstraint:
+            tableName: stock_count_line
+            constraintName: uq_stock_count_line_count_product
+  - changeSet:
+      id: create-index-stock-count-line-review-active
+      author: adongo
+      labels: 2.0.0
+      changes:
+        - sql:
+            sql: create unique index uq_stock_count_line_review_active on stock_count_line_review (stock_count_line_id) where overridden_on is null
+      rollback:
+        - sql:
+            sql: drop index if exists uq_stock_count_line_review_active
+  - changeSet:
+      id: create-index-stock-count-line-reason-line-id
+      author: adongo
+      labels: 2.0.0
+      changes:
+        - createIndex:
+            tableName: stock_count_line_reason
+            indexName: idx_stock_count_line_reason_line_id_id
+            columns:
+              - column:
+                  name: stock_count_line_id
+              - column:
+                  name: id
+      rollback:
+        - dropIndex:
+            tableName: stock_count_line_reason
+            indexName: idx_stock_count_line_reason_line_id_id

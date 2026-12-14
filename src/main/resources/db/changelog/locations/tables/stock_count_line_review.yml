@@ -1,0 +1,55 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-stock-count-line-review-table
+      author: adongo
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: stock_count_line_review
+      changes:
+        - createTable:
+            tableName: stock_count_line_review
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  defaultValueComputed: ${uuid_function}
+                  constraints:
+                    primaryKey: true
+              - column:
+                  name: stock_count_line_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_review_stock_count_line_id_notnull
+              - column:
+                  name: decision
+                  type: varchar(5)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_review_decision_notnull
+              - column:
+                  name: overridden_on
+                  type: timestamptz
+              - column:
+                  name: created_by_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_review_created_by_id_notnull
+              - column:
+                  name: created_on
+                  type: timestamptz
+                  defaultValueDate: ${now}
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_review_created_on_notnull
+        - addCheckConstraint:
+            tableName: stock_count_line_review
+            constraintName: ck_stock_count_line_review_decision
+            constraintBody: decision in ('ZERO', 'IGN')
+      rollback:
+        - dropTable:
+            tableName: stock_count_line_review

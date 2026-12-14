@@ -1,0 +1,49 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-stock-count-expense-table
+      author: adongo
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: stock_count_expense
+      changes:
+        - createTable:
+            tableName: stock_count_expense
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  defaultValueComputed: ${uuid_function}
+                  constraints:
+                    primaryKey: true
+              - column:
+                  name: stock_count_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_expense_stock_count_id_notnull
+              - column:
+                  name: expense_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_expense_expense_id_notnull
+              - column:
+                  name: created_by_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_expense_created_by_id_notnull
+              - column:
+                  name: created_on
+                  type: timestamptz
+                  defaultValueDate: ${now}
+        - addUniqueConstraint:
+            tableName: stock_count_expense
+            columnNames: stock_count_id, expense_id
+            constraintName: uq_stock_count_expense_count_expense
+      rollback:
+        - dropTable:
+            tableName: stock_count_expense

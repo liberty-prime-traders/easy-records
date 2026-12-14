@@ -1,0 +1,71 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-stock-count-line-table
+      author: adongo
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: stock_count_line
+      changes:
+        - createTable:
+            tableName: stock_count_line
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  defaultValueComputed: ${uuid_function}
+                  constraints:
+                    primaryKey: true
+              - column:
+                  name: stock_count_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_stock_count_id_notnull
+              - column:
+                  name: location_product_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_location_product_id_notnull
+              - column:
+                  name: expected_storage_quantity
+                  type: numeric(28,4)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_expected_storage_quantity_notnull
+              - column:
+                  name: user_provided_quantity
+                  type: numeric(19,4)
+              - column:
+                  name: unit_id
+                  type: uuid
+              - column:
+                  name: storage_units_per_user_provided_unit
+                  type: bigint
+              - column:
+                  name: storage_counted_quantity
+                  type: numeric(28,4)
+              - column:
+                  name: created_by_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_created_by_id_notnull
+              - column:
+                  name: created_on
+                  type: timestamptz
+                  defaultValueDate: ${now}
+        - addCheckConstraint:
+            tableName: stock_count_line
+            constraintName: ck_stock_count_line_expected_storage_quantity_nonnegative
+            constraintBody: expected_storage_quantity >= 0
+        - addCheckConstraint:
+            tableName: stock_count_line
+            constraintName: ck_stock_count_line_counted_fields_consistent
+            constraintBody: (user_provided_quantity is null and unit_id is null and storage_units_per_user_provided_unit is null and storage_counted_quantity is null) or (user_provided_quantity is not null and unit_id is not null and storage_units_per_user_provided_unit is not null and storage_counted_quantity is not null and storage_units_per_user_provided_unit >= 1)
+      rollback:
+        - dropTable:
+            tableName: stock_count_line

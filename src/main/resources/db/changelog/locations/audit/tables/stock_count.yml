@@ -1,0 +1,235 @@
+﻿databaseChangeLog:
+  - changeSet:
+      id: create-stock-count-aud-tables
+      author: adongo
+      labels: 2.0.0
+      changes:
+        - createTable:
+            tableName: stock_count_aud
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rev
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: revtype
+                  type: smallint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(5)
+              - column:
+                  name: count_date
+                  type: date
+              - column:
+                  name: blind
+                  type: boolean
+              - column:
+                  name: count_type
+                  type: varchar(5)
+              - column:
+                  name: started_on
+                  type: timestamptz
+              - column:
+                  name: reviewed_on
+                  type: timestamptz
+              - column:
+                  name: closed_on
+                  type: timestamptz
+              - column:
+                  name: revend
+                  type: bigint
+              - column:
+                  name: revend_tstmp
+                  type: timestamp
+        - createTable:
+            tableName: stock_count_line_aud
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rev
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: revtype
+                  type: smallint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: stock_count_id
+                  type: uuid
+              - column:
+                  name: location_product_id
+                  type: uuid
+              - column:
+                  name: expected_storage_quantity
+                  type: numeric(28,4)
+              - column:
+                  name: user_provided_quantity
+                  type: numeric(19,4)
+              - column:
+                  name: unit_id
+                  type: uuid
+              - column:
+                  name: storage_units_per_user_provided_unit
+                  type: bigint
+              - column:
+                  name: storage_counted_quantity
+                  type: numeric(28,4)
+              - column:
+                  name: revend
+                  type: bigint
+              - column:
+                  name: revend_tstmp
+                  type: timestamp
+        - createTable:
+            tableName: stock_count_line_review_aud
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rev
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: revtype
+                  type: smallint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: stock_count_line_id
+                  type: uuid
+              - column:
+                  name: decision
+                  type: varchar(5)
+              - column:
+                  name: overridden_on
+                  type: timestamptz
+              - column:
+                  name: revend
+                  type: bigint
+              - column:
+                  name: revend_tstmp
+                  type: timestamp
+        - createTable:
+            tableName: stock_count_line_reason_aud
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rev
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: revtype
+                  type: smallint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: stock_count_line_id
+                  type: uuid
+              - column:
+                  name: stock_movement_reason_id
+                  type: uuid
+              - column:
+                  name: user_provided_quantity
+                  type: numeric(19,4)
+              - column:
+                  name: unit_id
+                  type: uuid
+              - column:
+                  name: storage_units_per_user_provided_unit
+                  type: bigint
+              - column:
+                  name: storage_quantity
+                  type: numeric(28,4)
+              - column:
+                  name: revend
+                  type: bigint
+              - column:
+                  name: revend_tstmp
+                  type: timestamp
+        - createTable:
+            tableName: stock_count_line_surplus_cost_aud
+            columns:
+              - column:
+                  name: stock_count_line_reason_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rev
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: revtype
+                  type: smallint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: unit_cost
+                  type: numeric(28,10)
+              - column:
+                  name: unit_id
+                  type: uuid
+              - column:
+                  name: storage_units_per_user_provided_unit
+                  type: bigint
+              - column:
+                  name: revend
+                  type: bigint
+              - column:
+                  name: revend_tstmp
+                  type: timestamp
+        - addPrimaryKey:
+            tableName: stock_count_aud
+            columnNames: id, rev
+            constraintName: pk_stock_count_aud
+        - addPrimaryKey:
+            tableName: stock_count_line_aud
+            columnNames: id, rev
+            constraintName: pk_stock_count_line_aud
+        - addPrimaryKey:
+            tableName: stock_count_line_review_aud
+            columnNames: id, rev
+            constraintName: pk_stock_count_line_review_aud
+        - addPrimaryKey:
+            tableName: stock_count_line_reason_aud
+            columnNames: id, rev
+            constraintName: pk_stock_count_line_reason_aud
+        - addPrimaryKey:
+            tableName: stock_count_line_surplus_cost_aud
+            columnNames: stock_count_line_reason_id, rev
+            constraintName: pk_stock_count_line_surplus_cost_aud
+      rollback:
+        - dropTable:
+            tableName: stock_count_line_surplus_cost_aud
+        - dropTable:
+            tableName: stock_count_line_reason_aud
+        - dropTable:
+            tableName: stock_count_line_review_aud
+        - dropTable:
+            tableName: stock_count_line_aud
+        - dropTable:
+            tableName: stock_count_aud
