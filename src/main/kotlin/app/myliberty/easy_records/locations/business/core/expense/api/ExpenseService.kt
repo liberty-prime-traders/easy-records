@@ -97,6 +97,11 @@ class ExpenseService(
         )
     }
 
+    fun createForSourceDocument(
+        sourceDocument: SourceDocument,
+        expenseSubmission: ExpenseSubmission
+    ): List<ExpenseSummaryResponse> = expenseOperations.createForSourceDocument(sourceDocument, expenseSubmission)
+
     fun recordPayments(expensePaymentCreateRequests: List<ExpensePaymentCreateRequest>): List<ExpenseSummaryResponse> =
         expensePaymentOperations.recordPayments(expensePaymentCreateRequests)
 

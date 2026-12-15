@@ -7,5 +7,6 @@ import java.util.UUID
 
 @Repository
 interface StockCountRepository : JpaRepository<StockCountEntity, UUID> {
+    fun findByReferenceNumber(referenceNumber: String): StockCountEntity?
     fun findByStatusIn(statuses: Collection<StockCountStatus>): List<StockCountEntity>
 }

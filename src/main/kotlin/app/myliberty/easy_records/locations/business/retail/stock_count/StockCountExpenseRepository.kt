@@ -5,4 +5,6 @@ import org.springframework.stereotype.Repository
 import java.util.UUID
 
 @Repository
-interface StockCountExpenseRepository : JpaRepository<StockCountExpenseEntity, UUID>
+interface StockCountExpenseRepository : JpaRepository<StockCountExpenseEntity, UUID> {
+    fun findByStockCountId(stockCountId: UUID): List<StockCountExpenseEntity>
+}

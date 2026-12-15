@@ -62,6 +62,12 @@ data class StockTransferExpenseBatchRequest(
     val rows: List<RequiredPayeeExpenseRowRequest>
 )
 
+data class StockCountExpenseBatchRequest(
+    val stockCountReference: String,
+    val expenseDate: LocalDate,
+    val rows: List<RequiredPayeeExpenseRowRequest>
+)
+
 data class RequiredPayeeExpenseRowRequest(
     val payeeContactId: UUID,
     val expenseTypeId: UUID,

@@ -1,8 +1,11 @@
 package app.myliberty.easy_records.locations.rest.endpoints.retail
 
 import app.myliberty.easy_records.cross_tier.core.module.Module
+import app.myliberty.easy_records.cross_tier.core.expense.request.StockCountExpenseBatchRequest
+import app.myliberty.easy_records.cross_tier.core.expense.response.ExpenseSummaryResponse
 import app.myliberty.easy_records.locations.business.retail.stock_count.api.StockCountApprovalDto
 import app.myliberty.easy_records.locations.business.retail.stock_count.api.StockCountCreateDto
+import app.myliberty.easy_records.locations.business.retail.stock_count.api.StockCountExpenseService
 import app.myliberty.easy_records.locations.business.retail.stock_count.api.StockCountLineUpdateDto
 import app.myliberty.easy_records.locations.business.retail.stock_count.api.StockCountLineReasonSplitDto
 import app.myliberty.easy_records.locations.business.retail.stock_count.api.StockCountLineReviewDto
@@ -32,7 +35,8 @@ import java.util.UUID
 class StockCountEndpoint(
     private val stockCountService: StockCountService,
     private val stockCountSearchService: StockCountSearchService,
-    private val stockCountReviewService: StockCountReviewService
+    private val stockCountReviewService: StockCountReviewService,
+    private val stockCountExpenseService: StockCountExpenseService
 ) {
 
     @PostMapping
@@ -106,4 +110,14 @@ class StockCountEndpoint(
         @PathVariable reasonId: UUID,
         @RequestBody dto: StockCountLineSurplusCostDto
     ): StockCountResponseDto = stockCountReviewService.saveSurplusCost(stockCountId, stockCountLineId, reasonId, dto)
+
+    @PostMapping("{stockCountId}/expenses")
+    fun addExpense(
+        @PathVariable stockCountId: UUID,
+        @RequestBody request: StockCountExpenseBatchRequest
+    ): List<ExpenseSummaryResponse> = stockCountExpenseService.create(stockCountId, request)
+
+    @GetMapping("{stockCountId}/expenses")
+    fun getExpenses(@PathVariable stockCountId: UUID): List<ExpenseSummaryResponse> =
+        stockCountExpenseService.getByStockCount(stockCountId)
 }
