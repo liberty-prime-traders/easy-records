@@ -1,6 +1,7 @@
 package app.myliberty.easy_records.organizations.rest.endpoints.core
 
 import app.myliberty.easy_records.cross_tier.core.module.Module
+import app.myliberty.easy_records.platform.business.module.api.HeldModulesResponse
 import app.myliberty.easy_records.platform.business.module.api.LocationModulesResponse
 import app.myliberty.easy_records.platform.business.module.api.ModuleDeactivationCheckResponse
 import app.myliberty.easy_records.platform.business.module.api.ModuleManagementService
@@ -27,6 +28,10 @@ class ModuleEndpoint(
     @PreAuthorize("@esrPermissions.isOrganizationMember()")
     fun getOrganizationModules(): List<ModuleStatusResponse> =
         moduleStateFetcher.getOrganizationModules()
+
+    @GetMapping("held")
+    @PreAuthorize("@esrPermissions.isOrganizationMember()")
+    fun getHeldModules(): HeldModulesResponse = moduleStateFetcher.getHeldModules()
 
     @GetMapping("locations/{locationId}")
     @PreAuthorize("@esrPermissions.isOrganizationMember()")

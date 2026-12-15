@@ -274,3 +274,63 @@ Feature: Payment methods
       """json
       [{"name": "Till"}]
       """
+
+  Scenario: A new payment method is marked as accepted at point of sale when a location sells
+    When I POST to /secured/payment-methods with payload:
+      """json
+      {"name": "Till", "accountCode": "001.001.001"}
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {"name": "Till", "acceptedAtPointOfSale": true}
+      """
+    And Payment_Method should match example:
+      """json
+      {"name": "Till", "acceptedAtPointOfSale": true}
+      """
+
+  @changes-modules
+  Scenario: A new payment method is not marked as accepted at point of sale when no location sells
+    Given the location module SALES is inactive at every location
+    When I POST to /secured/payment-methods with payload:
+      """json
+      {"name": "Till", "accountCode": "001.001.001"}
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {"name": "Till", "acceptedAtPointOfSale": false}
+      """
+    And Payment_Method should match example:
+      """json
+      {"name": "Till", "acceptedAtPointOfSale": false}
+      """
+
+  @changes-modules
+  Scenario: Marking a new payment method as accepted at point of sale is refused when no location sells
+    Given the location module SALES is inactive at every location
+    When I POST to /secured/payment-methods with payload:
+      """json
+      {"name": "Till", "accountCode": "001.001.001", "acceptedAtPointOfSale": true}
+      """
+    Then the response status should be 400
+    And the response error message should be "A Payment Method can only be accepted at Point of Sale when the Sales module is enabled"
+    When I GET from /secured/payment-methods
+    Then response list size is 0
+    And Payment_Method table should have no records in database
+
+  @changes-modules
+  Scenario: Marking a payment method as accepted at point of sale is refused when no location sells
+    Given the location module SALES is inactive at every location
+    And a payment method named "Till" exists
+    When I PUT into /secured/payment-methods with payload:
+      """json
+      {"id": "{{paymentMethodId}}", "acceptedAtPointOfSale": true}
+      """
+    Then the response status should be 400
+    And the response error message should be "A Payment Method can only be accepted at Point of Sale when the Sales module is enabled"
+    And Payment_Method table should contain exactly these records:
+      """json
+      [{"name": "Till", "acceptedAtPointOfSale": false}]
+      """

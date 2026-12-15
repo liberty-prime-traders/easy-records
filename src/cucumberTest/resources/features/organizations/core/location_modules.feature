@@ -82,3 +82,27 @@ Feature: Location modules
       {"previousCursor": "", "requestedSize": 10}
       """
     Then the response status should be 403
+
+  Scenario: The held modules list what the organization and each location hold
+    When I GET from /secured/modules/held
+    Then the response status should be 200
+    And the response should match json:
+      """json
+      {
+        "organization": {"ACCOUNTING": true, "INVENTORY_MANAGEMENT": true, "TAXES": false},
+        "locations": {
+          "{{location}}": {"SALES": true},
+          "{{otherLocationId:Warehouse}}": {"SALES": false}
+        }
+      }
+      """
+
+  Scenario: Deactivating sales at a shop shows in the held modules at once
+    Given I POST to /secured/modules/locations/{{location}}/SALES/deactivate
+    And the response status should be 200
+    When I GET from /secured/modules/held
+    Then the response status should be 200
+    And the response should match json:
+      """json
+      {"locations": {"{{location}}": {"SALES": false}}}
+      """

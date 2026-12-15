@@ -17,4 +17,6 @@ What happens to a payment on a session. `api/SaleSessionPaymentHandler` is the e
   and the header handler (a customer chosen after walk-in payments were taken) both call it.
 - The intent of a new payment is written through the `attachSaleToPaymentIntents` callback, because it needs the sale
   id that the first draft save creates, and it must exist before the posted intents are confirmed.
+- `SessionPaymentAdder.add` refuses a payment method whose `acceptedAtPointOfSale` is false, before either path runs, with
+  `PAY15`. The flag is set on the payment method and the check covers both the draft and the confirmed-sale paths.
 - See `sale_payment_intent/README.md` for the intent lifecycle.

@@ -52,3 +52,8 @@ data class LocationModulesResponse(
 }
 
 data class ModuleDeactivationCheckResponse(val canDeactivate: Boolean, val blockedReason: String?)
+
+data class HeldModulesResponse(
+    val organization: Map<Module, Boolean>,
+    val locations: Map<UUID, Map<Module, Boolean>>,
+)

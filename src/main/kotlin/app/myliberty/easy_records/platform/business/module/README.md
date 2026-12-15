@@ -51,7 +51,10 @@ no composition rules.
 
 - `GET` lists organization modules; `GET locations/{locationId}` lists location modules plus the organization's active
   modules. Each module carries `status`, `canActivate`, `canDeactivate`, `blockedReason`, `requires`, `requiredBy` and
-  `history`, all computed by the server.
+  `history`, all computed by the server. These two feed the module screens only.
+- `GET held` is what access checks read: `{"organization": {"ACCOUNTING": true, ...}, "locations": {"<id>": {"SALES":
+  true}}}`, built from the cached grants with no history or user lookups. Every location of the organization is listed
+  with every location module.
 - `GET {module}/deactivation-check` (and `locations/{locationId}/{module}/deactivation-check`) runs the deactivation checks without writing.
 - `POST {module}/activate` and `POST {module}/deactivate` (`locations/{locationId}/{module}/...` for a location module) are organization admin
   only. Rule violations answer 409. A successful change returns the refreshed state (the organization list, or the

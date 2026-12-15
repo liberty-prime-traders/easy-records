@@ -35,6 +35,21 @@ class ModuleStateFetcher(
         )
     }
 
+    fun getHeldModules(): HeldModulesResponse {
+        val organizationId = SessionContextProvider.getOrganizationId()
+        val organizationModules = moduleResolver.organizationModules(organizationId)
+        return HeldModulesResponse(
+            organization = heldByScope(ModuleScope.ORGANIZATION, organizationModules),
+            locations = locationService.getAllLocationDtos().associate { location ->
+                val locationModules = moduleResolver.locationModules(organizationId, location.id)
+                location.id to heldByScope(ModuleScope.LOCATION, locationModules)
+            },
+        )
+    }
+
+    private fun heldByScope(moduleScope: ModuleScope, heldModules: Set<Module>): Map<Module, Boolean> =
+        Module.entries.filter { it.scope == moduleScope }.associateWith { module -> module in heldModules }
+
     fun checkDeactivation(module: Module, locationId: UUID?): ModuleDeactivationCheckResponse {
         val organizationId = SessionContextProvider.getOrganizationId()
         val blockedReason = moduleGrantService.blockedDeactivationReason(
