@@ -25,6 +25,7 @@ import app.myliberty.easy_records.util.business.Decimals
 import app.myliberty.easy_records.util.business.StringUtils
 import app.myliberty.easy_records.util.business.lock.LockNamespaces
 import app.myliberty.easy_records.util.business.reference_number.ReferenceNumberGenerator
+import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import app.myliberty.easy_records.util.model.TableName
 import app.myliberty.easy_records.util.quantity.ExactQuantity
 import org.springframework.stereotype.Service
@@ -47,7 +48,10 @@ class StockAdjustmentService(
     private val stockAdjustmentDataFetcher: StockAdjustmentDataFetcher
 ) {
 
-    fun adjust(stockAdjustmentCreateDto: StockAdjustmentCreateDto): StockAdjustmentResponseDto {
+    fun adjust(
+        stockAdjustmentCreateDto: StockAdjustmentCreateDto,
+        storageUnitsPerUserProvidedUnitOverride: Long? = null
+    ): StockAdjustmentResponseDto {
         val direction = StockAdjustmentValidator.guardCategoryRequest(stockAdjustmentCreateDto)
         val locationProductId = stockAdjustmentCreateDto.locationProductId
         entityAdvisoryLock.acquire(LockNamespaces.PRODUCT, setOf(locationProductId))
@@ -57,9 +61,13 @@ class StockAdjustmentService(
             stockMovementReasonService.guardReason(direction.movementType, stockAdjustmentCreateDto.stockMovementReasonId)
         }
 
-        val storageUnitsPerUserProvidedUnit = locationProductDataFetcher.getStorageUnitsPerUserProvidedUnit(
+        val currentStorageUnitsPerUserProvidedUnit = locationProductDataFetcher.getStorageUnitsPerUserProvidedUnit(
             listOf(LocationProductUnitRequestDto(locationProductId, stockAdjustmentCreateDto.unitId))
         ).getValue(locationProductId)
+        val storageUnitsPerUserProvidedUnit = storageUnitsPerUserProvidedUnitOverride ?: currentStorageUnitsPerUserProvidedUnit
+        if (storageUnitsPerUserProvidedUnit < 1) {
+            throw LibertyGenericException("Storage unit ratio must be at least one")
+        }
         val storageQuantity = ExactQuantity.ofStorageFromUserProvided(stockAdjustmentCreateDto.userProvidedQuantity, storageUnitsPerUserProvidedUnit)
         val referenceNumber = referenceNumberGenerator.generateSingle(TableName.STOCK_ADJUSTMENT)
         val adjustmentDetails = StockAdjustmentMovementDetails(

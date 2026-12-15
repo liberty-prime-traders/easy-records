@@ -1,6 +1,7 @@
 package app.myliberty.easy_records.locations.rest.endpoints.retail
 
 import app.myliberty.easy_records.cross_tier.core.module.Module
+import app.myliberty.easy_records.locations.business.retail.stock_count.api.StockCountApprovalDto
 import app.myliberty.easy_records.locations.business.retail.stock_count.api.StockCountCreateDto
 import app.myliberty.easy_records.locations.business.retail.stock_count.api.StockCountLineUpdateDto
 import app.myliberty.easy_records.locations.business.retail.stock_count.api.StockCountLineReasonSplitDto
@@ -73,6 +74,13 @@ class StockCountEndpoint(
     @PreAuthorize("hasAuthority('${EsrPermissionNames.REVIEW_STOCK_COUNT}')")
     fun sendBack(@PathVariable stockCountId: UUID): StockCountResponseDto =
         stockCountService.sendBack(stockCountId)
+
+    @PostMapping("{stockCountId}/approve")
+    @PreAuthorize("hasAuthority('${EsrPermissionNames.CLOSE_STOCK_COUNT}')")
+    fun approve(
+        @PathVariable stockCountId: UUID,
+        @RequestBody dto: StockCountApprovalDto
+    ): StockCountResponseDto = stockCountReviewService.approve(stockCountId, dto)
 
     @PutMapping("{stockCountId}/lines/{stockCountLineId}/review")
     @PreAuthorize("hasAuthority('${EsrPermissionNames.REVIEW_STOCK_COUNT}')")

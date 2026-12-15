@@ -1,0 +1,50 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-stock-count-adjustment-table
+      author: adongo
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: stock_count_adjustment
+      changes:
+        - createTable:
+            tableName: stock_count_adjustment
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  defaultValueComputed: ${uuid_function}
+                  constraints:
+                    primaryKey: true
+              - column:
+                  name: stock_count_line_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_adjustment_stock_count_line_id_notnull
+              - column:
+                  name: stock_count_line_reason_id
+                  type: uuid
+              - column:
+                  name: stock_adjustment_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_adjustment_stock_adjustment_id_notnull
+                    unique: true
+                    uniqueConstraintName: uq_stock_count_adjustment_stock_adjustment_id
+              - column:
+                  name: created_by_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_adjustment_created_by_id_notnull
+              - column:
+                  name: created_on
+                  type: timestamptz
+                  defaultValueDate: ${now}
+      rollback:
+        - dropTable:
+            tableName: stock_count_adjustment

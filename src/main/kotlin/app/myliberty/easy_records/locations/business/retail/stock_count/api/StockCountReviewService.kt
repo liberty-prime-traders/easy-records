@@ -2,6 +2,7 @@ package app.myliberty.easy_records.locations.business.retail.stock_count.api
 
 import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocationSchema
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentDirection
+import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountApprovedHandlerForKafka
 import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountEntity
 import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountLineEntity
 import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountLineReasonEntity
@@ -28,7 +29,8 @@ class StockCountReviewService(
     private val stockCountLineReasonRepository: StockCountLineReasonRepository,
     private val stockCountLineSurplusCostRepository: StockCountLineSurplusCostRepository,
     private val stockMovementReasonService: StockMovementReasonService,
-    private val stockCountService: StockCountService
+    private val stockCountService: StockCountService,
+    private val stockCountApprovedHandlerForKafka: StockCountApprovedHandlerForKafka
 ) {
 
     fun decideLine(
@@ -60,6 +62,12 @@ class StockCountReviewService(
         guardPositive(splitDto.storageQuantity, "Storage quantity")
         if (splitDto.storageUnitsPerUserProvidedUnit < 1) {
             throw LibertyGenericException("Storage unit ratio must be at least one")
+        }
+        val expectedStorageQuantity = splitDto.userProvidedQuantity.multiply(
+            BigDecimal.valueOf(splitDto.storageUnitsPerUserProvidedUnit)
+        )
+        if (expectedStorageQuantity.compareTo(splitDto.storageQuantity) != 0) {
+            throw LibertyGenericException("Storage quantity must match the user-provided quantity and unit ratio")
         }
         val variance = variance(line)
         if (variance.compareTo(BigDecimal.ZERO) == 0) {
@@ -97,7 +105,7 @@ class StockCountReviewService(
         if (variance(line) <= BigDecimal.ZERO) {
             throw LibertyGenericException("Surplus cost is only allowed for a surplus line")
         }
-        guardNonNegative(costDto.unitCost, "Unit cost")
+        guardPositive(costDto.unitCost, "Unit cost")
         if (costDto.storageUnitsPerUserProvidedUnit < 1) {
             throw LibertyGenericException("Storage unit ratio must be at least one")
         }
@@ -106,6 +114,9 @@ class StockCountReviewService(
         if (reason.stockCountLineId != stockCountLineId) {
             throw LibertyGenericException("Stock count line reason does not belong to the line")
         }
+        if (costDto.unitId != reason.unitId || costDto.storageUnitsPerUserProvidedUnit != reason.storageUnitsPerUserProvidedUnit) {
+            throw LibertyGenericException("Surplus cost unit must match the reason split unit")
+        }
         stockCountLineSurplusCostRepository.save(
             StockCountLineSurplusCostEntity(
                 unitCost = costDto.unitCost,
@@ -113,6 +124,46 @@ class StockCountReviewService(
                 storageUnitsPerUserProvidedUnit = costDto.storageUnitsPerUserProvidedUnit
             ).also { it.id = reasonId }
         )
+        return stockCountService.toResponse(stockCount)
+    }
+
+    fun approve(stockCountId: UUID, approvalDto: StockCountApprovalDto): StockCountResponseDto {
+        val stockCount = getReviewCount(stockCountId)
+        val lines = stockCountLineRepository.findByStockCountId(stockCountId)
+        val activeDecisions = stockCountLineReviewRepository.findAll()
+            .filter { it.stockCountLineId in lines.mapNotNull { line -> line.id }.toSet() && it.overriddenOn == null }
+            .associateBy { it.stockCountLineId }
+        val reasonsByLineId = stockCountLineReasonRepository.findAll()
+            .filter { it.stockCountLineId in lines.mapNotNull { line -> line.id }.toSet() }
+            .groupBy { it.stockCountLineId }
+
+        lines.forEach { line ->
+            val lineId = requireNotNull(line.id)
+            val countedQuantity = line.storageCountedQuantity
+            if (countedQuantity == null) {
+                if (approvalDto.countType == StockCountType.FULL && activeDecisions[lineId] == null) {
+                    throw LibertyGenericException("Every uncounted line needs a review decision for a FULL count")
+                }
+                return@forEach
+            }
+            val variance = countedQuantity - line.expectedStorageQuantity
+            val reasons = reasonsByLineId[lineId].orEmpty()
+            val reasonTotal = reasons.fold(BigDecimal.ZERO) { total, reason -> total + reason.storageQuantity }
+            if (variance.signum() == 0 && reasons.isNotEmpty()) {
+                throw LibertyGenericException("A zero-variance line cannot have reason splits")
+            }
+            if (variance.signum() != 0 && reasonTotal.compareTo(variance.abs()) != 0) {
+                throw LibertyGenericException("Reason splits must equal the absolute line variance")
+            }
+            if (variance.signum() > 0 && reasons.any { stockCountLineSurplusCostRepository.findById(requireNotNull(it.id)).isEmpty }) {
+                throw LibertyGenericException("Every surplus reason split must have a unit cost")
+            }
+        }
+
+        stockCount.countType = approvalDto.countType
+        stockCount.status = StockCountStatus.CLOSING
+        stockCountRepository.save(stockCount)
+        stockCountApprovedHandlerForKafka.publish(stockCount, approvalDto.countType)
         return stockCountService.toResponse(stockCount)
     }
 
@@ -139,9 +190,5 @@ class StockCountReviewService(
 
     private fun guardPositive(value: BigDecimal, label: String) {
         if (value <= BigDecimal.ZERO) throw LibertyGenericException("$label must be greater than zero")
-    }
-
-    private fun guardNonNegative(value: BigDecimal, label: String) {
-        if (value < BigDecimal.ZERO) throw LibertyGenericException("$label must not be negative")
     }
 }

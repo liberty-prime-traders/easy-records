@@ -206,6 +206,28 @@ existing system expense type flow. Map it to the `OTHER_OPERATING_EXPENSES` acco
 exhaustive labels, and persistence/seed paths as required. Keep the account, payee, and source
 eligibility explicit in the expense creation flow.
 
+### `stock_count_adjustment`
+
+An append-only association between a stock count source and the stock adjustment created by the
+approval consumer. A counted variance points to its `stock_count_line_reason`; a `FULL` count's
+uncounted `ZERO` decision points only to its `stock_count_line`. The association is committed in
+the same location transaction as the adjustment, so a Kafka retry can skip a valid existing
+adjustment and cannot post the same source twice.
+
+| Column | Type | Nullability and meaning |
+|---|---|---|
+| `id` | `uuid` | primary key |
+| `stock_count_line_id` | `uuid` | required FK to `stock_count_line` |
+| `stock_count_line_reason_id` | `uuid` | nullable FK; null for an uncounted ZERO source |
+| `stock_adjustment_id` | `uuid` | required unique FK to `stock_adjustment` |
+| `created_by_id` | `uuid` | required |
+| `created_on` | `timestamptz` | required |
+
+The partial unique indexes `uq_stock_count_adjustment_line_zero` and
+`uq_stock_count_adjustment_line_reason` enforce one zero adjustment per line and one adjustment
+per reason split. The unique `stock_adjustment_id` constraint prevents one adjustment being linked
+to more than one count source.
+
 ## Keys, sequences, and references
 
 - Add `seq_stock_count_reference_number` under `locations/sequences/`.
@@ -213,7 +235,8 @@ eligibility explicit in the expense creation flow.
   `seeded_tables/registry_entries/` changelog with `schema_level = LOC`; the registry column
   remains `varchar(5)` and the generated reference is padded to `SC0042`.
 - Add `stock_count_line`, `stock_count_line_review`, `stock_count_line_reason`,
-  `stock_count_line_surplus_cost`, and `stock_count_expense` to `TableNames` and `TableName`
+  `stock_count_line_surplus_cost`, `stock_count_expense`, and `stock_count_adjustment` to
+  `TableNames` and `TableName`
   in the sorted location section.
 - Register every new table in the platform seeded-table registry, including each audit table
   that is created. Registry entries must be sorted according to the existing registry files.
@@ -249,13 +272,14 @@ Location load order:
 4. `locations/tables/stock_count_line_reason.yml`
 5. `locations/tables/stock_count_line_surplus_cost.yml`
 6. `locations/tables/stock_count_expense.yml`
-7. `locations/sequences/stock_count.yml`
-8. `locations/foreign_keys/stock_count*.yml` for same-schema references only
-9. `locations/indexes/stock_count*.yml`, including the partial pending-location index
-10. `locations/audit/tables/stock_count*.yml`
-11. `locations/audit/foreign_keys/stock_count*.yml`
-12. `locations/audit/indexes/stock_count*.yml`
-13. `platform/seeded_tables/registry_entries/stock_count*.yml`
+7. `locations/tables/stock_count_adjustment.yml`
+8. `locations/sequences/stock_count.yml`
+9. `locations/foreign_keys/stock_count*.yml` for same-schema references only
+10. `locations/indexes/stock_count*.yml`, including the partial pending-location index
+11. `locations/audit/tables/stock_count*.yml`
+12. `locations/audit/foreign_keys/stock_count*.yml`
+13. `locations/audit/indexes/stock_count*.yml`
+14. `platform/seeded_tables/registry_entries/stock_count*.yml`
 
 The parent table must load before its child tables' foreign keys. Existing `stock_adjustment`,
 `stock_movement`, or other tables are not altered by the initial model. If implementation

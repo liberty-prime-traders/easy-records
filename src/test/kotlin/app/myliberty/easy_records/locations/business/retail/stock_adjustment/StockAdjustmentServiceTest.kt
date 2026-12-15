@@ -158,6 +158,18 @@ class StockAdjustmentServiceTest {
     }
 
     @Test
+    fun `persisted storage unit ratio overrides the current product conversion`() {
+        stockAdjustmentService.adjust(
+            createDto(StockAdjustmentCategory.FREE_GOODS, "3", unitCost = "10.50", note = "Approved stock count variance"),
+            storageUnitsPerUserProvidedUnitOverride = 8L
+        )
+
+        val increaseRequest = increaseRequests.single()
+        assertEquals(0, BigDecimal("24").compareTo(increaseRequest.storageQuantity.toStorageQuantity()))
+        assertEquals(8L, increaseRequest.storageUnitsPerUserProvidedUnit)
+    }
+
+    @Test
     fun `the typed quantity is frozen as text on the adjustment and its cost is recorded as the active cost row`() {
         val response = stockAdjustmentService.adjust(
             createDto(StockAdjustmentCategory.FREE_GOODS, "3", unitCost = "10.50", note = "Bonus cartons on PO-12")

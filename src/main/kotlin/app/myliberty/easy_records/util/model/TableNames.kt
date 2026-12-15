@@ -102,6 +102,7 @@ object TableNames {
     const val STOCK_ADJUSTMENT = "stock_adjustment"
     const val STOCK_ADJUSTMENT_COST = "stock_adjustment_cost"
     const val STOCK_COUNT = "stock_count"
+    const val STOCK_COUNT_ADJUSTMENT = "stock_count_adjustment"
     const val STOCK_COUNT_LINE = "stock_count_line"
     const val STOCK_COUNT_LINE_REVIEW = "stock_count_line_review"
     const val STOCK_COUNT_LINE_REASON = "stock_count_line_reason"

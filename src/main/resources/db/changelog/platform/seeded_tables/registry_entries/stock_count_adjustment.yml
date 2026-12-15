@@ -1,0 +1,33 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-entry-for-stock-count-adjustment-in-table-registry
+      author: adongo
+      labels: 2.0.0
+      changes:
+        - insert:
+            tableName: table_registry
+            columns:
+              - column:
+                  name: id
+                  valueComputed: ${uuid_function}
+              - column:
+                  name: table_name
+                  value: stock_count_adjustment
+              - column:
+                  name: default_prefix
+                  value: SCADJ
+              - column:
+                  name: minimum_version_id
+                  valueComputed: ${version_2_id}
+              - column:
+                  name: schema_level
+                  value: LOC
+              - column:
+                  name: display_name
+                  value: Stock Count Adjustment
+              - column:
+                  name: description
+                  value: Idempotent association between stock count sources and adjustments
+              - column:
+                  name: reference_number
+                  valueComputed: ${table_registry_ref}
