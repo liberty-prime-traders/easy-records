@@ -1,0 +1,344 @@
+# Purchase Session Package - Rules & Expectations
+
+A purchase session is a server-side draft of a purchase order. The browser keeps
+only what the cashier can see: every header edit, line edit and barcode scan is
+sent to these endpoints and stored in Redis until the purchase is saved as a
+draft or placed as an order.
+
+This package is **additive**. `PurchaseEndpoint` (`/secured/purchases`) and
+`PurchaseService` keep their existing routes and behavior. Nothing here is called
+from them, so removing this package and its endpoint restores the old flow
+without a data migration.
+
+---
+
+## 1. Public Surface
+
+```
+locations/business/retail/purchase_session/
+locations/business/retail/purchase_session/api/
+locations/rest/endpoints/retail/PurchaseSessionEndpoint.kt
+```
+
+| Subpackage      | Holds                                                               |
+| --------------- | ------------------------------------------------------------------- |
+| `api/model`   | `PurchaseSession`, header, lines, `PurchaseSessionLineIdentity` |
+| `api/dto`     | Request and response DTOs                                           |
+| `api/handler` | Start/load/list/abandon, header update, line changes                |
+| `api/commit`  | `PurchaseSessionDraftSaver`, `PurchaseSessionOrderPlacer`       |
+
+Handlers:
+
+| Class                            | Purpose                                                       |
+| -------------------------------- | ------------------------------------------------------------- |
+| `PurchaseSessionHandler`       | `start`, `acquireSession`, list unsaved sessions, abandon |
+| `PurchaseSessionHeaderHandler` | Change supplier, notes, `dateOrdered`, `orderedById`      |
+| `PurchaseSessionLineHandler`   | Add, update, remove lines; fold barcode scans                 |
+| `PurchaseSessionDraftSaver`    | `saveDraft`                                                 |
+| `PurchaseSessionOrderPlacer`   | `placeOrder`                                                |
+
+Internal collaborators:
+
+- `PurchaseSessionStore` - `PurchaseSessionRedisStore` (default,
+  `!no-redis`) or `PurchaseSessionInMemoryStore` (`no-redis`)
+- `PurchaseSessionLock` - `PurchaseSessionRedisLock` (default) or
+  `PurchaseSessionInMemoryLock` (`no-redis`)
+- `PurchaseSessionBuilder` / `PurchaseSessionLoader` - mint a session from a
+  supplier or rehydrate one from an existing DRAFT purchase
+- `PurchaseSessionValidator` - structural guards
+- `PurchaseSessionLineChangeContextBuilder` / `PurchaseSessionLineChangeApplier`
+  - resolve product/unit context, then apply additions, updates and removals
+- `PurchaseSessionBarcodeLineFolder` - turns scans into line additions/updates
+- `PurchaseSessionPersister` - maps the session to
+  `PurchaseCreateDto` / `PurchaseUpdateDto` and calls `PurchaseService`
+- `PurchaseSessionSaveResultApplier` - folds the persisted purchase back into
+  the session
+- `PurchaseSessionAssembler` - builds responses and summaries
+- `PurchaseSessionUpdateFinalizer` - touch → save → build response
+
+Architectural boundary:
+
+```
+purchase_session/ → may call purchase/api/, location_product/api/,
+                    contact/api/, module/api/
+purchase/         → knows nothing about purchase_session
+```
+
+`PurchaseDraftSnapshotFetcher` (`purchase/api`) is the read-only entry point
+used to load an existing draft. `PurchaseLineResponseDto` gained
+`storageUnitsPerUserProvidedUnit` so a saved session can be rebuilt exactly
+without another database read. Both changes are additive.
+
+---
+
+## 2. Lifecycle
+
+```
+[New purchase] ──► POST /secured/purchase-sessions { supplierId }
+[Edit draft]   ──► POST /secured/purchase-sessions { purchaseId }
+                         │
+                         ▼
+        ┌──── session in Redis (TTL 2h) ────┐
+        │ Every mutation:                   │
+        │   1. load session                 │
+        │   2. apply the request's delta    │
+        │   3. validate                     │
+        │   4. save session                 │
+        └───────────────┬───────────────────┘
+                        │
+        ┌───────────────┼───────────────────┐
+        ▼               ▼                   ▼
+ POST {id}/draft   POST {id}/order   DELETE /unsaved/{id}
+ (create or update  (create order or  (drop session,
+  the DRAFT, keeps   convert the       no DB writes)
+  the session)       DRAFT to ORDERED,
+                     then drops it)
+```
+
+- A new session starts with `purchaseId = null` and status `DRAFT`.
+- A session opened from a purchase **must** be a `DRAFT`; any other status is
+  rejected by `PurchaseSessionLoader`.
+- `start` is one-session-per-draft: if a session is already open for the
+  purchase, it returns that session instead of creating a second one.
+- `saveDraft` leaves the session open. Only `order` and `abandon` end it.
+- Sessions are per location. The `locationId` is stamped from the session
+  context; all reads and writes run in that location's schema.
+
+---
+
+## 3. Endpoints
+
+All routes are under `/secured/purchase-sessions` and require the location to
+hold `Module.INVENTORY_MANAGEMENT` (`@RequiresModule` at class level).
+
+| Method | Path                        | Body / query                             | Result                                                              |
+| ------ | --------------------------- | ---------------------------------------- | ------------------------------------------------------------------- |
+| POST   | ``                          | `{ supplierId }` or `{ purchaseId }` | `PurchaseSessionResponseDto`                                      |
+| GET    | `/{sessionId}`            | -                                        | `PurchaseSessionResponseDto`                                      |
+| GET    | `/unsaved?mineOnly=false` | -                                        | `List<PurchaseSessionSummaryDto>`                                 |
+| PUT    | `/{sessionId}/header`     | `PurchaseSessionHeaderUpdateDto`       | `PurchaseSessionResponseDto`                                      |
+| PUT    | `/{sessionId}/lines`      | `PurchaseSessionLineRequestDto`        | `PurchaseSessionResponseDto`                                      |
+| POST   | `/{sessionId}/draft`      | -                                        | `PurchaseSessionResponseDto`                                      |
+| POST   | `/{sessionId}/order`      | -                                        | `PurchaseSessionResponseDto` (status `ORDERED`, session closed) |
+| DELETE | `/unsaved/{sessionId}`    | -                                        | `200 OK`                                                          |
+
+`/unsaved` lists only sessions with no `purchaseId`; `mineOnly=true` narrows
+that to sessions this user started. Sessions opened from a saved draft are
+listed through the normal purchase search, not here.
+
+Request shapes:
+
+```jsonc
+// PUT /{sessionId}/header
+{
+  "supplierId": "uuid",          // optional; must be an active supplier
+  "notes": "text",               // Optional<String>: omit = unchanged,
+                                 //                        null = clear
+  "dateOrdered": "2026-12-12T10:00:00Z",
+  "orderedById": "uuid"
+}
+
+// PUT /{sessionId}/lines
+{
+  "additions": [
+    {
+      "locationProductId": "uuid",
+      "quantityOrdered": 3,
+      "unitId": "uuid",          // optional; defaults to the base unit
+      "unitCost": 10.50          // optional; defaults to 0.00
+    }
+  ],
+  "updates": [
+    { "identity": {...}, "quantityOrdered": 5, "unitId": "uuid", "unitCost": 10.50 }
+  ],
+  "removals": [ { "identity": {...} } ],
+  "barcodesToAddOrIncrement": ["4006381333931"],
+  "scanBatchId": "uuid"          // client-minted, optional
+}
+```
+
+`PurchaseSessionLineIdentity` carries exactly one of `id` (saved line) or
+`transientId` (session-only line), mirroring the sale session's identity model.
+The response echoes both, with nulls as appropriate, so the client can target a
+line without guessing which side owns it.
+
+---
+
+## 4. Storage
+
+```
+purchase-session:{sessionId}          → JSON PurchaseSession (TTL 2h)
+purchase-session:by-purchase:{id}     → sessionId text (only once purchaseId != null)
+purchase-session:open                 → SET of sessionId text
+purchase-session:lock:{sessionId}     → lock token
+```
+
+`PurchaseSessionRedisStore` keeps the three session keys in lockstep on every
+save/delete. The in-memory store is API-equivalent for tests and the `no-redis`
+profile.
+
+Redis is written **after** the database commit (`runAfterCommit`): a rolled-back
+request never reaches the store. A failed save after the commit is reported with
+the database changes already committed; a failed delete is only logged because
+the session expires on its own.
+
+Locking: every mutation holds `purchase-session:lock:{sessionId}` (30s expiry,
+5s wait, 50ms poll) around the whole handler. The handlers are deliberately not
+`@TransactionalOnLocationSchema`; the services they call own their transactions.
+That makes the lock span the database commit **and** the Redis write, which a
+transaction-scoped lock would not. The lock is released with a token-checked
+Lua script.
+
+`start` locks the purchase id while it checks for an existing session, then
+locks the session id before visiting it. A mutation only ever locks the session
+id, so the lock order cannot cycle.
+
+`lastAccessedAt` / `lastAccessedById` are bumped by `acquireSession` and every
+touched mutation; `lastUpdatedAt` is bumped by mutations and saves. These drive
+the list and any future "active user" warning.
+
+---
+
+## 5. Validation Split
+
+| When            | Who                                                                                   | What                                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Every request   | `ModuleGateInterceptor`                                                             | Location holds `INVENTORY_MANAGEMENT`                                                                                   |
+| Barcode request | `PurchaseSessionBarcodeLineFolder`                                                  | Location holds `BARCODE_SCANNING` before any barcode is resolved                                                        |
+| Every mutation  | `PurchaseSessionValidator`                                                          | Session is `DRAFT`; updates target lines that exist; no duplicate product; remove targets a line that exists            |
+| Line additions  | `PurchaseSessionLineChangeContextBuilder`                                           | Products are active at this location; the chosen unit belongs to the product's unit group                                 |
+| Save draft      | `PurchaseService.createDraft/updateDraft`                                           | Supplier active; duplicate products; product resolution                                                                   |
+| Place order     | `PurchaseSessionValidator` then `PurchaseService.createOrder/convertDraftToOrder` | At least one line, positive unit costs, no duplicate products; supplier active; products active; purchase still `DRAFT` |
+
+`PurchaseService` remains the final authority for supplier/product checks and
+for the DRAFT-only transition. The session guards catch the same problems early
+so the cashier gets a clear message before persistence.
+
+A product can be inactive after a draft was saved. The session still loads it
+(the snapshot has no active filter) so the user can remove or edit it; adding
+the same product again is refused by the active-product guard, and placing the
+order is refused by `PurchaseService`.
+
+---
+
+## 6. Draft and Order Mapping
+
+`PurchaseSessionPersister` is the only class that maps a session to the existing
+purchase API.
+
+- **No purchase yet** → `PurchaseService.createDraft` / `createOrder` with
+  `PurchaseCreateDto`. Every line is an addition; a saved line without a
+  purchase is refused rather than silently dropped.
+- **Existing DRAFT** → `PurchaseService.updateDraft` / `convertDraftToOrder`
+  with `PurchaseUpdateDto`:
+  - `supplierId`, `notes`, `dateOrdered`, `orderedById` are always sent (as
+    `Optional`), because the session is the source of truth. An explicit null
+    clears the field; ordering falls back to now/current user when null.
+  - session-only lines → `linesToAdd`
+  - saved lines → `linesToUpdate` (all of them; idempotent)
+  - `removedLineIds` → `linesToRemove`
+
+After persistence, `PurchaseSessionSaveResultApplier` rebuilds the session from
+the `PurchaseResponseDto`: the purchase id and reference number, the persisted
+status, the supplier header, and a persisted identity for every line. This is
+also how a draft save returns the newly minted reference number to the client.
+
+`placeOrder` builds the response **before** deleting the Redis session, so the
+client gets the final `ORDERED` card with its reference number even though the
+session is gone. `saveDraft` keeps the session alive with persisted line ids, so
+a second save is an update rather than a duplicate create.
+
+Deliveries and supplier payments are **not** part of the purchase session.
+They continue to use the existing purchase endpoints.
+
+---
+
+## 7. Barcode Scans
+
+`barcodesToAddOrIncrement` is folded into the same line request by
+`PurchaseSessionBarcodeLineFolder`. The rules mirror the sale session:
+
+1. `BARCODE_SCANNING` is checked first; without it the request answers 403
+   before any barcode is resolved.
+2. Barcodes are trimmed; a barcode listed twice was scanned twice.
+3. `LocationProductBarcodeScanner.findForPurchase` resolves the batch in one
+   query per step and returns found products plus `RefusedBarcodeDto`s.
+4. Each scan folds into the first of:
+   - a pending update for the product's line (quantity + 1, keeping its unit and
+     cost);
+   - the product's line itself (quantity + 1, in the line's own unit and cost);
+   - a pending addition of the product (quantity + 1);
+   - otherwise, an addition of one in the base unit at the product's last
+     purchase price (0.00 when it has never been purchased).
+5. A line removed in the same request stays removed; its scan starts a fresh
+   line.
+6. A refused scan never blocks the good ones. Refusals come back in
+   `refusedBarcodes`, in scan order, for this response only.
+
+`scanBatchId` makes a retried batch idempotent: the session stores the last id it
+processed, and a request repeating it skips the scans but applies the rest of
+the request. The client's line updates carry absolute quantities, so replaying
+them is safe.
+
+A scanned product with no prior purchase price gets `0.00`, which a draft may
+hold but an order may not (the order guard requires a positive unit cost). The
+client must edit the cost before placing the order.
+
+---
+
+## 8. Differences from the Existing Purchase Endpoints
+
+- The existing `PurchaseEndpoint` routes are untouched; this is a parallel,
+  opt-in flow.
+- The session holds the whole order in Redis, so header and line edits are
+  cheap and do not touch Postgres until `draft` or `order`.
+- The session loads a read-only snapshot of a draft, not a managed entity, so
+  there is no JPA detached-entity/lazy-loading risk and no `@Version` on
+  purchases to reconcile.
+- There is no optimistic version on the purchase row. Concurrent sessions for
+  the same draft are prevented by the purchase-id lock in `start` and the
+  by-purchase index. If two sessions somehow exist, the second save is a normal
+  last-writer update through `PurchaseService`.
+
+---
+
+## 9. Pitfalls
+
+- **The session is not the database.** A crash or a 2-hour expiry loses unsaved
+  edits. Only `draft` and `order` write to Postgres.
+- **A failed Redis write after a committed draft save leaves the session
+  stale.** The error asks the user to refresh and reopen the purchase from the
+  grid. Retrying the same save blindly could create a second draft, so the
+  message points at the recovery path rather than retrying.
+- **An order deletes the session, never the purchase.** The purchase remains at
+  `ORDERED` and is visible in the normal purchase search.
+- **Every persisted line is sent as an update on save.** This is intentional:
+  it makes the session authoritative and keeps the mapping simple. Unknown line
+  ids are skipped by `PurchaseLinesResolver`, so a stale id cannot delete
+  someone else's line.
+- **`PurchaseSessionLineIdentity` must carry exactly one id.** A request with
+  both or neither is rejected while the body is read.
+- **Line order follows the session.** New lines are appended, and a save
+  rebuilds the list from the `PurchaseResponseDto`, so the order matches the
+  database after persistence.
+- **Removed line ids are kept until a successful save.** They are not shown in
+  the response; a line removed and then re-added becomes a remove + add pair on
+  the next save.
+
+---
+
+## 10. Tests
+
+Unit tests live under
+`src/test/kotlin/app/myliberty/easy_records/locations/business/retail/purchase_session/`:
+
+- `PurchaseSessionInMemoryStoreTest` - id/purchase/open lookups, replace, delete
+- `PurchaseSessionValidatorTest` - duplicate products, update targets, order guards
+- `PurchaseSessionBarcodeLineFolderTest` - module gate, folds, duplicates, refusals
+- `PurchaseSessionLineChangeContextBuilderTest` - active guard, unit conversion lookup
+- `PurchaseSessionLineChangeApplierTest` - additions, updates, removals
+- `PurchaseSessionPersisterTest` - create vs update mapping, order mapping
+- `PurchaseSessionSaveResultApplierTest` - session rebuilt from a purchase response
+- `PurchaseSessionSaveLifecycleTest` - draft stays open, order closes the session
+
+`ArchitectureTest` covers the package boundaries and the module-gate rules.
