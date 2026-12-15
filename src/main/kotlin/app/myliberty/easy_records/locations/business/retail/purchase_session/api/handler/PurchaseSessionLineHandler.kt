@@ -26,6 +26,7 @@ class PurchaseSessionLineHandler(
     requestedLineChanges: PurchaseSessionLineRequestDto,
   ): PurchaseSessionResponseDto = purchaseSessionLock.withLock(sessionId) {
     val session = purchaseSessionStore.load(sessionId)
+    purchaseSessionValidator.guardLocation(session)
     purchaseSessionValidator.guardMutable(session)
     val lineChanges = withoutUpdatesToRemovedLines(requestedLineChanges)
     val foldedScans = purchaseSessionBarcodeLineFolder.fold(session, lineChanges)

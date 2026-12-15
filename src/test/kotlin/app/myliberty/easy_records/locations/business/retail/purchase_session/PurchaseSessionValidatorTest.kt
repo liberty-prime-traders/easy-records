@@ -1,9 +1,11 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session
 
+import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineAddDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineUpdateDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
+import app.myliberty.easy_records.support.WithDefaultLocationSession
 import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
@@ -14,11 +16,35 @@ import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.util.UUID
 
+@WithDefaultLocationSession
 class PurchaseSessionValidatorTest {
 
   private val purchaseSessionValidator = PurchaseSessionValidator()
   private val milkProductId = UUID.randomUUID()
   private val breadProductId = UUID.randomUUID()
+
+  @Test
+  fun `a session from the current location is allowed`() {
+    assertDoesNotThrow {
+      purchaseSessionValidator.guardLocation(
+        purchaseSession(locationId = SessionContextProvider.getLocationId())
+      )
+    }
+  }
+
+  @Test
+  fun `a session from another location is refused`() {
+    val session = purchaseSession(locationId = testLocationId)
+
+    val refusal = assertThrows(LibertyGenericException::class.java) {
+      purchaseSessionValidator.guardLocation(session)
+    }
+
+    assertEquals(
+      "Purchase session ${session.sessionId} belongs to another location",
+      refusal.message,
+    )
+  }
 
   @Test
   fun `a non-draft session cannot be changed`() {

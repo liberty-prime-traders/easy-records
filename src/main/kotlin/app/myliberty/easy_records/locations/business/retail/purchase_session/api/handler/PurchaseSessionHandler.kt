@@ -6,6 +6,7 @@ import app.myliberty.easy_records.locations.business.retail.purchase_session.Pur
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionLock
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionStore
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionUpdateFinalizer
+import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionValidator
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionResponseDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionStartDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionSummaryDto
@@ -18,6 +19,7 @@ class PurchaseSessionHandler(
   private val purchaseSessionLoader: PurchaseSessionLoader,
   private val purchaseSessionAssembler: PurchaseSessionAssembler,
   private val purchaseSessionUpdateFinalizer: PurchaseSessionUpdateFinalizer,
+  private val purchaseSessionValidator: PurchaseSessionValidator,
   private val purchaseSessionLock: PurchaseSessionLock,
 ) {
 
@@ -44,13 +46,20 @@ class PurchaseSessionHandler(
 
   fun getSessionsForUnsavedPurchases(mineOnly: Boolean): List<PurchaseSessionSummaryDto> {
     val userId = SessionContextProvider.getUserId()
+    val locationId = SessionContextProvider.getLocationId()
     return purchaseSessionStore.listOpenSessions()
-      .filter { session -> session.purchaseId == null && (!mineOnly || session.createdById == userId) }
+      .filter { session ->
+        session.locationId == locationId &&
+          session.purchaseId == null &&
+          (!mineOnly || session.createdById == userId)
+      }
       .let { sessions -> purchaseSessionAssembler.buildSummaries(sessions) }
   }
 
   fun abandon(sessionId: UUID) {
     purchaseSessionLock.withLock(sessionId) {
+      val session = purchaseSessionStore.load(sessionId)
+      purchaseSessionValidator.guardLocation(session)
       purchaseSessionStore.delete(sessionId)
     }
   }
@@ -58,6 +67,7 @@ class PurchaseSessionHandler(
   private fun visit(sessionId: UUID): PurchaseSessionResponseDto =
     purchaseSessionLock.withLock(sessionId) {
       val session = purchaseSessionStore.load(sessionId)
+      purchaseSessionValidator.guardLocation(session)
       val visitedSession = session.markVisited(SessionContextProvider.getUserId())
       purchaseSessionStore.save(visitedSession)
       purchaseSessionAssembler.buildResponse(visitedSession)

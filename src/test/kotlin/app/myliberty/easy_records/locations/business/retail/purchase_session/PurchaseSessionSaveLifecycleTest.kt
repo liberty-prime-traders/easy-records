@@ -1,5 +1,6 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session
 
+import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit.PurchaseSessionDraftSaver
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit.PurchaseSessionOrderPlacer
@@ -52,7 +53,10 @@ class PurchaseSessionSaveLifecycleTest {
 
   @Test
   fun `saving a new session as a draft links it to the created purchase and keeps it open`() {
-    val session = purchaseSession(lines = listOf(purchaseSessionLine()))
+    val session = purchaseSession(
+      locationId = SessionContextProvider.getLocationId(),
+      lines = listOf(purchaseSessionLine()),
+    )
     purchaseSessionStore.save(session)
     val purchaseId = UUID.randomUUID()
     draftResponse = purchaseResponse(
@@ -79,6 +83,7 @@ class PurchaseSessionSaveLifecycleTest {
     val purchaseId = UUID.randomUUID()
     val savedLine = purchaseSessionLine(identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()))
     val session = purchaseSession(
+      locationId = SessionContextProvider.getLocationId(),
       purchaseId = purchaseId,
       referenceNumber = "PO-0002",
       lines = listOf(savedLine),
@@ -101,7 +106,10 @@ class PurchaseSessionSaveLifecycleTest {
 
   @Test
   fun `an order with no lines is refused before the purchase service is called`() {
-    val session = purchaseSession(lines = emptyList())
+    val session = purchaseSession(
+      locationId = SessionContextProvider.getLocationId(),
+      lines = emptyList(),
+    )
     purchaseSessionStore.save(session)
 
     val refusal = assertThrows(LibertyGenericException::class.java) {
@@ -114,7 +122,10 @@ class PurchaseSessionSaveLifecycleTest {
 
   @Test
   fun `a session whose purchase is no longer a draft cannot be saved or ordered`() {
-    val session = purchaseSession(status = PurchaseStatus.ORDERED)
+    val session = purchaseSession(
+      locationId = SessionContextProvider.getLocationId(),
+      status = PurchaseStatus.ORDERED,
+    )
     purchaseSessionStore.save(session)
 
     assertThrows(LibertyGenericException::class.java) { draftSaver.saveDraft(session.sessionId) }

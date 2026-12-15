@@ -23,6 +23,7 @@ class PurchaseSessionOrderPlacer(
   fun placeOrder(sessionId: UUID): PurchaseSessionResponseDto =
     purchaseSessionLock.withLock(sessionId) {
       val session = purchaseSessionStore.load(sessionId)
+      purchaseSessionValidator.guardLocation(session)
       purchaseSessionValidator.guardMutable(session)
       purchaseSessionValidator.guardNoDuplicateProducts(session.lines)
       purchaseSessionValidator.guardHasLines(session.lines)

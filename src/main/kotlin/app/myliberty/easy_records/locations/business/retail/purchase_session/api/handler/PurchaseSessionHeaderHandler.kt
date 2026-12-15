@@ -25,6 +25,7 @@ class PurchaseSessionHeaderHandler(
   fun update(sessionId: UUID, headerUpdateDto: PurchaseSessionHeaderUpdateDto): PurchaseSessionResponseDto =
     purchaseSessionLock.withLock(sessionId) {
       val session = purchaseSessionStore.load(sessionId)
+      purchaseSessionValidator.guardLocation(session)
       purchaseSessionValidator.guardMutable(session)
       purchaseSessionUpdateFinalizer.finalize(
         session.copy(header = applyTo(session.header, headerUpdateDto))

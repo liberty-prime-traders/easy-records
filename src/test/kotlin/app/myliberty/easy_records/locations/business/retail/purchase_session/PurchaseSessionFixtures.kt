@@ -19,6 +19,7 @@ internal val testUserId: UUID = UUID.fromString("33333333-3333-3333-3333-3333333
 
 internal fun purchaseSession(
   sessionId: UUID = UUID.randomUUID(),
+  locationId: UUID = testLocationId,
   purchaseId: UUID? = null,
   referenceNumber: String? = null,
   status: PurchaseStatus = PurchaseStatus.DRAFT,
@@ -30,7 +31,7 @@ internal fun purchaseSession(
   val now = OffsetDateTime.parse("2026-12-12T09:00:00Z")
   return PurchaseSession(
     sessionId = sessionId,
-    locationId = testLocationId,
+    locationId = locationId,
     purchaseId = purchaseId,
     referenceNumber = referenceNumber,
     originalPurchaseStatus = status,

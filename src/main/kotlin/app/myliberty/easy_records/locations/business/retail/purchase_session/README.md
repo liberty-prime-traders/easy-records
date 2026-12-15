@@ -102,7 +102,9 @@ without another database read. Both changes are additive.
   purchase, it returns that session instead of creating a second one.
 - `saveDraft` leaves the session open. Only `order` and `abandon` end it.
 - Sessions are per location. The `locationId` is stamped from the session
-  context; all reads and writes run in that location's schema.
+  context; all reads and writes run in that location's schema, and every
+  handler refuses a session whose `locationId` differs from the request's
+  location.
 
 ---
 
@@ -205,6 +207,7 @@ the list and any future "active user" warning.
 | --------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Every request   | `ModuleGateInterceptor`                                                             | Location holds `INVENTORY_MANAGEMENT`                                                                                   |
 | Barcode request | `PurchaseSessionBarcodeLineFolder`                                                  | Location holds `BARCODE_SCANNING` before any barcode is resolved                                                        |
+| Every load      | `PurchaseSessionValidator.guardLocation`                                            | The session belongs to the request's location                                                                           |
 | Every mutation  | `PurchaseSessionValidator`                                                          | Session is `DRAFT`; updates target lines that exist; no duplicate product; remove targets a line that exists            |
 | Line additions  | `PurchaseSessionLineChangeContextBuilder`                                           | Products are active at this location; the chosen unit belongs to the product's unit group                                 |
 | Save draft      | `PurchaseService.createDraft/updateDraft`                                           | Supplier active; duplicate products; product resolution                                                                   |

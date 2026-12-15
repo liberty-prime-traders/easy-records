@@ -22,6 +22,7 @@ class PurchaseSessionDraftSaver(
   fun saveDraft(sessionId: UUID): PurchaseSessionResponseDto =
     purchaseSessionLock.withLock(sessionId) {
       val session = purchaseSessionStore.load(sessionId)
+      purchaseSessionValidator.guardLocation(session)
       purchaseSessionValidator.guardMutable(session)
       val savedPurchase = purchaseSessionPersister.saveDraft(session)
       purchaseSessionUpdateFinalizer.finalize(

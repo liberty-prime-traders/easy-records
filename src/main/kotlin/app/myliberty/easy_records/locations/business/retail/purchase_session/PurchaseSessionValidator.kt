@@ -1,5 +1,6 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session
 
+import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineAddDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineUpdateDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
@@ -16,6 +17,14 @@ class PurchaseSessionValidator {
     if (!session.mutable()) {
       throw LibertyGenericException(
         "Purchase session ${session.sessionId} belongs to a ${session.originalPurchaseStatus} purchase and cannot be changed"
+      )
+    }
+  }
+
+  fun guardLocation(session: PurchaseSession) {
+    if (session.locationId != SessionContextProvider.getLocationId()) {
+      throw LibertyGenericException(
+        "Purchase session ${session.sessionId} belongs to another location"
       )
     }
   }
