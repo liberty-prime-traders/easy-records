@@ -16,6 +16,8 @@ import app.myliberty.easy_records.locations.business.retail.purchase.api.search.
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseService
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseUpdateDto
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseUpdater
+import app.myliberty.easy_records.util.annotations.AllowDuringStockCount
+import app.myliberty.easy_records.util.annotations.FreezeStockWrites
 import app.myliberty.easy_records.util.paging.PageRequest
 import app.myliberty.easy_records.util.paging.PageResponse
 import org.springframework.http.ResponseEntity
@@ -31,6 +33,7 @@ import java.util.UUID
 import app.myliberty.easy_records.util.annotations.RequiresModule
 import app.myliberty.easy_records.cross_tier.core.module.Module
 
+@FreezeStockWrites
 @RequiresModule(Module.INVENTORY_MANAGEMENT)
 @RestController
 @RequestMapping("secured/purchases")
@@ -44,6 +47,7 @@ class PurchaseEndpoint(
 ) {
 
   @PostMapping("bulk-payment/search")
+  @AllowDuringStockCount
   fun loadBulkPayment(
     @RequestBody purchaseBulkPaymentSearchDto: PurchaseBulkPaymentSearchDto
   ): List<PurchaseBulkPaymentResponseDto> = purchaseBulkPaymentService.loadPayable(purchaseBulkPaymentSearchDto)
@@ -84,12 +88,14 @@ class PurchaseEndpoint(
     purchaseDataFetcher.fetchTop(n)
 
   @PostMapping("search")
+  @AllowDuringStockCount
   fun search(
     @RequestBody pageRequest: PageRequest<PurchaseSearchParameters, String>
   ): PageResponse<PurchaseResponseDto, String> =
     purchaseSearchService.search(pageRequest)
 
   @PostMapping("summary")
+  @AllowDuringStockCount
   fun searchSummary(@RequestBody purchaseSearchParameters: PurchaseSearchParameters): PurchaseSearchSummaryDto =
     purchaseSearchService.summarize(purchaseSearchParameters)
 }

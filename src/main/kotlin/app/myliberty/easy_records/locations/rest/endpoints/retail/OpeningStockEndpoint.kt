@@ -9,6 +9,8 @@ import app.myliberty.easy_records.locations.business.retail.stock_revision.api.O
 import app.myliberty.easy_records.locations.business.retail.stock_revision.api.OpeningStockRevisionPreviewDto
 import app.myliberty.easy_records.locations.business.retail.stock_revision.api.OpeningStockRevisionPreviewer
 import app.myliberty.easy_records.locations.business.retail.stock_revision.api.OpeningStockRevisionRequest
+import app.myliberty.easy_records.util.annotations.AllowDuringStockCount
+import app.myliberty.easy_records.util.annotations.FreezeStockWrites
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController
 import app.myliberty.easy_records.util.annotations.RequiresModule
 import app.myliberty.easy_records.cross_tier.core.module.Module
 
+@FreezeStockWrites
 @RequiresModule(Module.INVENTORY_MANAGEMENT)
 @RestController
 @RequestMapping("secured/opening-stock")
@@ -36,6 +39,7 @@ class OpeningStockEndpoint(
         openingStockBulkService.bulkDeclareInitialStock(openingStockBulkLineDtos)
 
     @PostMapping("revisions/preview")
+    @AllowDuringStockCount
     fun previewRevision(
         @RequestBody openingStockRevisionRequest: OpeningStockRevisionRequest
     ): OpeningStockRevisionPreviewDto = openingStockRevisionPreviewer.preview(openingStockRevisionRequest)

@@ -23,6 +23,7 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionRowIdentityDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionStartDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionSummaryDto
+import app.myliberty.easy_records.util.annotations.FreezeStockWrites
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionVoidDto
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -38,6 +39,7 @@ import java.util.UUID
 import app.myliberty.easy_records.util.annotations.RequiresModule
 import app.myliberty.easy_records.cross_tier.core.module.Module
 
+@FreezeStockWrites
 @RequiresModule(Module.SALES)
 @RestController
 @RequestMapping("secured/sale-sessions")

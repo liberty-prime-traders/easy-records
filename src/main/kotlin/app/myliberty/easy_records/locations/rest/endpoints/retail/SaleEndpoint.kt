@@ -7,6 +7,8 @@ import app.myliberty.easy_records.locations.business.retail.sale.api.SaleSearchS
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleSearchSummaryResponseDto
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleSummary
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleUpdater
+import app.myliberty.easy_records.util.annotations.AllowDuringStockCount
+import app.myliberty.easy_records.util.annotations.FreezeStockWrites
 import app.myliberty.easy_records.util.paging.PageRequest
 import app.myliberty.easy_records.util.paging.PageResponse
 import org.springframework.http.ResponseEntity
@@ -22,6 +24,7 @@ import java.util.UUID
 import app.myliberty.easy_records.util.annotations.RequiresModule
 import app.myliberty.easy_records.cross_tier.core.module.Module
 
+@FreezeStockWrites
 @RequiresModule(Module.SALES)
 @RestController
 @RequestMapping("secured/sales")
@@ -43,11 +46,13 @@ class SaleEndpoint(
     }
 
     @PostMapping("search")
+    @AllowDuringStockCount
     fun search(@RequestBody pageRequest: PageRequest<SaleSearchParameters, String>): PageResponse<SaleSummary, String> {
         return saleSearchService.search(pageRequest)
     }
 
     @PostMapping("search/summary")
+    @AllowDuringStockCount
     fun searchSummary(@RequestBody saleSearchParameters: SaleSearchParameters): SaleSearchSummaryResponseDto {
         return saleSearchService.summarize(saleSearchParameters)
     }
