@@ -25,7 +25,7 @@ class PurchaseDraftSnapshotFetcher(
       .orElseThrow { LibertyGenericException("Purchase $purchaseId not found") }
     val lines = purchaseLineRepository.findByPurchaseId(purchaseId)
     val productSummaries = locationProductDataFetcher.findSummaryByIds(lines.map { it.locationProductId })
-    val supplierName = contactService.getContactById(purchase.supplierId).identity.displayName
+    val supplierName = contactService.getContactsById()[purchase.supplierId]?.identity?.displayName
     return PurchaseDraftSnapshotDto(
       id = purchase.id!!,
       referenceNumber = purchase.requiredReference(),
