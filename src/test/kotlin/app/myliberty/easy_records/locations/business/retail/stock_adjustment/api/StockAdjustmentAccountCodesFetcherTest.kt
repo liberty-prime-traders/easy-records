@@ -1,5 +1,6 @@
 package app.myliberty.easy_records.locations.business.retail.stock_adjustment.api
 
+import app.myliberty.easy_records.organizations.business.retail.stock_movement_reason.api.StockDirection
 import app.myliberty.easy_records.locations.business.retail.stock.api.StockAdjustmentCategory
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.StockAdjustmentEntity
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.StockAdjustmentRepository
@@ -16,7 +17,7 @@ class StockAdjustmentAccountCodesFetcherTest {
     private val stockAdjustmentRepository = mock(StockAdjustmentRepository::class.java)
     private val stockAdjustmentAccountCodesFetcher = StockAdjustmentAccountCodesFetcher(stockAdjustmentRepository)
 
-    private fun adjustment(referenceNumber: String, category: StockAdjustmentCategory, direction: StockAdjustmentDirection) =
+    private fun adjustment(referenceNumber: String, category: StockAdjustmentCategory, direction: StockDirection) =
         StockAdjustmentEntity(
             locationProductId = UUID.randomUUID(), category = category, direction = direction,
             userProvidedQuantity = BigDecimal.ONE, unitId = UUID.randomUUID(), quantityText = "1 Piece",
@@ -28,8 +29,8 @@ class StockAdjustmentAccountCodesFetcherTest {
     fun `each adjustment maps to the accounts its category and direction post to`() {
         `when`(stockAdjustmentRepository.findByReferenceNumberIn(listOf("ADJ1", "ADJ2"))).thenReturn(
             listOf(
-                adjustment("ADJ1", StockAdjustmentCategory.INTERNAL_USE, StockAdjustmentDirection.DECREASE),
-                adjustment("ADJ2", StockAdjustmentCategory.OTHER, StockAdjustmentDirection.DECREASE),
+                adjustment("ADJ1", StockAdjustmentCategory.INTERNAL_USE, StockDirection.DECREASE),
+                adjustment("ADJ2", StockAdjustmentCategory.OTHER, StockDirection.DECREASE),
             )
         )
 
