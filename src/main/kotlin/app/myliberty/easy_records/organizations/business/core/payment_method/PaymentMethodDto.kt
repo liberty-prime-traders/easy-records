@@ -10,5 +10,6 @@ data class PaymentMethodDto(
     val referenceNumber: String,
     val name: String? = null,
     val description: String? = null,
-    val accountCode: String
+    val accountCode: String,
+    val acceptedAtPointOfSale: Boolean
 )

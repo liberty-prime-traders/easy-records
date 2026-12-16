@@ -60,6 +60,16 @@ tables/ → views/ → sequences/ → foreign_keys/ → triggers/ → indexes/ �
 ```
 Platform layer adds after audit: `version-entries/ → registry-entries/`
 
+## Table DDL lives in one file
+
+- A table's DDL lives in one file: `tables/<tblname>.yml` holds its create changeset and every later ALTER-style
+  changeset on that table, appended in order. The audit table's DDL lives in `audit/tables/<tblname>_aud.yml` the same way.
+- Do not add a second file under `tables/` or `audit/tables/` for a table that already has one. Reading one file must
+  give the table's full history.
+- Liquibase identifies a changeset by id, author and file path. Moving a changeset to another file only matters for
+  databases that already ran it, and those are cleaned with `/pre-deploy-migrate`.
+- Existing side files (for example `tables/org_role_assignment_add_org_user_id.yml`) predate this rule and stay as they are.
+
 ## New tables
 
 1. Add sequence for the reference number column.

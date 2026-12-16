@@ -53,3 +53,29 @@ databaseChangeLog:
                   constraints:
                     nullable: false
                     notNullConstraintName: payment_method_account_code_notnull
+
+  - changeSet:
+      id: 'add-accepted-at-point-of-sale-to-payment-method'
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: payment_method
+                columnName: accepted_at_point_of_sale
+      changes:
+        - addColumn:
+            tableName: payment_method
+            columns:
+              - column:
+                  name: accepted_at_point_of_sale
+                  type: boolean
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: payment_method_accepted_at_point_of_sale_notnull
+      rollback:
+        - dropColumn:
+            tableName: payment_method
+            columnName: accepted_at_point_of_sale

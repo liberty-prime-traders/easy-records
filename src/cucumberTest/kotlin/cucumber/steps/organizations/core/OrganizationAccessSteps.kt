@@ -6,8 +6,10 @@ import io.cucumber.java.en.When
 import app.myliberty.easy_records.cucumber.fixtures.organizations.core.OrganizationAccessFixtureBuilder
 import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
+import app.myliberty.easy_records.cucumber.support.context.PersistentKey
 import app.myliberty.easy_records.cucumber.support.context.PlatformKey
 import app.myliberty.easy_records.cucumber.support.database.SchemaScopedRunner
+import app.myliberty.easy_records.cucumber.support.initialization.BoilerPlateDataInitializer
 import app.myliberty.easy_records.organizations.business.core.organization_user.OrganizationUserEntity
 import app.myliberty.easy_records.organizations.business.core.organization_user.OrganizationUserRepository
 import app.myliberty.easy_records.organizations.business.core.permission_assignment.api.OrgPermissionAssignmentService
@@ -25,6 +27,7 @@ class OrganizationAccessSteps(
   private val organizationUserRepository: OrganizationUserRepository,
   private val orgRoleAssignmentService: OrgRoleAssignmentService,
   private val orgPermissionAssignmentService: OrgPermissionAssignmentService,
+  private val boilerPlateDataInitializer: BoilerPlateDataInitializer,
 ) {
 
   @Given("the user {string} is remembered under the name {string}")
@@ -36,6 +39,12 @@ class OrganizationAccessSteps(
   fun userIsActiveMember(userEmail: String, userFullName: String) {
     val userId = organizationAccessFixtureBuilder.ensureUser(userEmail, userFullName)
     organizationAccessFixtureBuilder.ensureActiveMembership(userId)
+  }
+
+  @Given("the user {string} is an active member of the location")
+  fun userIsActiveLocationMember(userEmail: String) {
+    val userId = organizationAccessFixtureBuilder.userIdOf(userEmail)
+    boilerPlateDataInitializer.ensureLocationMembers(injectContext.get(PersistentKey.LOCATION), listOf(userId))
   }
 
   @Given("the organization user {string} has the organization role {string}")

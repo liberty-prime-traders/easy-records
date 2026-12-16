@@ -17,6 +17,7 @@ Feature: Warning a colleague who opens a sale someone else is working on
       | quantity | unit cost |
       | 12       | 4.00      |
     And a user "ada@test.local" named "Ada Lovelace" who is an active organization member
+    And the user "ada@test.local" is an active member of the location
     And the user "ada@test.local" is remembered under the name "Ada Lovelace"
     And I POST to /secured/sale-sessions with payload:
       """json

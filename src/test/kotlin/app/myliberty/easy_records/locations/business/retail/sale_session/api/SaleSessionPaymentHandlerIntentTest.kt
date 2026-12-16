@@ -17,6 +17,7 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSes
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionUpdateFinalizer
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionValidator
 import app.myliberty.easy_records.organizations.business.core.payment_method.api.PaymentMethodDataFetcher
+import app.myliberty.easy_records.support.anyNonNull
 import app.myliberty.easy_records.support.WithDefaultLocationSession
 import app.myliberty.easy_records.util.business.PositiveMoney
 import app.myliberty.easy_records.util.enums.SystemContact
@@ -97,6 +98,9 @@ class SaleSessionPaymentHandlerIntentTest {
             sessionPaymentActivityRecorder = sessionPaymentActivityRecorder,
             stagedPaymentPoster = stagedPaymentPoster,
             saleSessionUpdateFinalizer = mock(SaleSessionUpdateFinalizer::class.java),
+            paymentMethodDataFetcher = mock(PaymentMethodDataFetcher::class.java).also {
+                `when`(it.isAcceptedAtPointOfSale(anyNonNull(UUID::class.java))).thenReturn(true)
+            },
         ),
         sessionPaymentRemover = SessionPaymentRemover(
             salePaymentService = salePaymentService,

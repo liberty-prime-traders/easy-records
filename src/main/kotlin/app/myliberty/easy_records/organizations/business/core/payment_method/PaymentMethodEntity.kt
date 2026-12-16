@@ -22,6 +22,9 @@ class PaymentMethodEntity (
     var description: String? = null,
 
     @Column(name = "account_code", nullable = false, length = 50)
-    var accountCode: String? = null
+    var accountCode: String? = null,
+
+    @Column(name = "accepted_at_point_of_sale", nullable = false)
+    var acceptedAtPointOfSale: Boolean = true
 
 ): HasReferenceEntity()

@@ -34,6 +34,7 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.payment
 import app.myliberty.easy_records.organizations.business.core.payment_method.api.PaymentMethodDataFetcher
 import app.myliberty.easy_records.organizations.business.retail.adjustment_reason.api.AdjustmentReasonService
 import app.myliberty.easy_records.organizations.business.retail.product_barcode.api.ProductBarcodeDataFetcher
+import app.myliberty.easy_records.support.anyNonNull
 import app.myliberty.easy_records.support.WithDefaultLocationSession
 import app.myliberty.easy_records.util.business.PositiveMoney
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
@@ -92,6 +93,9 @@ class SaleSessionHandlerRefusalTest {
             sessionPaymentActivityRecorder = sessionPaymentActivityRecorder,
             stagedPaymentPoster = stagedPaymentPoster,
             saleSessionUpdateFinalizer = saleSessionUpdateFinalizer,
+            paymentMethodDataFetcher = mock(PaymentMethodDataFetcher::class.java).also {
+                `when`(it.isAcceptedAtPointOfSale(anyNonNull(UUID::class.java))).thenReturn(true)
+            },
         ),
         sessionPaymentRemover = SessionPaymentRemover(
             salePaymentService = salePaymentService,

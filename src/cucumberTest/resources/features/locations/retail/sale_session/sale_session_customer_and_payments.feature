@@ -241,3 +241,4 @@ Feature: The customer and the payments of a sale session
         "salePayments": [{"amount": 10.00, "identity": {"id": "^.+$"}}]
       }
       """
+

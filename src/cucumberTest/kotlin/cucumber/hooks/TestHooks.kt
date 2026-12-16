@@ -38,12 +38,13 @@ class TestHooks(
 
   @Before
   fun beforeScenario(scenario: Scenario) {
+    // A scenario can switch organization or location; the next one must start at the defaults. This runs before the
+    // reset, which re-adds the default memberships at whatever location the context holds.
+    injectContext.resetPersistentToInitial()
     resetDatabaseState(regularFiscalPeriod = REGULAR_FISCAL_PERIOD_TAG in scenario.sourceTagNames)
     // Open sale sessions live outside the database, so a leftover one points at contacts the reset just removed.
     saleSessionStore.listOpenSessions().forEach { saleSessionStore.delete(it.sessionId) }
     injectContext.clear()
-    // A scenario can switch organization or location; the next one must start at the defaults.
-    injectContext.resetPersistentToInitial()
     kafkaContext.reset()
     authContext.initialize()
     responseContext.reset()
@@ -69,12 +70,12 @@ class TestHooks(
   private fun resetDatabaseState(regularFiscalPeriod: Boolean) {
     testDatabaseCleaner.clean()
     cacheCleaner.clearAllCaches()
-    authContext.authenticateAsPlatformAdmin()
+    authContext.initialize()
+    boilerPlateDataInitializer.ensureDefaultMemberships()
     moduleStateSeeder.seedAccountingData()
     if (regularFiscalPeriod) moveFiscalYearEndAwayFromToday()
     generateOpenFiscalPeriod()
     seedOrganizationDefaults()
-    boilerPlateDataInitializer.ensureDefaultMemberships()
   }
 
   @After("@changes-organization-admins")
@@ -108,8 +109,12 @@ class TestHooks(
   }
 
   // Runs every OrgDataSeeder. The test AsyncExecutor is inline, so the data exists when the call returns.
+  // seed-defaults requires organization admin. The founder is the only organization admin, and the founder is the
+  // platform admin user, so the call runs with the platform admin token.
   private fun seedOrganizationDefaults() {
-    val response = apiClient.post("/secured/admin-data/seed-defaults")
+    val response = authContext.runAsPlatformAdmin {
+      apiClient.post("/secured/admin-data/seed-defaults")
+    }
     check(response.statusCode == 200) { "Failed to seed organization defaults: ${response.asString()}" }
   }
 

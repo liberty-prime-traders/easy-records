@@ -12,5 +12,6 @@ data class PaymentMethodResponseDto(
     val description: String?,
     val referenceNumber: String,
     val accountCode: String,
-    val linkedAccount: String?
+    val linkedAccount: String?,
+    val acceptedAtPointOfSale: Boolean
 ): Serializable

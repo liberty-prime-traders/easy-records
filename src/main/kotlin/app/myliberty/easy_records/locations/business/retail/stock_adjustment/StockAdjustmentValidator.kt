@@ -1,13 +1,13 @@
 package app.myliberty.easy_records.locations.business.retail.stock_adjustment
 
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentCreateDto
-import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentDirection
+import app.myliberty.easy_records.organizations.business.retail.stock_movement_reason.api.StockDirection
 import app.myliberty.easy_records.util.business.StringUtils
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 
 object StockAdjustmentValidator {
 
-    fun guardCategoryRequest(stockAdjustmentCreateDto: StockAdjustmentCreateDto): StockAdjustmentDirection {
+    fun guardCategoryRequest(stockAdjustmentCreateDto: StockAdjustmentCreateDto): StockDirection {
         val category = stockAdjustmentCreateDto.category
         val direction = resolveDirection(stockAdjustmentCreateDto)
         guardUnitCost(stockAdjustmentCreateDto, direction)
@@ -24,7 +24,7 @@ object StockAdjustmentValidator {
         return direction
     }
 
-    private fun resolveDirection(stockAdjustmentCreateDto: StockAdjustmentCreateDto): StockAdjustmentDirection {
+    private fun resolveDirection(stockAdjustmentCreateDto: StockAdjustmentCreateDto): StockDirection {
         val fixedDirection = StockAdjustmentCategoryRules.fixedDirection(stockAdjustmentCreateDto.category)
         val requestedDirection = stockAdjustmentCreateDto.direction
         if (fixedDirection != null) {
@@ -36,7 +36,7 @@ object StockAdjustmentValidator {
         return requestedDirection ?: throw LibertyGenericException("Direction is required for the Other category")
     }
 
-    private fun guardUnitCost(stockAdjustmentCreateDto: StockAdjustmentCreateDto, direction: StockAdjustmentDirection) {
+    private fun guardUnitCost(stockAdjustmentCreateDto: StockAdjustmentCreateDto, direction: StockDirection) {
         if (StockAdjustmentCategoryRules.requiresUserSuppliedUnitCost(direction)) {
             stockAdjustmentCreateDto.requiredUnitCost()
         } else if (stockAdjustmentCreateDto.unitCost != null) {

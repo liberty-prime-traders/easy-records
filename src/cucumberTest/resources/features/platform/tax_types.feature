@@ -15,7 +15,7 @@ Feature: Tax types
         "calculationMethod": "PERCENTAGE",
         "taxRecoveryType": "RECOVERABLE",
         "taxApplicationLevel": "LINE_ITEM",
-        "taxTriggers": ["SALE", "PURCHASE_RETURN"]
+        "taxTriggers": ["SALE", "DELIVERY"]
       }
       """
     Then the response status should be 200
@@ -27,7 +27,7 @@ Feature: Tax types
         "calculationMethod": "PERCENTAGE",
         "taxRecoveryType": "RECOVERABLE",
         "taxApplicationLevel": "LINE_ITEM",
-        "taxTriggers": ["SALE", "PURCHASE_RETURN"]
+        "taxTriggers": ["SALE", "DELIVERY"]
       }
       """
     When I GET from /secured/tax-types
@@ -40,7 +40,7 @@ Feature: Tax types
           "calculationMethod": "PERCENTAGE",
           "taxRecoveryType": "RECOVERABLE",
           "taxApplicationLevel": "LINE_ITEM",
-          "taxTriggers": ["SALE", "PURCHASE_RETURN"]
+          "taxTriggers": ["SALE", "DELIVERY"]
         }
       ]
       """
@@ -52,7 +52,7 @@ Feature: Tax types
         "calculationMethod": "PERCENTAGE",
         "taxRecoveryType": "RECOVERABLE",
         "taxApplicationLevel": "LINE_ITEM",
-        "taxTriggers": ["SALE", "PURCHASE_RETURN"]
+        "taxTriggers": ["SALE", "DELIVERY"]
       }
       """
 

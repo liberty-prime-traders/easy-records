@@ -10,6 +10,7 @@ import app.myliberty.easy_records.cucumber.support.context.InjectContext
 import app.myliberty.easy_records.cucumber.support.context.LocationRetailKey
 import app.myliberty.easy_records.cucumber.support.context.OrganizationCoreKey
 import app.myliberty.easy_records.cucumber.support.context.PersistentKey
+import app.myliberty.easy_records.cucumber.support.initialization.BoilerPlateDataInitializer
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationInsertDto
 import app.myliberty.easy_records.organizations.business.core.location.api.LocationType
 import app.myliberty.easy_records.util.business.SchemaNameGenerator
@@ -20,6 +21,7 @@ class LocationSteps(
   private val injectContext: InjectContext,
   private val authContext: AuthContext,
   private val testDatabaseCleaner: TestDatabaseCleaner,
+  private val boilerPlateDataInitializer: BoilerPlateDataInitializer,
 ) {
   private val objectMapper = jacksonObjectMapper()
 
@@ -42,6 +44,7 @@ class LocationSteps(
       createLocation(locationName, locationType)
     }
     val locationId = checkNotNull(existingLocationId ?: findLocationId(locationName)) { "No location named '$locationName'" }
+    boilerPlateDataInitializer.ensureDefaultLocationMembers(locationId)
     injectContext.storeNamed(OrganizationCoreKey.OTHER_LOCATION, featureLocationName, locationId)
     injectContext.storeNamedText(LocationRetailKey.LOCATION_NAME, featureLocationName, locationName)
   }
