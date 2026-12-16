@@ -109,6 +109,7 @@ class StockAdjustmentServiceTest {
         referenceNumberGenerator,
         StockAdjustmentDataFetcher(
             stockAdjustmentCostRepository,
+            stockAdjustmentRepository,
             mock(StockAdjustmentSearchFetcher::class.java),
             locationProductDataFetcher,
             userQualifier

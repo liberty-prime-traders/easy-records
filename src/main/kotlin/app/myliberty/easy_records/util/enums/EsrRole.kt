@@ -47,6 +47,15 @@ enum class EsrRole(
         )
     ),
 
+    MANAGE_STOCK_COUNTS(
+        "MSTC",
+        SchemaLevel.LOCATION,
+        permissions = setOf(
+            EsrPermission.REVIEW_STOCK_COUNT,
+            EsrPermission.CLOSE_STOCK_COUNT
+        )
+    ),
+
     LIBERTY_ADMIN(
         "LBAR",
         SchemaLevel.ORGANIZATION,

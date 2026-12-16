@@ -46,14 +46,16 @@ databaseChangeLog:
                   name: created_on
                   type: timestamptz
                   defaultValueDate: ${now}
-        - addCheckConstraint:
-            tableName: stock_count_line_surplus_cost
-            constraintName: ck_stock_count_line_surplus_cost_unit_cost_nonnegative
-            constraintBody: unit_cost >= 0
-        - addCheckConstraint:
-            tableName: stock_count_line_surplus_cost
-            constraintName: ck_stock_count_line_surplus_cost_storage_units_per_user_provided_unit_positive
-            constraintBody: storage_units_per_user_provided_unit >= 1
+        - sql:
+            sql: |
+              ALTER TABLE stock_count_line_surplus_cost
+              ADD CONSTRAINT ck_stock_count_line_surplus_cost_unit_cost_nonnegative
+              CHECK (unit_cost >= 0)
+        - sql:
+            sql: |
+              ALTER TABLE stock_count_line_surplus_cost
+              ADD CONSTRAINT ck_stock_count_line_surplus_cost_storage_units_per_user_provided_unit_positive
+              CHECK (storage_units_per_user_provided_unit >= 1)
       rollback:
         - dropTable:
             tableName: stock_count_line_surplus_cost

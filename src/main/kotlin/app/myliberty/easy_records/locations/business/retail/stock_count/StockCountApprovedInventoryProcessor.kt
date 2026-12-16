@@ -3,15 +3,15 @@ package app.myliberty.easy_records.locations.business.retail.stock_count
 import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocationSchema
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
 import app.myliberty.easy_records.locations.business.retail.stock.api.StockAdjustmentCategory
-import app.myliberty.easy_records.locations.business.retail.stock_adjustment.StockAdjustmentRepository
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentCreateDto
-import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentDirection
+import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentDataFetcher
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentService
 import app.myliberty.easy_records.locations.business.retail.stock_count.api.StockCountStatus
 import app.myliberty.easy_records.locations.business.retail.stock_count.api.StockCountType
 import app.myliberty.easy_records.locations.business.retail.stock_count.api.StockCountUncountedDecision
 import app.myliberty.easy_records.messaging.kafka.transaction.events.StockCountApprovedEvent
 import app.myliberty.easy_records.messaging.kafka.transaction.processors.InventoryEventProcessor
+import app.myliberty.easy_records.organizations.business.retail.stock_movement_reason.api.StockDirection
 import app.myliberty.easy_records.organizations.business.retail.stock_movement_reason.api.StockMovementReasonService
 import app.myliberty.easy_records.util.business.DateTimes
 import app.myliberty.easy_records.util.business.PositiveMoney
@@ -31,7 +31,7 @@ class StockCountApprovedInventoryProcessor(
     private val stockCountLineReasonRepository: StockCountLineReasonRepository,
     private val stockCountLineSurplusCostRepository: StockCountLineSurplusCostRepository,
     private val stockCountAdjustmentRepository: StockCountAdjustmentRepository,
-    private val stockAdjustmentRepository: StockAdjustmentRepository,
+    private val stockAdjustmentDataFetcher: StockAdjustmentDataFetcher,
     private val stockAdjustmentService: StockAdjustmentService,
     private val locationProductDataFetcher: LocationProductDataFetcher,
     private val stockMovementReasonService: StockMovementReasonService
@@ -115,7 +115,7 @@ class StockCountApprovedInventoryProcessor(
             StockAdjustmentCreateDto(
                 locationProductId = line.locationProductId,
                 category = StockAdjustmentCategory.OTHER,
-                direction = StockAdjustmentDirection.DECREASE,
+                direction = StockDirection.DECREASE,
                 userProvidedQuantity = PositiveUserProvidedQuantity.of(line.expectedStorageQuantity),
                 unitId = baseUnitId,
                 stockMovementReasonId = reasonId,
@@ -144,7 +144,7 @@ class StockCountApprovedInventoryProcessor(
                 StockAdjustmentCreateDto(
                     locationProductId = line.locationProductId,
                     category = StockAdjustmentCategory.OTHER,
-                    direction = if (variance.signum() > 0) StockAdjustmentDirection.INCREASE else StockAdjustmentDirection.DECREASE,
+                    direction = if (variance.signum() > 0) StockDirection.INCREASE else StockDirection.DECREASE,
                     userProvidedQuantity = PositiveUserProvidedQuantity.of(reason.userProvidedQuantity),
                     unitId = reason.unitId,
                     stockMovementReasonId = reason.stockMovementReasonId,
@@ -158,13 +158,11 @@ class StockCountApprovedInventoryProcessor(
     }
 
     private fun saveAssociation(lineId: UUID, reasonId: UUID?, referenceNumber: String) {
-        val adjustment = stockAdjustmentRepository.findByReferenceNumber(referenceNumber)
-            ?: throw LibertyGenericException("Stock adjustment $referenceNumber was not saved")
         stockCountAdjustmentRepository.save(
             StockCountAdjustmentEntity(
                 stockCountLineId = lineId,
                 stockCountLineReasonId = reasonId,
-                stockAdjustmentId = requireNotNull(adjustment.id)
+                stockAdjustmentId = stockAdjustmentDataFetcher.getIdByReference(referenceNumber)
             )
         )
     }

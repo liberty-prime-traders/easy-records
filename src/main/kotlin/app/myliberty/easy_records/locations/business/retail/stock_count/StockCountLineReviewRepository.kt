@@ -7,4 +7,6 @@ import java.util.UUID
 @Repository
 interface StockCountLineReviewRepository : JpaRepository<StockCountLineReviewEntity, UUID> {
     fun findByStockCountLineIdAndOverriddenOnIsNull(stockCountLineId: UUID): StockCountLineReviewEntity?
+
+    fun findByStockCountLineIdIn(stockCountLineIds: Collection<UUID>): List<StockCountLineReviewEntity>
 }

@@ -46,10 +46,11 @@ databaseChangeLog:
                   constraints:
                     nullable: false
                     notNullConstraintName: stock_count_line_review_created_on_notnull
-        - addCheckConstraint:
-            tableName: stock_count_line_review
-            constraintName: ck_stock_count_line_review_decision
-            constraintBody: decision in ('ZERO', 'IGN')
+        - sql:
+            sql: |
+              ALTER TABLE stock_count_line_review
+              ADD CONSTRAINT ck_stock_count_line_review_decision
+              CHECK (decision in ('ZERO', 'IGN'))
       rollback:
         - dropTable:
             tableName: stock_count_line_review

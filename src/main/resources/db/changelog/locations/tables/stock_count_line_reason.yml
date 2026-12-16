@@ -64,18 +64,21 @@ databaseChangeLog:
                   name: created_on
                   type: timestamptz
                   defaultValueDate: ${now}
-        - addCheckConstraint:
-            tableName: stock_count_line_reason
-            constraintName: ck_stock_count_line_reason_user_provided_quantity_positive
-            constraintBody: user_provided_quantity > 0
-        - addCheckConstraint:
-            tableName: stock_count_line_reason
-            constraintName: ck_stock_count_line_reason_storage_units_per_user_provided_unit_positive
-            constraintBody: storage_units_per_user_provided_unit >= 1
-        - addCheckConstraint:
-            tableName: stock_count_line_reason
-            constraintName: ck_stock_count_line_reason_storage_quantity_positive
-            constraintBody: storage_quantity > 0
+        - sql:
+            sql: |
+              ALTER TABLE stock_count_line_reason
+              ADD CONSTRAINT ck_stock_count_line_reason_user_provided_quantity_positive
+              CHECK (user_provided_quantity > 0)
+        - sql:
+            sql: |
+              ALTER TABLE stock_count_line_reason
+              ADD CONSTRAINT ck_stock_count_line_reason_storage_units_per_user_provided_unit_positive
+              CHECK (storage_units_per_user_provided_unit >= 1)
+        - sql:
+            sql: |
+              ALTER TABLE stock_count_line_reason
+              ADD CONSTRAINT ck_stock_count_line_reason_storage_quantity_positive
+              CHECK (storage_quantity > 0)
       rollback:
         - dropTable:
             tableName: stock_count_line_reason

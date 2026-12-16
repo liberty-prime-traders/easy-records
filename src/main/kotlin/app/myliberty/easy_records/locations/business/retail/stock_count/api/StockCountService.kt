@@ -5,7 +5,10 @@ import app.myliberty.easy_records.locations.business.retail.location_product.api
 import app.myliberty.easy_records.locations.business.retail.stock.api.read.StockBalanceFetcher
 import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountEntity
 import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountLineEntity
+import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountLineReasonRepository
 import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountLineRepository
+import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountLineReviewRepository
+import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountLineSurplusCostRepository
 import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountRepository
 import app.myliberty.easy_records.locations.business.retail.stock_reservation.api.StockReserver
 import app.myliberty.easy_records.util.business.DateTimes
@@ -18,6 +21,9 @@ import java.util.UUID
 class StockCountService(
     private val stockCountRepository: StockCountRepository,
     private val stockCountLineRepository: StockCountLineRepository,
+    private val stockCountLineReasonRepository: StockCountLineReasonRepository,
+    private val stockCountLineReviewRepository: StockCountLineReviewRepository,
+    private val stockCountLineSurplusCostRepository: StockCountLineSurplusCostRepository,
     private val locationProductDataFetcher: LocationProductDataFetcher,
     private val stockBalanceFetcher: StockBalanceFetcher,
     private val stockReserver: StockReserver
@@ -111,6 +117,11 @@ class StockCountService(
     @TransactionalOnLocationSchema(readOnly = true)
     fun getById(stockCountId: UUID): StockCountResponseDto = toResponse(getEntity(stockCountId))
 
+    @TransactionalOnLocationSchema(readOnly = true)
+    fun isStockWriteFrozen(): Boolean = stockCountRepository.findByStatusIn(
+        setOf(StockCountStatus.OPEN, StockCountStatus.REVIEW, StockCountStatus.CLOSING)
+    ).isNotEmpty()
+
     private fun getEntity(stockCountId: UUID): StockCountEntity = stockCountRepository.findById(stockCountId)
         .orElseThrow { LibertyGenericException("Stock count $stockCountId not found") }
 
@@ -122,9 +133,19 @@ class StockCountService(
 
     internal fun toResponse(stockCount: StockCountEntity): StockCountResponseDto {
         val lines = stockCountLineRepository.findByStockCountId(requireNotNull(stockCount.id))
+        val lineIds = lines.mapNotNull { it.id }
+        val reasonsByLineId = stockCountLineReasonRepository.findByStockCountLineIdIn(lineIds)
+            .groupBy { it.stockCountLineId }
+        val decisionsByLineId = stockCountLineReviewRepository.findByStockCountLineIdIn(lineIds)
+            .filter { it.overriddenOn == null }
+            .associateBy { it.stockCountLineId }
+        val surplusCostByReasonId = stockCountLineSurplusCostRepository
+            .findAllById(reasonsByLineId.values.flatten().mapNotNull { it.id })
+            .associateBy { it.id }
         val varianceStorageQuantity = lines.sumOf { line ->
             (line.storageCountedQuantity ?: line.expectedStorageQuantity) - line.expectedStorageQuantity
         }
+        val hidesExpected = stockCount.blind && stockCount.status == StockCountStatus.OPEN
         return StockCountResponseDto(
             id = requireNotNull(stockCount.id),
             referenceNumber = stockCount.requiredReference(),
@@ -137,16 +158,31 @@ class StockCountService(
             closedOn = stockCount.closedOn,
             lineCount = lines.size,
             countedLineCount = lines.count { it.storageCountedQuantity != null },
-            varianceStorageQuantity = varianceStorageQuantity.takeUnless { stockCount.blind },
+            varianceStorageQuantity = varianceStorageQuantity.takeUnless { hidesExpected },
             lines = lines.map { line ->
+                val lineId = requireNotNull(line.id)
                 StockCountLineResponseDto(
-                    id = requireNotNull(line.id),
+                    id = lineId,
                     locationProductId = line.locationProductId,
-                    expectedStorageQuantity = line.expectedStorageQuantity.takeUnless { stockCount.blind },
+                    expectedStorageQuantity = line.expectedStorageQuantity.takeUnless { hidesExpected },
                     userProvidedQuantity = line.userProvidedQuantity,
                     unitId = line.unitId,
                     storageUnitsPerUserProvidedUnit = line.storageUnitsPerUserProvidedUnit,
-                    storageCountedQuantity = line.storageCountedQuantity
+                    storageCountedQuantity = line.storageCountedQuantity,
+                    reasons = reasonsByLineId[lineId].orEmpty()
+                        .sortedBy { it.createdOn }
+                        .map { reason ->
+                            StockCountLineReasonResponseDto(
+                                id = requireNotNull(reason.id),
+                                stockMovementReasonId = reason.stockMovementReasonId,
+                                userProvidedQuantity = reason.userProvidedQuantity,
+                                unitId = reason.unitId,
+                                storageUnitsPerUserProvidedUnit = reason.storageUnitsPerUserProvidedUnit,
+                                storageQuantity = reason.storageQuantity,
+                                surplusCost = reason.id?.let { surplusCostByReasonId[it] }?.unitCost
+                            )
+                        },
+                    decision = decisionsByLineId[lineId]?.decision
                 )
             }
         )

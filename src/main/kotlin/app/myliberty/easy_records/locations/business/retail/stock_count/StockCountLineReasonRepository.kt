@@ -7,4 +7,6 @@ import java.util.UUID
 @Repository
 interface StockCountLineReasonRepository : JpaRepository<StockCountLineReasonEntity, UUID> {
     fun findByStockCountLineId(stockCountLineId: UUID): List<StockCountLineReasonEntity>
+
+    fun findByStockCountLineIdIn(stockCountLineIds: Collection<UUID>): List<StockCountLineReasonEntity>
 }

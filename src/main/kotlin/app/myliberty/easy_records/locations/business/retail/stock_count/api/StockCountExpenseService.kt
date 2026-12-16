@@ -6,8 +6,6 @@ import app.myliberty.easy_records.cross_tier.core.expense.model.ExpenseSubmissio
 import app.myliberty.easy_records.cross_tier.core.expense.model.SourceDocument
 import app.myliberty.easy_records.cross_tier.core.expense.request.StockCountExpenseBatchRequest
 import app.myliberty.easy_records.cross_tier.core.expense.response.ExpenseSummaryResponse
-import app.myliberty.easy_records.locations.business.core.expense.ExpenseBatchRepository
-import app.myliberty.easy_records.locations.business.core.expense.ExpenseRepository
 import app.myliberty.easy_records.locations.business.core.expense.api.ExpenseService
 import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountEntity
 import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountExpenseEntity
@@ -22,9 +20,7 @@ import java.util.UUID
 class StockCountExpenseService(
     private val stockCountRepository: StockCountRepository,
     private val stockCountExpenseRepository: StockCountExpenseRepository,
-    private val expenseService: ExpenseService,
-    private val expenseBatchRepository: ExpenseBatchRepository,
-    private val expenseRepository: ExpenseRepository
+    private val expenseService: ExpenseService
 ) {
 
     fun create(request: StockCountExpenseBatchRequest): List<ExpenseSummaryResponse> =
@@ -51,17 +47,15 @@ class StockCountExpenseService(
     }
 
     private fun linkExpenses(stockCount: StockCountEntity, reference: String) {
-        val batch = expenseBatchRepository.findBySourceTypeAndSourceReference(ExpenseSourceType.STOCK_COUNT, reference)
-            ?: throw LibertyGenericException("Stock count expense batch $reference not found")
+        val expenseIds = expenseService.getExpenseIdsBySource(ExpenseSourceType.STOCK_COUNT, reference)
+        if (expenseIds.isEmpty()) throw LibertyGenericException("Stock count expense batch $reference not found")
         val linkedExpenseIds = stockCountExpenseRepository.findByStockCountId(requireNotNull(stockCount.id))
             .map { it.expenseId }
             .toSet()
-        expenseRepository.findByBatchId(requireNotNull(batch.id))
-            .filterNot { requireNotNull(it.id) in linkedExpenseIds }
-            .forEach { expense ->
-                stockCountExpenseRepository.save(
-                    StockCountExpenseEntity(requireNotNull(stockCount.id), requireNotNull(expense.id))
-                )
+        expenseIds
+            .filterNot { expenseId -> expenseId in linkedExpenseIds }
+            .forEach { expenseId ->
+                stockCountExpenseRepository.save(StockCountExpenseEntity(requireNotNull(stockCount.id), expenseId))
             }
     }
 

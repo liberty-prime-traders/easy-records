@@ -1,7 +1,6 @@
 package app.myliberty.easy_records.locations.business.retail.stock_count.api
 
 import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocationSchema
-import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentDirection
 import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountApprovedHandlerForKafka
 import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountEntity
 import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountLineEntity
@@ -13,6 +12,8 @@ import app.myliberty.easy_records.locations.business.retail.stock_count.StockCou
 import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountLineSurplusCostEntity
 import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountLineSurplusCostRepository
 import app.myliberty.easy_records.locations.business.retail.stock_count.StockCountRepository
+import app.myliberty.easy_records.organizations.business.retail.stock_movement_reason.api.MovementType
+import app.myliberty.easy_records.organizations.business.retail.stock_movement_reason.api.StockDirection
 import app.myliberty.easy_records.organizations.business.retail.stock_movement_reason.api.StockMovementReasonService
 import app.myliberty.easy_records.util.business.DateTimes
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
@@ -74,11 +75,9 @@ class StockCountReviewService(
             throw LibertyGenericException("A zero-variance line cannot have a reason split")
         }
         stockMovementReasonService.guardReason(
-            if (variance.signum() > 0) {
-                StockAdjustmentDirection.INCREASE.movementType
-            } else {
-                StockAdjustmentDirection.DECREASE.movementType
-            },
+            MovementType.stockAdjustmentFor(
+                if (variance.signum() > 0) StockDirection.INCREASE else StockDirection.DECREASE
+            ),
             splitDto.stockMovementReasonId
         )
         stockCountLineReasonRepository.save(
