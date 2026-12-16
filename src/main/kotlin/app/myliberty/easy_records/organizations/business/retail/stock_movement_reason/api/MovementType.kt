@@ -34,6 +34,11 @@ enum class MovementType(
     fun decreasesStock(): Boolean = stockDirection == StockDirection.DECREASE
 
     companion object {
+        fun stockAdjustmentFor(stockDirection: StockDirection): MovementType = when (stockDirection) {
+            StockDirection.INCREASE -> STOCK_ADJUSTMENT_INCREASE
+            StockDirection.DECREASE -> STOCK_ADJUSTMENT_DECREASE
+        }
+
         private val ownReversals = mapOf(SALE to SALE_VOID, TRANSFER_OUT to TRANSFER_CANCELLED)
         private val reversals = ownReversals.values.toSet() + REVERSED_BY_REVISION
 

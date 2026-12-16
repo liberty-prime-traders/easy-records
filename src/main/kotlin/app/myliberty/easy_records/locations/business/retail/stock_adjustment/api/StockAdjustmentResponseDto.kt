@@ -1,5 +1,6 @@
 package app.myliberty.easy_records.locations.business.retail.stock_adjustment.api
 
+import app.myliberty.easy_records.organizations.business.retail.stock_movement_reason.api.StockDirection
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.fasterxml.jackson.databind.annotation.JsonSerialize
 import app.myliberty.easy_records.configuration.serializer.StripZeroesAndRound
@@ -13,7 +14,7 @@ data class StockAdjustmentResponseDto(
     val locationProductId: UUID,
     val productLabel: String,
     val category: StockAdjustmentCategory,
-    val direction: StockAdjustmentDirection,
+    val direction: StockDirection,
     @get:JsonProperty("quantity")
     val userProvidedQuantity: BigDecimal,
     val unitId: UUID,
