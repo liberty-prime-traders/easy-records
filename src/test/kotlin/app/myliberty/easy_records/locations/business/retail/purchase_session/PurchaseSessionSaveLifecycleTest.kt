@@ -12,7 +12,7 @@ import app.myliberty.easy_records.locations.business.retail.purchase_session.api
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit.PurchaseSessionDraftSaver
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit.PurchaseSessionOrderPlacer
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseDraftSignature
-import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.support.WithDefaultLocationSession
 import app.myliberty.easy_records.util.business.mappers.UserQualifier
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
@@ -151,7 +151,7 @@ class PurchaseSessionSaveLifecycleTest {
   @Test
   fun `placing an order removes the session from the store and returns the order status`() {
     val purchaseId = UUID.randomUUID()
-    val savedLine = purchaseSessionLine(identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()))
+    val savedLine = purchaseSessionLine(identity = SessionIdentity.persisted(UUID.randomUUID()))
     val session = purchaseSession(
       locationId = SessionContextProvider.getLocationId(),
       purchaseId = purchaseId,
@@ -228,7 +228,7 @@ class PurchaseSessionSaveLifecycleTest {
   fun `placing an order with an inactive product is refused before the purchase service is called`() {
     val inactiveProductId = UUID.randomUUID()
     val savedLine = purchaseSessionLine(
-      identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()),
+      identity = SessionIdentity.persisted(UUID.randomUUID()),
       locationProductId = inactiveProductId,
     )
     val session = purchaseSession(
@@ -251,7 +251,7 @@ class PurchaseSessionSaveLifecycleTest {
   @Test
   fun `saving a linked session whose draft changed outside it is refused before the purchase service is called`() {
     val purchaseId = UUID.randomUUID()
-    val line = purchaseSessionLine(identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()))
+    val line = purchaseSessionLine(identity = SessionIdentity.persisted(UUID.randomUUID()))
     val session = purchaseSession(
       locationId = SessionContextProvider.getLocationId(),
       purchaseId = purchaseId,

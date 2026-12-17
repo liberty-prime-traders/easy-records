@@ -6,7 +6,7 @@ import app.myliberty.easy_records.locations.business.retail.purchase_session.api
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineUpdateDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLine
-import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.util.business.Decimals
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.springframework.stereotype.Component
@@ -74,7 +74,7 @@ class PurchaseSessionValidator(
   fun guardNoDuplicateProductsAfterAdditions(
     session: PurchaseSession,
     additions: List<PurchaseSessionLineAddDto>,
-    removals: List<PurchaseSessionLineIdentity>,
+    removals: List<SessionIdentity>,
   ) {
     val removedLineKeys = removals.map { it.key() }.toSet()
     val keptProductIds = session.lines

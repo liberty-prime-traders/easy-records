@@ -1,6 +1,6 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto
 
-import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
@@ -41,7 +41,7 @@ data class PurchaseSessionLineAddDto(
 )
 
 data class PurchaseSessionLineUpdateDto(
-  val identity: PurchaseSessionLineIdentity,
+  val identity: SessionIdentity,
   @param:JsonProperty("quantityOrdered")
   val userProvidedQuantityOrdered: PositiveUserProvidedQuantity,
   val unitId: UUID,
@@ -51,7 +51,7 @@ data class PurchaseSessionLineUpdateDto(
 data class PurchaseSessionLineRequestDto(
   val additions: List<PurchaseSessionLineAddDto> = emptyList(),
   val updates: List<PurchaseSessionLineUpdateDto> = emptyList(),
-  val removals: List<PurchaseSessionLineIdentity> = emptyList(),
+  val removals: List<SessionIdentity> = emptyList(),
   val barcodesToAddOrIncrement: List<String> = emptyList(),
   val scanBatchId: UUID? = null,
 )

@@ -1,7 +1,7 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session
 
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityLog
-import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.support.WithDefaultLocationSession
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -33,7 +33,7 @@ class PurchaseSessionDraftRecoveryTest {
       purchaseId = savedPurchaseId,
       referenceNumber = "PO-0042",
       lines = listOf(
-        purchaseSessionLine(identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()))
+        purchaseSessionLine(identity = SessionIdentity.persisted(UUID.randomUUID()))
       ),
     )
     `when`(activityLog.draftPurchaseIdOfSession(original.sessionId)).thenReturn(savedPurchaseId)

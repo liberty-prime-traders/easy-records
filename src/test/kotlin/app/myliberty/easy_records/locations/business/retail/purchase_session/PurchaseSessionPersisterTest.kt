@@ -4,7 +4,7 @@ import app.myliberty.easy_records.locations.business.retail.purchase.api.Purchas
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseResponseDto
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseService
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseUpdateDto
-import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
@@ -45,12 +45,12 @@ class PurchaseSessionPersisterTest {
   private val persister = PurchaseSessionPersister(purchaseService)
 
   private val transientMilk = purchaseSessionLine(
-    identity = PurchaseSessionLineIdentity.mintFresh(),
+    identity = SessionIdentity.mintFreshIdentity(),
     quantityOrdered = "3",
     unitCost = "10.00",
   )
   private val savedBread = purchaseSessionLine(
-    identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()),
+    identity = SessionIdentity.persisted(UUID.randomUUID()),
     quantityOrdered = "2",
     unitCost = "4.50",
   )

@@ -5,7 +5,7 @@ import app.myliberty.easy_records.locations.business.retail.purchase.api.Purchas
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseDraftSignature
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLine
-import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 
 object PurchaseSessionSaveResultApplier {
 
@@ -24,7 +24,7 @@ object PurchaseSessionSaveResultApplier {
       ),
       lines = purchaseResponseDto.lines.map { line ->
         PurchaseSessionLine(
-          identity = PurchaseSessionLineIdentity.persisted(line.id),
+          identity = SessionIdentity.persisted(line.id),
           referenceNumber = line.referenceNumber,
           locationProductId = line.locationProduct.id,
           productLabel = line.locationProduct.label,

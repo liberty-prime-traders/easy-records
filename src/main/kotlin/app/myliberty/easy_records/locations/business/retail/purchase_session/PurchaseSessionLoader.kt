@@ -6,7 +6,7 @@ import app.myliberty.easy_records.locations.business.retail.purchase_session.api
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionHeader
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLine
-import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactService
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.springframework.stereotype.Component
@@ -40,7 +40,7 @@ class PurchaseSessionLoader(
       .withLines(
         snapshot.lines.map { line ->
           PurchaseSessionLine(
-            identity = PurchaseSessionLineIdentity.persisted(line.id),
+            identity = SessionIdentity.persisted(line.id),
             referenceNumber = line.referenceNumber,
             locationProductId = line.locationProductId,
             productLabel = line.productLabel,

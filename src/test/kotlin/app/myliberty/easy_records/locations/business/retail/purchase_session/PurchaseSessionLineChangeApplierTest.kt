@@ -4,7 +4,7 @@ import app.myliberty.easy_records.locations.business.retail.location_product.api
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineAddDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineRequestDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineUpdateDto
-import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
@@ -38,7 +38,7 @@ class PurchaseSessionLineChangeApplierTest {
     baseUnitId = breadBaseUnitId,
   )
   private val milkLine = purchaseSessionLine(
-    identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()),
+    identity = SessionIdentity.persisted(UUID.randomUUID()),
     referenceNumber = "POL-1",
     locationProductId = milkProductId,
     baseUnitId = milkBaseUnitId,
@@ -146,7 +146,7 @@ class PurchaseSessionLineChangeApplierTest {
 
   @Test
   fun `removing a transient line records nothing for deletion`() {
-    val transientLine = purchaseSessionLine(identity = PurchaseSessionLineIdentity.mintFresh())
+    val transientLine = purchaseSessionLine(identity = SessionIdentity.mintFreshIdentity())
     val sessionWithTransientLine = purchaseSession(lines = listOf(transientLine))
 
     val removed = applier.removeLines(sessionWithTransientLine, listOf(transientLine.identity))
@@ -158,7 +158,7 @@ class PurchaseSessionLineChangeApplierTest {
   @Test
   fun `removing a line that is not in the session is refused`() {
     val refusal = assertThrows(LibertyGenericException::class.java) {
-      applier.removeLines(session, listOf(PurchaseSessionLineIdentity.mintFresh()))
+      applier.removeLines(session, listOf(SessionIdentity.mintFreshIdentity()))
     }
 
     assertEquals("Attempted to remove a line that is not in the purchase session", refusal.message)

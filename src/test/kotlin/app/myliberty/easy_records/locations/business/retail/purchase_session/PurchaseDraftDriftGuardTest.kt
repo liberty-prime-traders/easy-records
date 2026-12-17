@@ -3,7 +3,7 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftSnapshotFetcher
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseDraftSignature
-import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -39,7 +39,7 @@ class PurchaseDraftDriftGuardTest {
     ),
     lines = listOf(
       purchaseSessionLine(
-        identity = PurchaseSessionLineIdentity.persisted(lineId),
+        identity = SessionIdentity.persisted(lineId),
         locationProductId = productId,
         baseUnitId = unitId,
         quantityOrdered = "2",

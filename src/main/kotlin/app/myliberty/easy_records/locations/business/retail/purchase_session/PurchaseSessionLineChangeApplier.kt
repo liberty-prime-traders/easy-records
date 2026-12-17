@@ -3,7 +3,7 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineRequestDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLine
-import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.springframework.stereotype.Component
@@ -27,7 +27,7 @@ class PurchaseSessionLineChangeApplier(
     val newLines = lineRequestDto.additions.map { addition ->
       val productSummary = context.productSummariesById.getValue(addition.locationProductId)
       PurchaseSessionLine(
-        identity = PurchaseSessionLineIdentity.mintFresh(),
+        identity = SessionIdentity.mintFreshIdentity(),
         referenceNumber = null,
         locationProductId = addition.locationProductId,
         productLabel = productSummary.label,
@@ -54,7 +54,7 @@ class PurchaseSessionLineChangeApplier(
     return session.copy(lines = updatedLines + newLines)
   }
 
-  fun removeLines(session: PurchaseSession, removals: List<PurchaseSessionLineIdentity>): PurchaseSession {
+  fun removeLines(session: PurchaseSession, removals: List<SessionIdentity>): PurchaseSession {
     val removedLineKeys = removals.map { it.key() }.distinct()
     if (removedLineKeys.isEmpty()) return session
     val lineKeys = session.lines.map { it.identity.key() }.toSet()

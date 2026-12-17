@@ -5,7 +5,7 @@ import app.myliberty.easy_records.locations.business.retail.location_product.api
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineAddDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineUpdateDto
-import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.support.WithDefaultLocationSession
 import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
@@ -136,7 +136,7 @@ class PurchaseSessionValidatorTest {
       purchaseSessionValidator.guardUpdatesTargetExistingLines(
         updates = listOf(
           PurchaseSessionLineUpdateDto(
-            identity = PurchaseSessionLineIdentity.mintFresh(),
+            identity = SessionIdentity.mintFreshIdentity(),
             userProvidedQuantityOrdered = quantityOf("3"),
             unitId = UUID.randomUUID(),
             unitCost = Money.of(BigDecimal("10.00")),

@@ -9,7 +9,7 @@ import app.myliberty.easy_records.locations.business.retail.location_product.api
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineAddDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineRequestDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineUpdateDto
-import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.platform.business.module.api.ModuleGuard
 import app.myliberty.easy_records.platform.business.module.api.ModuleNotGrantedException
 import app.myliberty.easy_records.util.business.Money
@@ -53,7 +53,7 @@ class PurchaseSessionBarcodeLineFolderTest {
     refusedBarcodes = emptyList(),
   )
   private val milkLine = purchaseSessionLine(
-    identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()),
+    identity = SessionIdentity.persisted(UUID.randomUUID()),
     locationProductId = milkProductId,
     baseUnitId = milkBaseUnitId,
     quantityOrdered = "2",
@@ -134,7 +134,7 @@ class PurchaseSessionBarcodeLineFolderTest {
       milkLine.identity, quantityOf("5"), pieceUnitId, Money.of(BigDecimal("9.50"))
     )
     val otherEdit = PurchaseSessionLineUpdateDto(
-      PurchaseSessionLineIdentity.mintFresh(),
+      SessionIdentity.mintFreshIdentity(),
       quantityOf("1"),
       pieceUnitId,
       Money.of(BigDecimal("1.00")),

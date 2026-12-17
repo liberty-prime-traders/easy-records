@@ -4,7 +4,7 @@ import app.myliberty.easy_records.locations.business.retail.purchase.api.Purchas
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionHeader
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLine
-import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import org.springframework.stereotype.Component
 import java.util.UUID
 
@@ -34,7 +34,7 @@ class PurchaseSessionCopier(
       .withLines(
         source.lines.map { line ->
           PurchaseSessionLine(
-            identity = PurchaseSessionLineIdentity.mintFresh(),
+            identity = SessionIdentity.mintFreshIdentity(),
             referenceNumber = null,
             locationProductId = line.locationProductId,
             productLabel = line.productLabel,
