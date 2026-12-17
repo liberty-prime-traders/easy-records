@@ -22,6 +22,7 @@ data class PurchaseSession(
   val removedLineIds: Set<UUID> = emptySet(),
   val lastProcessedScanBatchId: UUID? = null,
   val purchaseSignature: PurchaseDraftSignature? = null,
+  val sessionRef: Long? = null,
 ) {
 
   fun mutable(): Boolean = originalPurchaseStatus == PurchaseStatus.DRAFT

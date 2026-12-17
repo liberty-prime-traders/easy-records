@@ -31,6 +31,7 @@ internal fun purchaseSession(
   removedLineIds: Set<UUID> = emptySet(),
   lastProcessedScanBatchId: UUID? = null,
   purchaseSignature: PurchaseDraftSignature? = null,
+  sessionRef: Long? = 1L,
 ): PurchaseSession {
   val now = OffsetDateTime.parse("2026-12-12T09:00:00Z")
   return PurchaseSession(
@@ -49,6 +50,7 @@ internal fun purchaseSession(
     removedLineIds = removedLineIds,
     lastProcessedScanBatchId = lastProcessedScanBatchId,
     purchaseSignature = purchaseSignature,
+    sessionRef = sessionRef,
   )
 }
 

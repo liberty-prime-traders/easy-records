@@ -2,6 +2,7 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session
 
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityRecorder
 import app.myliberty.easy_records.support.WithDefaultLocationSession
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -16,7 +17,12 @@ class PurchaseSessionUpdateFinalizerTest {
   private val store = PurchaseSessionInMemoryStore()
   private val assembler = mock(PurchaseSessionAssembler::class.java)
   private val validator = PurchaseSessionValidator(mock(LocationProductService::class.java))
-  private val finalizer = PurchaseSessionUpdateFinalizer(store, assembler, validator)
+  private val finalizer = PurchaseSessionUpdateFinalizer(
+    store,
+    assembler,
+    validator,
+    mock(PurchaseActivityRecorder::class.java),
+  )
 
   @Test
   fun `a mutation that breaks structural validation is refused before the session is stored`() {

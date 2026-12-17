@@ -6,6 +6,9 @@ import app.myliberty.easy_records.locations.business.retail.location_product.api
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftSnapshotDto
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftSnapshotFetcher
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityLog
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityRecorder
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit.PurchaseSessionCommitter
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit.PurchaseSessionDraftSaver
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit.PurchaseSessionOrderPlacer
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseDraftSignature
@@ -73,10 +76,12 @@ class PurchaseSessionSaveLifecycleTest {
     locationProductDataFetcher,
     userQualifier,
   )
+  private val purchaseActivityRecorder = mock(PurchaseActivityRecorder::class.java)
   private val purchaseSessionUpdateFinalizer = PurchaseSessionUpdateFinalizer(
     purchaseSessionStore,
     purchaseSessionAssembler,
     purchaseSessionValidator,
+    purchaseActivityRecorder,
   )
   private var draftSnapshot: PurchaseDraftSnapshotDto? = null
   private val purchaseDraftSnapshotFetcher = mock(PurchaseDraftSnapshotFetcher::class.java) { invocation ->
@@ -86,21 +91,33 @@ class PurchaseSessionSaveLifecycleTest {
     }
   }
   private val purchaseDraftDriftGuard = PurchaseDraftDriftGuard(purchaseDraftSnapshotFetcher)
+  private val purchaseSessionCommitter = PurchaseSessionCommitter(
+    purchaseSessionPersister,
+    purchaseActivityRecorder,
+  )
+  private val purchaseSessionDraftRecovery = PurchaseSessionDraftRecovery(
+    mock(PurchaseActivityLog::class.java),
+    mock(PurchaseSessionLoader::class.java),
+  )
   private val draftSaver = PurchaseSessionDraftSaver(
     purchaseSessionStore,
-    purchaseSessionPersister,
+    purchaseSessionCommitter,
     purchaseSessionValidator,
     purchaseSessionUpdateFinalizer,
     purchaseSessionLock,
     purchaseDraftDriftGuard,
+    purchaseSessionDraftRecovery,
+    purchaseActivityRecorder,
   )
   private val orderPlacer = PurchaseSessionOrderPlacer(
     purchaseSessionStore,
-    purchaseSessionPersister,
+    purchaseSessionCommitter,
     purchaseSessionValidator,
     purchaseSessionAssembler,
     purchaseSessionLock,
     purchaseDraftDriftGuard,
+    purchaseSessionDraftRecovery,
+    purchaseActivityRecorder,
   )
 
   @Test
