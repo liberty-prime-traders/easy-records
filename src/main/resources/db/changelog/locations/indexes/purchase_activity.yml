@@ -1,0 +1,42 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-index-purchase-activity-purchase-id
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                indexName: idx_purchase_activity_purchase_id
+      changes:
+        - createIndex:
+            indexName: idx_purchase_activity_purchase_id
+            tableName: purchase_activity
+            columns:
+              - column:
+                  name: purchase_id
+      rollback:
+        - dropIndex:
+            indexName: idx_purchase_activity_purchase_id
+            tableName: purchase_activity
+
+  - changeSet:
+      id: create-index-purchase-activity-session-id
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                indexName: idx_purchase_activity_session_id
+      changes:
+        - createIndex:
+            indexName: idx_purchase_activity_session_id
+            tableName: purchase_activity
+            columns:
+              - column:
+                  name: session_id
+      rollback:
+        - dropIndex:
+            indexName: idx_purchase_activity_session_id
+            tableName: purchase_activity
