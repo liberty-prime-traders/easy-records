@@ -3,6 +3,7 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
 import app.myliberty.easy_records.locations.business.retail.location_product.api.RefusedBarcodeDto
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionHeaderResponseDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineResponseDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionResponseDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionSummaryDto
@@ -26,30 +27,26 @@ class PurchaseSessionAssembler(
       session.lines.map { it.locationProductId }.toSet()
     )
     return PurchaseSessionResponseDto(
-      sessionId = session.sessionId,
-      locationId = session.locationId,
+      id = session.sessionId,
       purchaseId = session.purchaseId,
       referenceNumber = session.referenceNumber,
       purchaseStatus = session.originalPurchaseStatus,
-      supplierId = session.header.supplierId,
-      supplierName = session.header.supplierName,
-      notes = session.header.notes,
-      dateOrdered = session.header.dateOrdered,
-      orderedById = session.header.orderedById,
-      orderedByName = session.header.orderedByName,
-      createdById = session.createdById,
-      createdByName = userQualifier.getCreatorFullName(session.createdById),
-      createdAt = session.createdAt,
+      header = PurchaseSessionHeaderResponseDto(
+        supplierId = session.header.supplierId,
+        supplierName = session.header.supplierName,
+        notes = session.header.notes,
+        dateOrdered = session.header.dateOrdered,
+        orderedById = session.header.orderedById,
+        orderedBy = session.header.orderedByName,
+      ),
+      createdBy = userQualifier.getCreatorFullName(session.createdById),
       lastUpdatedAt = session.lastUpdatedAt,
-      lastAccessedById = session.lastAccessedById,
-      lastAccessedByName = userQualifier.getCreatorFullName(session.lastAccessedById),
+      lastAccessedBy = userQualifier.getCreatorFullName(session.lastAccessedById),
       lastAccessedAt = session.lastAccessedAt,
       orderedTotal = session.orderedTotal(),
-      lineCount = session.lines.size,
       lines = session.lines.map { line ->
         PurchaseSessionLineResponseDto(
-          id = line.identity.id,
-          transientId = line.identity.transientId,
+          identity = line.identity,
           referenceNumber = line.referenceNumber,
           locationProductId = line.locationProductId,
           productLabel = line.productLabel,

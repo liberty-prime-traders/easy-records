@@ -302,7 +302,7 @@ class PurchaseSessionSaveLifecycleTest {
 
     assertEquals(listOf(false, true), response.lines.map { it.productActive })
     assertTrue(response.uiOptions.showActiveUserWarning)
-    assertEquals("Test User", response.createdByName)
-    assertEquals("Test User", response.lastAccessedByName)
+    assertEquals("Test User", response.createdBy)
+    assertEquals("Test User", response.lastAccessedBy)
   }
 }

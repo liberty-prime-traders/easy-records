@@ -7,6 +7,7 @@ import app.myliberty.easy_records.locations.business.retail.purchase.api.Purchas
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityRecorder
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionStartDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.handler.PurchaseSessionHandler
+import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
 import app.myliberty.easy_records.support.WithDefaultLocationSession
 import app.myliberty.easy_records.util.business.DateTimes
 import app.myliberty.easy_records.util.business.mappers.UserQualifier
@@ -37,7 +38,7 @@ class PurchaseSessionHandlerTest {
   }
   private val userQualifier = mock(UserQualifier::class.java) { invocation ->
     when (invocation.method.name) {
-      "getCreatorFullName" -> "Test User"
+      "getCreatorFullName" -> "User ${invocation.arguments.first()}"
       else -> null
     }
   }
@@ -83,11 +84,15 @@ class PurchaseSessionHandlerTest {
   @Test
   fun `starting an existing session returns it passively with the active user warning`() {
     val otherUserId = UUID.randomUUID()
+    val orderedById = UUID.randomUUID()
     val purchaseId = UUID.randomUUID()
+    val line = purchaseSessionLine(identity = SessionIdentity.persisted(UUID.randomUUID()))
     val session = purchaseSession(
       locationId = SessionContextProvider.getLocationId(),
       purchaseId = purchaseId,
       referenceNumber = "PO-0042",
+      header = purchaseSessionHeader(orderedById = orderedById, orderedByName = "Buyer"),
+      lines = listOf(line),
     ).copy(
       lastAccessedById = otherUserId,
       lastAccessedAt = DateTimes.Offset.Now.organization(),
@@ -96,7 +101,15 @@ class PurchaseSessionHandlerTest {
 
     val response = handler.start(PurchaseSessionStartDto(purchaseId = purchaseId))
 
-    assertEquals(session.sessionId, response.sessionId)
+    assertEquals(session.sessionId, response.id)
+    assertEquals("User ${session.createdById}", response.createdBy)
+    assertEquals("User $otherUserId", response.lastAccessedBy)
+    assertEquals(session.header.supplierId, response.header.supplierId)
+    assertEquals(session.header.supplierName, response.header.supplierName)
+    assertEquals(session.header.notes, response.header.notes)
+    assertEquals(orderedById, response.header.orderedById)
+    assertEquals("Buyer", response.header.orderedBy)
+    assertEquals(line.identity, response.lines.single().identity)
     assertTrue(response.uiOptions.showActiveUserWarning)
     val storedSession = store.load(session.sessionId)
     assertEquals(otherUserId, storedSession.lastAccessedById)
@@ -106,6 +119,7 @@ class PurchaseSessionHandlerTest {
   @Test
   fun `acquiring a session marks the caller as the last user and clears the warning`() {
     val otherUserId = UUID.randomUUID()
+    val currentUserId = SessionContextProvider.getUserId()
     val session = purchaseSession(locationId = SessionContextProvider.getLocationId()).copy(
       lastAccessedById = otherUserId,
       lastAccessedAt = DateTimes.Offset.Now.organization(),
@@ -114,8 +128,9 @@ class PurchaseSessionHandlerTest {
 
     val response = handler.acquireSession(session.sessionId)
 
-    assertEquals(SessionContextProvider.getUserId(), response.lastAccessedById)
+    assertEquals(session.sessionId, response.id)
+    assertEquals("User $currentUserId", response.lastAccessedBy)
     assertFalse(response.uiOptions.showActiveUserWarning)
-    assertEquals(SessionContextProvider.getUserId(), store.load(session.sessionId).lastAccessedById)
+    assertEquals(currentUserId, store.load(session.sessionId).lastAccessedById)
   }
 }
