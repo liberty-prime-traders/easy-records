@@ -36,6 +36,7 @@ Handlers:
 | `PurchaseSessionLineHandler`   | Add, update, remove lines; fold barcode scans                 |
 | `PurchaseSessionDraftSaver`    | `saveDraft`                                                 |
 | `PurchaseSessionOrderPlacer`   | `placeOrder`                                                |
+| `PurchaseSessionActivityReader` | `GET /{sessionId}/activity`                                 |
 
 Internal collaborators:
 
@@ -44,9 +45,20 @@ Internal collaborators:
 - `PurchaseSessionLock` - `PurchaseSessionRedisLock` (default) or
   `PurchaseSessionInMemoryLock` (`no-redis`)
 - `PurchaseSessionBuilder` / `PurchaseSessionLoader` - mint a session from a
-  supplier or rehydrate one from an existing DRAFT purchase
+  supplier, copy one from an existing purchase, or rehydrate one from an
+  existing DRAFT purchase
+- `PurchaseSessionCopier` - copies an existing purchase into a new unsaved
+  session with fresh transient line identities
 - `PurchaseSessionValidator` - structural guards and the save/order readiness
   checks (active products)
+- `PurchaseSessionUiOptionsBuilder` - builds the capability flags and blockers
+  shown by the client
+- `PurchaseSessionCommitter` - persists a draft or order and its activity row in
+  one transaction
+- `PurchaseSessionDraftRecovery` - rebuilds a session from a committed draft (or
+  refuses a duplicate order) when the Redis write failed after the commit
+- `PurchaseSessionActivityAspect` / `PurchaseSessionFailureRecorder` - record
+  failed mutations against the session's activity log
 - `PurchaseSessionLineChangeContextBuilder` / `PurchaseSessionLineChangeApplier`
   - resolve product/unit context, then apply additions, updates and removals
 - `PurchaseSessionBarcodeLineFolder` - turns scans into line additions/updates
@@ -81,6 +93,7 @@ without another database read. Both changes are additive.
 
 ```
 [New purchase] ──► POST /secured/purchase-sessions { supplierId }
+[Copy purchase] ► POST /secured/purchase-sessions { copyFromPurchaseId }
 [Edit draft]   ──► POST /secured/purchase-sessions { purchaseId }
                          │
                          ▼
@@ -104,6 +117,12 @@ without another database read. Both changes are additive.
 - A new session starts with `purchaseId = null` and status `DRAFT`.
 - A session opened from a purchase **must** be a `DRAFT`; any other status is
   rejected by `PurchaseSessionLoader`.
+- A copied session keeps the source supplier, notes and line costs, clears the
+  order date, ordered-by user and all persisted identities, and has no
+  `purchaseId`, so its first save creates a new purchase. Any existing purchase
+  status can be copied.
+- Every accepted mutation records an activity row; errors are recorded as failed
+  activity rows with the action that was attempted.
 - `start` is one-session-per-draft: if a session is already open for the
   purchase, it returns that session instead of creating a second one. That
   short-circuit is passive (it does not bump `lastAccessed*`), so the caller
@@ -125,8 +144,9 @@ hold `Module.INVENTORY_MANAGEMENT` (`@RequiresModule` at class level).
 
 | Method | Path                        | Body / query                             | Result                                                              |
 | ------ | --------------------------- | ---------------------------------------- | ------------------------------------------------------------------- |
-| POST   | ``                          | `{ supplierId }` or `{ purchaseId }` | `PurchaseSessionResponseDto`                                      |
+| POST   | ``                          | `{ supplierId }`, `{ purchaseId }` or `{ copyFromPurchaseId }` | `PurchaseSessionResponseDto`                                      |
 | GET    | `/{sessionId}`            | -                                        | `PurchaseSessionResponseDto`                                      |
+| GET    | `/{sessionId}/activity`   | -                                        | `List<PurchaseActivityEntry>`                                     |
 | GET    | `/unsaved?mineOnly=false` | -                                        | `List<PurchaseSessionSummaryDto>`                                 |
 | PUT    | `/{sessionId}/header`     | `PurchaseSessionHeaderUpdateDto`       | `PurchaseSessionResponseDto`                                      |
 | PUT    | `/{sessionId}/lines`      | `PurchaseSessionLineRequestDto`        | `PurchaseSessionResponseDto`                                      |
@@ -139,9 +159,20 @@ that to sessions this user started. Sessions opened from a saved draft are
 listed through the normal purchase search, not here.
 
 Additive response fields for the client: `createdByName`,
-`lastAccessedByName`, `uiOptions.showActiveUserWarning` (true when another
-user last accessed the session within five minutes), and per-line
-`productActive`. Summaries carry `createdByName` and `lastAccessedByName`.
+`lastAccessedByName`, per-line `productActive`, and the full `uiOptions`:
+
+- `canAddLines`, `canEditLines`, `canChangeSupplier`, `canSaveDraft`,
+  `canPlaceOrder` - true only while the session's purchase is mutable (`DRAFT`)
+- `canCopyPurchase` - true when the session is linked to a purchase
+- `saveDraftBlockers` - inactive products blocking a draft save
+- `placeOrderBlockers` - missing lines, non-positive line costs and inactive
+  products blocking an order
+- `showActiveUserWarning` - true when another user last accessed the session
+  within five minutes
+
+Summaries carry `createdByName` and `lastAccessedByName`. Activity entries carry
+`action`, `outcome`, optional `failureCode`/`failureMessage`/`details`,
+`createdOn`, and the user's id and name.
 
 Request shapes:
 
@@ -193,6 +224,14 @@ purchase-session:lock:{sessionId}     → lock token
 `PurchaseSessionRedisStore` keeps the three session keys in lockstep on every
 save/delete. The in-memory store is API-equivalent for tests and the `no-redis`
 profile.
+
+Each session also carries a nullable `sessionRef` allocated from
+`seq_purchase_activity_session_ref` and copied into its `purchase_activity` rows
+in the location schema. Sessions stored before `sessionRef` existed allocate one
+on their next mutation; their `sessionRef` stays null until then. The
+`purchase_activity` table is an append-only audit log (`purchase_id`,
+`session_id`, `session_ref`, `action`, `outcome`, `failure_code`,
+`failure_message`, `details`) mirrored from `sale_activity`.
 
 Redis is written **after** the database commit (`runAfterCommit`): a rolled-back
 request never reaches the store. A failed save after the commit is reported with
@@ -279,6 +318,19 @@ round trip does not look like a change. A session stored before signatures
 existed (nullable `purchaseSignature`) skips the drift check until its next
 save.
 
+`PurchaseSessionCommitter` runs the persistence step (`PurchaseService`) and its
+`purchase_activity` success row in one database transaction. On a first save it
+also bulk-attaches earlier rows for the session to the new purchase id. This
+means a draft or order that committed always has a matching activity marker even
+if the Redis store then fails.
+
+On `saveDraft`/`placeOrder`, `PurchaseSessionDraftRecovery` looks for that marker
+when the session still has no `purchaseId`. If a previously committed draft is
+found, the session is rebuilt from it (preserving `createdById`, `createdAt` and
+`sessionRef`) and the retry updates that draft instead of creating a duplicate.
+If an order was already committed from the session, a retry is refused with a
+message to refresh the purchases grid.
+
 `placeOrder` builds the response **before** deleting the Redis session, so the
 client gets the final `ORDERED` card with its reference number even though the
 session is gone. `saveDraft` keeps the session alive with persisted line ids, so
@@ -346,11 +398,11 @@ client must edit the cost before placing the order.
 - **The session is not the database.** A crash or a 2-hour expiry loses unsaved
   edits. Only `draft` and `order` write to Postgres.
 - **A failed Redis write after a committed draft save leaves the session
-  stale.** The error asks the user to refresh and reopen the purchase from the
-  grid. Retrying the same save blindly could create a second draft, so the
-  message points at the recovery path rather than retrying. Unlike the sale
-  session, there is no automatic draft recovery: that relies on the sale
-  activity log, and purchases have no equivalent activity/audit subsystem.
+  stale.** The error still asks the user to refresh and reopen the purchase from
+  the grid. Retrying the same save is also safe: the atomic activity marker lets
+  `PurchaseSessionDraftRecovery` rebuild the session from the draft the first
+  save created instead of creating a second draft. If the order itself was
+  already committed, the retry is refused rather than creating a second order.
 - **An order deletes the session, never the purchase.** The purchase remains at
   `ORDERED` and is visible in the normal purchase search.
 - **Every persisted line is sent as an update on save.** This is intentional:
@@ -385,5 +437,9 @@ Unit tests live under
 - `PurchaseDraftDriftGuardTest` - unchanged draft allowed, header/line/status drift refused, normalisation
 - `PurchaseSessionUpdateFinalizerTest` - invalid mutations are not stored
 - `PurchaseSessionHandlerTest` - idempotent abandon, location guard, passive start, active-user warning
+- `PurchaseSessionUiOptionsBuilderTest` - capability flags and blockers
+- `PurchaseSessionCopierTest` - copied session clears identities/header fields and keeps costs
+- `PurchaseSessionDraftRecoveryTest` - rebuild from a committed draft, duplicate-order refusal
 
 `ArchitectureTest` covers the package boundaries and the module-gate rules.
+`TableRegistryCompletenessTest` covers the `purchase_activity` table registry entry.
