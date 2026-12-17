@@ -1,11 +1,17 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session
 
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
+import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
+import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
+import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftSnapshotDto
+import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftSnapshotFetcher
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit.PurchaseSessionDraftSaver
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit.PurchaseSessionOrderPlacer
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseDraftSignature
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 import app.myliberty.easy_records.support.WithDefaultLocationSession
+import app.myliberty.easy_records.util.business.mappers.UserQualifier
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -23,25 +29,70 @@ class PurchaseSessionSaveLifecycleTest {
   private val purchaseSessionLock = PurchaseSessionInMemoryLock()
   private var draftResponse = purchaseResponse()
   private var orderResponse = purchaseResponse(status = PurchaseStatus.ORDERED)
+  private var persisterCalls = 0
   private val purchaseSessionPersister = mock(PurchaseSessionPersister::class.java) { invocation ->
     when (invocation.method.name) {
-      "saveDraft" -> draftResponse
-      "placeOrder" -> orderResponse
+      "saveDraft" -> {
+        persisterCalls++
+        draftResponse
+      }
+      "placeOrder" -> {
+        persisterCalls++
+        orderResponse
+      }
       else -> null
     }
   }
-  private val purchaseSessionValidator = PurchaseSessionValidator()
-  private val purchaseSessionAssembler = PurchaseSessionAssembler()
+  private var inactiveProductIds: Set<UUID> = emptySet()
+  private val locationProductService = mock(LocationProductService::class.java) { invocation ->
+    when (invocation.method.name) {
+      "guardAllActive" -> {
+        val productIds = invocation.arguments.first() as Collection<*>
+        if (productIds.any { it in inactiveProductIds }) {
+          throw LibertyGenericException("Inactive products are not allowed")
+        }
+        null
+      }
+      else -> null
+    }
+  }
+  private val locationProductDataFetcher = mock(LocationProductDataFetcher::class.java) { invocation ->
+    when (invocation.method.name) {
+      "findInactiveIds" -> inactiveProductIds
+      else -> null
+    }
+  }
+  private val userQualifier = mock(UserQualifier::class.java) { invocation ->
+    when (invocation.method.name) {
+      "getCreatorFullName" -> "Test User"
+      else -> null
+    }
+  }
+  private val purchaseSessionValidator = PurchaseSessionValidator(locationProductService)
+  private val purchaseSessionAssembler = PurchaseSessionAssembler(
+    locationProductDataFetcher,
+    userQualifier,
+  )
   private val purchaseSessionUpdateFinalizer = PurchaseSessionUpdateFinalizer(
     purchaseSessionStore,
     purchaseSessionAssembler,
+    purchaseSessionValidator,
   )
+  private var draftSnapshot: PurchaseDraftSnapshotDto? = null
+  private val purchaseDraftSnapshotFetcher = mock(PurchaseDraftSnapshotFetcher::class.java) { invocation ->
+    when (invocation.method.name) {
+      "getDraftSnapshot" -> draftSnapshot
+      else -> null
+    }
+  }
+  private val purchaseDraftDriftGuard = PurchaseDraftDriftGuard(purchaseDraftSnapshotFetcher)
   private val draftSaver = PurchaseSessionDraftSaver(
     purchaseSessionStore,
     purchaseSessionPersister,
     purchaseSessionValidator,
     purchaseSessionUpdateFinalizer,
     purchaseSessionLock,
+    purchaseDraftDriftGuard,
   )
   private val orderPlacer = PurchaseSessionOrderPlacer(
     purchaseSessionStore,
@@ -49,6 +100,7 @@ class PurchaseSessionSaveLifecycleTest {
     purchaseSessionValidator,
     purchaseSessionAssembler,
     purchaseSessionLock,
+    purchaseDraftDriftGuard,
   )
 
   @Test
@@ -75,6 +127,7 @@ class PurchaseSessionSaveLifecycleTest {
     assertEquals(purchaseId, storedSession.purchaseId)
     assertEquals("PO-0001", storedSession.referenceNumber)
     assertTrue(storedSession.lines.single().identity.isPersisted())
+    assertNotNull(storedSession.purchaseSignature)
     assertEquals(storedSession, purchaseSessionStore.findOpenSessionForPurchase(purchaseId))
   }
 
@@ -117,6 +170,7 @@ class PurchaseSessionSaveLifecycleTest {
     }
 
     assertEquals("An order must have at least one item.", refusal.message)
+    assertEquals(0, persisterCalls)
     assertNotNull(purchaseSessionStore.loadOrNull(session.sessionId))
   }
 
@@ -130,5 +184,108 @@ class PurchaseSessionSaveLifecycleTest {
 
     assertThrows(LibertyGenericException::class.java) { draftSaver.saveDraft(session.sessionId) }
     assertThrows(LibertyGenericException::class.java) { orderPlacer.placeOrder(session.sessionId) }
+    assertEquals(0, persisterCalls)
+  }
+
+  @Test
+  fun `saving a draft with an inactive product is refused before the purchase service is called`() {
+    val inactiveProductId = UUID.randomUUID()
+    val session = purchaseSession(
+      locationId = SessionContextProvider.getLocationId(),
+      lines = listOf(purchaseSessionLine(locationProductId = inactiveProductId)),
+    )
+    purchaseSessionStore.save(session)
+    inactiveProductIds = setOf(inactiveProductId)
+    val original = purchaseSessionStore.load(session.sessionId)
+
+    val refusal = assertThrows(LibertyGenericException::class.java) {
+      draftSaver.saveDraft(session.sessionId)
+    }
+
+    assertEquals("Inactive products are not allowed", refusal.message)
+    assertEquals(0, persisterCalls)
+    assertEquals(original, purchaseSessionStore.load(session.sessionId))
+  }
+
+  @Test
+  fun `placing an order with an inactive product is refused before the purchase service is called`() {
+    val inactiveProductId = UUID.randomUUID()
+    val savedLine = purchaseSessionLine(
+      identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()),
+      locationProductId = inactiveProductId,
+    )
+    val session = purchaseSession(
+      locationId = SessionContextProvider.getLocationId(),
+      purchaseId = UUID.randomUUID(),
+      lines = listOf(savedLine),
+    )
+    purchaseSessionStore.save(session)
+    inactiveProductIds = setOf(inactiveProductId)
+
+    val refusal = assertThrows(LibertyGenericException::class.java) {
+      orderPlacer.placeOrder(session.sessionId)
+    }
+
+    assertEquals("Inactive products are not allowed", refusal.message)
+    assertEquals(0, persisterCalls)
+    assertNotNull(purchaseSessionStore.loadOrNull(session.sessionId))
+  }
+
+  @Test
+  fun `saving a linked session whose draft changed outside it is refused before the purchase service is called`() {
+    val purchaseId = UUID.randomUUID()
+    val line = purchaseSessionLine(identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()))
+    val session = purchaseSession(
+      locationId = SessionContextProvider.getLocationId(),
+      purchaseId = purchaseId,
+      lines = listOf(line),
+    )
+    val signedSession = session.copy(purchaseSignature = PurchaseDraftSignature.of(session))
+    purchaseSessionStore.save(signedSession)
+    draftSnapshot = purchaseDraftSnapshot(
+      purchaseId = purchaseId,
+      notes = "Someone else changed this",
+      lines = listOf(
+        purchaseDraftLineSnapshot(
+          id = line.identity.id!!,
+          locationProductId = line.locationProductId,
+          quantityOrdered = line.userProvidedQuantityOrdered.toPlainString(),
+          unitId = line.unitId,
+          unitCost = line.unitCost.toPlainString(),
+        )
+      ),
+    )
+
+    val refusal = assertThrows(LibertyGenericException::class.java) {
+      draftSaver.saveDraft(session.sessionId)
+    }
+
+    assertEquals(
+      "Purchase $purchaseId was changed outside this session. Refresh the page and reopen the purchase before saving.",
+      refusal.message,
+    )
+    assertEquals(0, persisterCalls)
+    assertNotNull(purchaseSessionStore.loadOrNull(session.sessionId))
+  }
+
+  @Test
+  fun `the response marks inactive lines and warns when another user touched the session recently`() {
+    val inactiveProductId = UUID.randomUUID()
+    val session = purchaseSession(
+      locationId = SessionContextProvider.getLocationId(),
+      lines = listOf(
+        purchaseSessionLine(locationProductId = inactiveProductId),
+        purchaseSessionLine(locationProductId = UUID.randomUUID()),
+      ),
+    ).markVisited(UUID.randomUUID())
+    purchaseSessionStore.save(session)
+    inactiveProductIds = setOf(inactiveProductId)
+
+    val response = purchaseSessionAssembler.buildResponse(session)
+
+    assertEquals(listOf(false, true), response.lines.map { it.productActive })
+    assertTrue(response.uiOptions.showActiveUserWarning)
+    assertEquals("Test User", response.createdByName)
+    assertEquals("Test User", response.lastAccessedByName)
   }
 }

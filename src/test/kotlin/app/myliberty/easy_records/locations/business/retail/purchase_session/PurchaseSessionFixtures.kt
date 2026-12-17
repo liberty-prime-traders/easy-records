@@ -1,9 +1,12 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session
 
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductSummaryDto
+import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftLineSnapshotDto
+import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftSnapshotDto
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseLineResponseDto
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseResponseDto
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseDraftSignature
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionHeader
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLine
@@ -27,6 +30,7 @@ internal fun purchaseSession(
   lines: List<PurchaseSessionLine> = emptyList(),
   removedLineIds: Set<UUID> = emptySet(),
   lastProcessedScanBatchId: UUID? = null,
+  purchaseSignature: PurchaseDraftSignature? = null,
 ): PurchaseSession {
   val now = OffsetDateTime.parse("2026-12-12T09:00:00Z")
   return PurchaseSession(
@@ -44,6 +48,7 @@ internal fun purchaseSession(
     lines = lines,
     removedLineIds = removedLineIds,
     lastProcessedScanBatchId = lastProcessedScanBatchId,
+    purchaseSignature = purchaseSignature,
   )
 }
 
@@ -125,6 +130,48 @@ internal fun purchaseLineResponse(
   quantityPendingDeliveryBreakdown = "",
   quantityCanceledBreakdown = "",
   quantityNetOrderedBreakdown = "",
+)
+
+internal fun purchaseDraftSnapshot(
+  purchaseId: UUID = UUID.randomUUID(),
+  supplierId: UUID = testSupplierId,
+  notes: String? = "Call before delivery",
+  dateOrdered: OffsetDateTime? = null,
+  orderedById: UUID? = null,
+  status: PurchaseStatus = PurchaseStatus.DRAFT,
+  lines: List<PurchaseDraftLineSnapshotDto> = emptyList(),
+) = PurchaseDraftSnapshotDto(
+  id = purchaseId,
+  referenceNumber = "PO-1",
+  supplierId = supplierId,
+  supplierName = "Acme Supplies",
+  purchaseStatus = status,
+  notes = notes,
+  dateOrdered = dateOrdered,
+  orderedById = orderedById,
+  orderedByName = null,
+  lines = lines,
+)
+
+internal fun purchaseDraftLineSnapshot(
+  id: UUID = UUID.randomUUID(),
+  locationProductId: UUID = UUID.randomUUID(),
+  quantityOrdered: String = "2",
+  unitId: UUID = UUID.randomUUID(),
+  storageUnitsPerUserProvidedUnit: Long = 1,
+  unitCost: String = "10.00",
+) = PurchaseDraftLineSnapshotDto(
+  id = id,
+  referenceNumber = "POL-1",
+  locationProductId = locationProductId,
+  productLabel = "P-1 - Drinks - Milk",
+  productPrintLabel = "P-1 - Milk",
+  baseUnitId = unitId,
+  userProvidedQuantityOrdered = BigDecimal(quantityOrdered),
+  unitId = unitId,
+  storageUnitsPerUserProvidedUnit = storageUnitsPerUserProvidedUnit,
+  unitCost = BigDecimal(unitCost),
+  lineTotal = BigDecimal(quantityOrdered).multiply(BigDecimal(unitCost)),
 )
 
 internal fun purchaseResponse(

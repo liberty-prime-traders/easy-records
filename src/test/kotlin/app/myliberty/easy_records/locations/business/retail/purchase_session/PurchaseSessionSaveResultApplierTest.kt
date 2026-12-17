@@ -1,8 +1,10 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session
 
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseDraftSignature
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -57,6 +59,8 @@ class PurchaseSessionSaveResultApplierTest {
     assertEquals(responseLine.unitId, savedLine.unitId)
     assertEquals(12L, savedLine.storageUnitsPerUserProvidedUnit)
     assertEquals(responseLine.unitCost, savedLine.unitCost)
+    assertNotNull(applied.purchaseSignature)
+    assertEquals(PurchaseDraftSignature.of(applied), applied.purchaseSignature)
   }
 
   @Test
@@ -74,6 +78,7 @@ class PurchaseSessionSaveResultApplierTest {
     assertEquals(PurchaseStatus.ORDERED, applied.originalPurchaseStatus)
     assertEquals("PO-0008", applied.referenceNumber)
     assertEquals(purchaseId, applied.purchaseId)
+    assertNull(applied.purchaseSignature)
   }
 
   @Test

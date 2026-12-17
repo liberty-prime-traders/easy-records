@@ -1,14 +1,16 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session
 
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseResponseDto
+import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseDraftSignature
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLine
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 
 object PurchaseSessionSaveResultApplier {
 
-  fun apply(session: PurchaseSession, purchaseResponseDto: PurchaseResponseDto): PurchaseSession =
-    session.copy(
+  fun apply(session: PurchaseSession, purchaseResponseDto: PurchaseResponseDto): PurchaseSession {
+    val applied = session.copy(
       purchaseId = purchaseResponseDto.id,
       referenceNumber = purchaseResponseDto.referenceNumber,
       originalPurchaseStatus = purchaseResponseDto.purchaseStatus,
@@ -36,4 +38,12 @@ object PurchaseSessionSaveResultApplier {
       },
       removedLineIds = emptySet(),
     )
+    return applied.copy(
+      purchaseSignature = if (applied.originalPurchaseStatus == PurchaseStatus.DRAFT) {
+        PurchaseDraftSignature.of(applied)
+      } else {
+        null
+      }
+    )
+  }
 }

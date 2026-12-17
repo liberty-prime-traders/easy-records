@@ -20,14 +20,21 @@ data class PurchaseSessionResponseDto(
   val orderedById: UUID?,
   val orderedByName: String?,
   val createdById: UUID,
+  val createdByName: String,
   val createdAt: OffsetDateTime,
   val lastUpdatedAt: OffsetDateTime,
   val lastAccessedById: UUID,
+  val lastAccessedByName: String,
   val lastAccessedAt: OffsetDateTime,
   val orderedTotal: BigDecimal,
   val lineCount: Int,
   val lines: List<PurchaseSessionLineResponseDto>,
+  val uiOptions: PurchaseSessionUiOptions,
   val refusedBarcodes: List<RefusedBarcodeDto> = emptyList(),
+)
+
+data class PurchaseSessionUiOptions(
+  val showActiveUserWarning: Boolean,
 )
 
 data class PurchaseSessionLineResponseDto(
@@ -44,6 +51,7 @@ data class PurchaseSessionLineResponseDto(
   val storageUnitsPerUserProvidedUnit: Long,
   val unitCost: BigDecimal,
   val lineTotal: BigDecimal,
+  val productActive: Boolean,
 )
 
 data class PurchaseSessionSummaryDto(
@@ -55,8 +63,10 @@ data class PurchaseSessionSummaryDto(
   val lineCount: Int,
   val orderedTotal: BigDecimal,
   val createdById: UUID,
+  val createdByName: String,
   val createdAt: OffsetDateTime,
   val lastUpdatedAt: OffsetDateTime,
   val lastAccessedById: UUID,
+  val lastAccessedByName: String,
   val lastAccessedAt: OffsetDateTime,
 )

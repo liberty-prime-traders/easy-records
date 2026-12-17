@@ -1,6 +1,7 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit
 
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
+import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseDraftDriftGuard
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionAssembler
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionLock
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionPersister
@@ -18,20 +19,22 @@ class PurchaseSessionOrderPlacer(
   private val purchaseSessionValidator: PurchaseSessionValidator,
   private val purchaseSessionAssembler: PurchaseSessionAssembler,
   private val purchaseSessionLock: PurchaseSessionLock,
+  private val purchaseDraftDriftGuard: PurchaseDraftDriftGuard,
 ) {
 
   fun placeOrder(sessionId: UUID): PurchaseSessionResponseDto =
     purchaseSessionLock.withLock(sessionId) {
       val session = purchaseSessionStore.load(sessionId)
       purchaseSessionValidator.guardLocation(session)
-      purchaseSessionValidator.guardMutable(session)
-      purchaseSessionValidator.guardNoDuplicateProducts(session.lines)
-      purchaseSessionValidator.guardHasLines(session.lines)
-      purchaseSessionValidator.guardPositiveUnitCosts(session.lines)
-      val orderedPurchase = purchaseSessionPersister.placeOrder(session)
-      val orderedSession = PurchaseSessionSaveResultApplier.apply(session, orderedPurchase)
+      val validatedSession = purchaseSessionValidator.validatedForSave(session)
+      purchaseSessionValidator.guardHasLines(validatedSession.lines)
+      purchaseSessionValidator.guardPositiveUnitCosts(validatedSession.lines)
+      purchaseDraftDriftGuard.guardUnchanged(validatedSession)
+      val orderedPurchase = purchaseSessionPersister.placeOrder(validatedSession)
+      val orderedSession = PurchaseSessionSaveResultApplier.apply(validatedSession, orderedPurchase)
         .markTouched(SessionContextProvider.getUserId())
+      val response = purchaseSessionAssembler.buildResponse(orderedSession)
       purchaseSessionStore.delete(sessionId)
-      purchaseSessionAssembler.buildResponse(orderedSession)
+      response
     }
 }

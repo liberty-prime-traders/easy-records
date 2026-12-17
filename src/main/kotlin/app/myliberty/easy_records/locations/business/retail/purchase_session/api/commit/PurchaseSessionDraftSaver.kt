@@ -1,5 +1,6 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit
 
+import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseDraftDriftGuard
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionLock
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionPersister
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionSaveResultApplier
@@ -17,16 +18,18 @@ class PurchaseSessionDraftSaver(
   private val purchaseSessionValidator: PurchaseSessionValidator,
   private val purchaseSessionUpdateFinalizer: PurchaseSessionUpdateFinalizer,
   private val purchaseSessionLock: PurchaseSessionLock,
+  private val purchaseDraftDriftGuard: PurchaseDraftDriftGuard,
 ) {
 
   fun saveDraft(sessionId: UUID): PurchaseSessionResponseDto =
     purchaseSessionLock.withLock(sessionId) {
       val session = purchaseSessionStore.load(sessionId)
       purchaseSessionValidator.guardLocation(session)
-      purchaseSessionValidator.guardMutable(session)
-      val savedPurchase = purchaseSessionPersister.saveDraft(session)
+      val validatedSession = purchaseSessionValidator.validatedForSave(session)
+      purchaseDraftDriftGuard.guardUnchanged(validatedSession)
+      val savedPurchase = purchaseSessionPersister.saveDraft(validatedSession)
       purchaseSessionUpdateFinalizer.finalize(
-        PurchaseSessionSaveResultApplier.apply(session, savedPurchase)
+        PurchaseSessionSaveResultApplier.apply(validatedSession, savedPurchase)
       )
     }
 }

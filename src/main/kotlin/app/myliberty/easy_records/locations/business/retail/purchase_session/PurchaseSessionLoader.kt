@@ -2,6 +2,7 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session
 
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftSnapshotFetcher
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseDraftSignature
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionHeader
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLine
@@ -53,6 +54,7 @@ class PurchaseSessionLoader(
         }
       )
       .build()
+      .copy(purchaseSignature = PurchaseDraftSignature.of(snapshot))
   }
 
   fun newSession(sessionId: UUID, supplierId: UUID): PurchaseSession {

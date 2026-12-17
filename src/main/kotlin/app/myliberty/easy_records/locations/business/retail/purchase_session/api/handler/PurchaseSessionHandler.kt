@@ -29,7 +29,10 @@ class PurchaseSessionHandler(
       return purchaseSessionLock.withLock(purchaseId) {
         val existingSession = purchaseSessionStore.findOpenSessionForPurchase(purchaseId)
         if (existingSession != null) {
-          return@withLock visit(existingSession.sessionId)
+          // Passive short-circuit, like the sale session: don't bump lastAccessed so
+          // the caller gets the active-user warning while another user is editing.
+          purchaseSessionValidator.guardLocation(existingSession)
+          return@withLock purchaseSessionAssembler.buildResponse(existingSession)
         }
         purchaseSessionUpdateFinalizer.finalize(
           purchaseSessionLoader.loadFromDraft(UUID.randomUUID(), purchaseId)
@@ -58,7 +61,7 @@ class PurchaseSessionHandler(
 
   fun abandon(sessionId: UUID) {
     purchaseSessionLock.withLock(sessionId) {
-      val session = purchaseSessionStore.load(sessionId)
+      val session = purchaseSessionStore.loadOrNull(sessionId) ?: return@withLock
       purchaseSessionValidator.guardLocation(session)
       purchaseSessionStore.delete(sessionId)
     }

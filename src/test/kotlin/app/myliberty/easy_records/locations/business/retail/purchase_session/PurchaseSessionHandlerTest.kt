@@ -1,0 +1,116 @@
+package app.myliberty.easy_records.locations.business.retail.purchase_session
+
+import app.myliberty.easy_records.configuration.session.SessionContextProvider
+import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
+import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionStartDto
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.handler.PurchaseSessionHandler
+import app.myliberty.easy_records.support.WithDefaultLocationSession
+import app.myliberty.easy_records.util.business.DateTimes
+import app.myliberty.easy_records.util.business.mappers.UserQualifier
+import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import org.junit.jupiter.api.Assertions.assertDoesNotThrow
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.verifyNoInteractions
+import java.util.UUID
+
+@WithDefaultLocationSession
+class PurchaseSessionHandlerTest {
+
+  private val store = PurchaseSessionInMemoryStore()
+  private val lock = PurchaseSessionInMemoryLock()
+  private val loader = mock(PurchaseSessionLoader::class.java)
+  private val locationProductDataFetcher = mock(LocationProductDataFetcher::class.java) { invocation ->
+    when (invocation.method.name) {
+      "findInactiveIds" -> emptySet<UUID>()
+      else -> null
+    }
+  }
+  private val userQualifier = mock(UserQualifier::class.java) { invocation ->
+    when (invocation.method.name) {
+      "getCreatorFullName" -> "Test User"
+      else -> null
+    }
+  }
+  private val assembler = PurchaseSessionAssembler(locationProductDataFetcher, userQualifier)
+  private val validator = PurchaseSessionValidator(mock(LocationProductService::class.java))
+  private val finalizer = PurchaseSessionUpdateFinalizer(store, assembler, validator)
+  private val handler = PurchaseSessionHandler(store, loader, assembler, finalizer, validator, lock)
+
+  @Test
+  fun `abandoning a session that is already gone is a no-op`() {
+    assertDoesNotThrow { handler.abandon(UUID.randomUUID()) }
+  }
+
+  @Test
+  fun `abandoning removes the session`() {
+    val session = purchaseSession(locationId = SessionContextProvider.getLocationId())
+    store.save(session)
+
+    handler.abandon(session.sessionId)
+
+    assertNull(store.loadOrNull(session.sessionId))
+  }
+
+  @Test
+  fun `abandoning another location's session is refused and keeps it`() {
+    val session = purchaseSession(locationId = UUID.randomUUID())
+    store.save(session)
+
+    val refusal = assertThrows(LibertyGenericException::class.java) {
+      handler.abandon(session.sessionId)
+    }
+
+    assertEquals(
+      "Purchase session ${session.sessionId} belongs to another location",
+      refusal.message,
+    )
+    assertNotNull(store.loadOrNull(session.sessionId))
+  }
+
+  @Test
+  fun `starting an existing session returns it passively with the active user warning`() {
+    val otherUserId = UUID.randomUUID()
+    val purchaseId = UUID.randomUUID()
+    val session = purchaseSession(
+      locationId = SessionContextProvider.getLocationId(),
+      purchaseId = purchaseId,
+      referenceNumber = "PO-0042",
+    ).copy(
+      lastAccessedById = otherUserId,
+      lastAccessedAt = DateTimes.Offset.Now.organization(),
+    )
+    store.save(session)
+
+    val response = handler.start(PurchaseSessionStartDto(purchaseId = purchaseId))
+
+    assertEquals(session.sessionId, response.sessionId)
+    assertTrue(response.uiOptions.showActiveUserWarning)
+    val storedSession = store.load(session.sessionId)
+    assertEquals(otherUserId, storedSession.lastAccessedById)
+    verifyNoInteractions(loader)
+  }
+
+  @Test
+  fun `acquiring a session marks the caller as the last user and clears the warning`() {
+    val otherUserId = UUID.randomUUID()
+    val session = purchaseSession(locationId = SessionContextProvider.getLocationId()).copy(
+      lastAccessedById = otherUserId,
+      lastAccessedAt = DateTimes.Offset.Now.organization(),
+    )
+    store.save(session)
+
+    val response = handler.acquireSession(session.sessionId)
+
+    assertEquals(SessionContextProvider.getUserId(), response.lastAccessedById)
+    assertFalse(response.uiOptions.showActiveUserWarning)
+    assertEquals(SessionContextProvider.getUserId(), store.load(session.sessionId).lastAccessedById)
+  }
+}

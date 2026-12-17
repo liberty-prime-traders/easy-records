@@ -10,18 +10,24 @@ import org.springframework.stereotype.Component
 class PurchaseSessionUpdateFinalizer(
   private val purchaseSessionStore: PurchaseSessionStore,
   private val purchaseSessionAssembler: PurchaseSessionAssembler,
+  private val purchaseSessionValidator: PurchaseSessionValidator,
 ) {
 
-  fun finalize(updated: PurchaseSession): PurchaseSessionResponseDto {
-    val touched = updated.markTouched(SessionContextProvider.getUserId())
-    purchaseSessionStore.save(touched)
-    return purchaseSessionAssembler.buildResponse(touched)
-  }
+  fun finalize(updated: PurchaseSession): PurchaseSessionResponseDto =
+    finalize(updated, emptyList())
 
   fun finalizeReportingRefusals(
     updated: PurchaseSession,
     refusedBarcodes: List<RefusedBarcodeDto>,
+  ): PurchaseSessionResponseDto = finalize(updated, refusedBarcodes)
+
+  private fun finalize(
+    updated: PurchaseSession,
+    refusedBarcodes: List<RefusedBarcodeDto>,
   ): PurchaseSessionResponseDto {
+    // Validate before touching the session so a refused mutation leaves both the
+    // stored session and its timestamps untouched.
+    purchaseSessionValidator.validate(updated)
     val touched = updated.markTouched(SessionContextProvider.getUserId())
     purchaseSessionStore.save(touched)
     return purchaseSessionAssembler.buildResponse(touched, refusedBarcodes)

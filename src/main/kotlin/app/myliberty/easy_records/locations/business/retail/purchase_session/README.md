@@ -22,7 +22,7 @@ locations/rest/endpoints/retail/PurchaseSessionEndpoint.kt
 
 | Subpackage      | Holds                                                               |
 | --------------- | ------------------------------------------------------------------- |
-| `api/model`   | `PurchaseSession`, header, lines, `PurchaseSessionLineIdentity` |
+| `api/model`   | `PurchaseSession`, header, lines, `PurchaseSessionLineIdentity`, `PurchaseDraftSignature` |
 | `api/dto`     | Request and response DTOs                                           |
 | `api/handler` | Start/load/list/abandon, header update, line changes                |
 | `api/commit`  | `PurchaseSessionDraftSaver`, `PurchaseSessionOrderPlacer`       |
@@ -45,16 +45,22 @@ Internal collaborators:
   `PurchaseSessionInMemoryLock` (`no-redis`)
 - `PurchaseSessionBuilder` / `PurchaseSessionLoader` - mint a session from a
   supplier or rehydrate one from an existing DRAFT purchase
-- `PurchaseSessionValidator` - structural guards
+- `PurchaseSessionValidator` - structural guards and the save/order readiness
+  checks (active products)
 - `PurchaseSessionLineChangeContextBuilder` / `PurchaseSessionLineChangeApplier`
   - resolve product/unit context, then apply additions, updates and removals
 - `PurchaseSessionBarcodeLineFolder` - turns scans into line additions/updates
 - `PurchaseSessionPersister` - maps the session to
   `PurchaseCreateDto` / `PurchaseUpdateDto` and calls `PurchaseService`
 - `PurchaseSessionSaveResultApplier` - folds the persisted purchase back into
-  the session
-- `PurchaseSessionAssembler` - builds responses and summaries
-- `PurchaseSessionUpdateFinalizer` - touch → save → build response
+  the session and records its new draft signature
+- `PurchaseDraftSignature` (`api/model`) - normalised snapshot of the persisted
+  draft header and lines (decimals drop trailing zeros, dates keep whole seconds)
+- `PurchaseDraftDriftGuard` - refuses to save a linked session when the draft
+  changed outside it since the session loaded or last saved it
+- `PurchaseSessionAssembler` - builds responses and summaries (product active
+  flags, user names, active-user warning)
+- `PurchaseSessionUpdateFinalizer` - validate → touch → save → build response
 
 Architectural boundary:
 
@@ -99,8 +105,12 @@ without another database read. Both changes are additive.
 - A session opened from a purchase **must** be a `DRAFT`; any other status is
   rejected by `PurchaseSessionLoader`.
 - `start` is one-session-per-draft: if a session is already open for the
-  purchase, it returns that session instead of creating a second one.
+  purchase, it returns that session instead of creating a second one. That
+  short-circuit is passive (it does not bump `lastAccessed*`), so the caller
+  receives the active-user warning when someone else recently touched it.
 - `saveDraft` leaves the session open. Only `order` and `abandon` end it.
+- `abandon` is idempotent: deleting an unknown/expired session returns
+  `200 OK` without touching anything else.
 - Sessions are per location. The `locationId` is stamped from the session
   context; all reads and writes run in that location's schema, and every
   handler refuses a session whose `locationId` differs from the request's
@@ -122,11 +132,16 @@ hold `Module.INVENTORY_MANAGEMENT` (`@RequiresModule` at class level).
 | PUT    | `/{sessionId}/lines`      | `PurchaseSessionLineRequestDto`        | `PurchaseSessionResponseDto`                                      |
 | POST   | `/{sessionId}/draft`      | -                                        | `PurchaseSessionResponseDto`                                      |
 | POST   | `/{sessionId}/order`      | -                                        | `PurchaseSessionResponseDto` (status `ORDERED`, session closed) |
-| DELETE | `/unsaved/{sessionId}`    | -                                        | `200 OK`                                                          |
+| DELETE | `/unsaved/{sessionId}`    | -                                        | `200 OK` (also when the session is already gone)                   |
 
 `/unsaved` lists only sessions with no `purchaseId`; `mineOnly=true` narrows
 that to sessions this user started. Sessions opened from a saved draft are
 listed through the normal purchase search, not here.
+
+Additive response fields for the client: `createdByName`,
+`lastAccessedByName`, `uiOptions.showActiveUserWarning` (true when another
+user last accessed the session within five minutes), and per-line
+`productActive`. Summaries carry `createdByName` and `lastAccessedByName`.
 
 Request shapes:
 
@@ -191,13 +206,16 @@ That makes the lock span the database commit **and** the Redis write, which a
 transaction-scoped lock would not. The lock is released with a token-checked
 Lua script.
 
-`start` locks the purchase id while it checks for an existing session, then
-locks the session id before visiting it. A mutation only ever locks the session
-id, so the lock order cannot cycle.
+`start` locks the purchase id while it checks for an existing session and
+either returns it passively or creates the session. A mutation only ever locks
+the session id, so the lock order cannot cycle.
 
 `lastAccessedAt` / `lastAccessedById` are bumped by `acquireSession` and every
-touched mutation; `lastUpdatedAt` is bumped by mutations and saves. These drive
-the list and any future "active user" warning.
+touched mutation; `lastUpdatedAt` is bumped by mutations and saves. `start`'s
+existing-session short-circuit and `listOpenSessions` are passive. The response
+uses these timestamps for `uiOptions.showActiveUserWarning` (`true` when the
+last access was by another user and less than five minutes ago); the summaries
+expose both users' names.
 
 ---
 
@@ -207,20 +225,23 @@ the list and any future "active user" warning.
 | --------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Every request   | `ModuleGateInterceptor`                                                             | Location holds `INVENTORY_MANAGEMENT`                                                                                   |
 | Barcode request | `PurchaseSessionBarcodeLineFolder`                                                  | Location holds `BARCODE_SCANNING` before any barcode is resolved                                                        |
-| Every load      | `PurchaseSessionValidator.guardLocation`                                            | The session belongs to the request's location                                                                           |
-| Every mutation  | `PurchaseSessionValidator`                                                          | Session is `DRAFT`; updates target lines that exist; no duplicate product; remove targets a line that exists            |
+| Every load/mutation | `PurchaseSessionValidator.guardLocation`                                        | The session belongs to the request's location                                                                           |
+| Every mutation  | `PurchaseSessionValidator` in `PurchaseSessionUpdateFinalizer`                      | No duplicate product; every line total and the purchase total within `MAXIMUM_TRANSACTION_AMOUNT`; session stored only after validation |
 | Line additions  | `PurchaseSessionLineChangeContextBuilder`                                           | Products are active at this location; the chosen unit belongs to the product's unit group                                 |
-| Save draft      | `PurchaseService.createDraft/updateDraft`                                           | Supplier active; duplicate products; product resolution                                                                   |
-| Place order     | `PurchaseSessionValidator` then `PurchaseService.createOrder/convertDraftToOrder` | At least one line, positive unit costs, no duplicate products; supplier active; products active; purchase still `DRAFT` |
+| Save draft      | `PurchaseSessionValidator.validatedForSave` then `PurchaseDraftDriftGuard`          | Session is `DRAFT`; structural validation; every line product is active; linked draft unchanged outside the session       |
+| Place order     | `PurchaseSessionValidator.validatedForSave`, line/cost guards, `PurchaseDraftDriftGuard`, then `PurchaseService` | Session is `DRAFT`; structural validation; all products active; at least one line; positive unit costs; linked draft unchanged; supplier active; purchase still `DRAFT` |
 
 `PurchaseService` remains the final authority for supplier/product checks and
 for the DRAFT-only transition. The session guards catch the same problems early
 so the cashier gets a clear message before persistence.
 
 A product can be inactive after a draft was saved. The session still loads it
-(the snapshot has no active filter) so the user can remove or edit it; adding
-the same product again is refused by the active-product guard, and placing the
-order is refused by `PurchaseService`.
+(the snapshot has no active filter) so the user can remove or edit it; the
+response marks that line `productActive = false`, adding the same product again
+is refused by the active-product guard, and both `saveDraft` and `placeOrder`
+are refused until the inactive line is removed. `PurchaseService` only checks
+newly added lines on draft updates, so the session guard is what protects an
+existing draft line that later went inactive.
 
 ---
 
@@ -243,8 +264,20 @@ purchase API.
 
 After persistence, `PurchaseSessionSaveResultApplier` rebuilds the session from
 the `PurchaseResponseDto`: the purchase id and reference number, the persisted
-status, the supplier header, and a persisted identity for every line. This is
-also how a draft save returns the newly minted reference number to the client.
+status, the supplier header, and a persisted identity for every line. For a
+`DRAFT` response it also records a fresh `PurchaseDraftSignature`; an `ORDERED`
+response clears it. This is also how a draft save returns the newly minted
+reference number to the client.
+
+Before persisting a linked session, `PurchaseDraftDriftGuard` fetches the
+current draft snapshot and compares its signature with the session's baseline.
+If the draft changed outside the session (for example through the legacy
+purchase endpoints), the save/order is refused with a message asking the user to
+refresh and reopen the purchase. The signature normalises decimals (trailing
+zeros dropped) and keeps the order date at whole-second precision so a Postgres
+round trip does not look like a change. A session stored before signatures
+existed (nullable `purchaseSignature`) skips the drift check until its next
+save.
 
 `placeOrder` builds the response **before** deleting the Redis session, so the
 client gets the final `ORDERED` card with its reference number even though the
@@ -296,12 +329,15 @@ client must edit the cost before placing the order.
 - The session holds the whole order in Redis, so header and line edits are
   cheap and do not touch Postgres until `draft` or `order`.
 - The session loads a read-only snapshot of a draft, not a managed entity, so
-  there is no JPA detached-entity/lazy-loading risk and no `@Version` on
-  purchases to reconcile.
-- There is no optimistic version on the purchase row. Concurrent sessions for
-  the same draft are prevented by the purchase-id lock in `start` and the
-  by-purchase index. If two sessions somehow exist, the second save is a normal
-  last-writer update through `PurchaseService`.
+  there is no JPA detached-entity/lazy-loading risk.
+- There is no `@Version` on the purchase row, so the session's
+  `PurchaseDraftSignature` detects out-of-band edits instead: a linked session
+  refuses to save or order when the current draft differs from what it loaded
+  or last saved. Concurrent sessions for the same draft are also prevented by
+  the purchase-id lock in `start` and the by-purchase index. The signature check
+  runs just before `PurchaseService` locks the row, so a write from the legacy
+  endpoints in that small gap is still resolved by `PurchaseService`'s
+  DRAFT/row-lock behavior; the signature is not a database-level guard.
 
 ---
 
@@ -312,7 +348,9 @@ client must edit the cost before placing the order.
 - **A failed Redis write after a committed draft save leaves the session
   stale.** The error asks the user to refresh and reopen the purchase from the
   grid. Retrying the same save blindly could create a second draft, so the
-  message points at the recovery path rather than retrying.
+  message points at the recovery path rather than retrying. Unlike the sale
+  session, there is no automatic draft recovery: that relies on the sale
+  activity log, and purchases have no equivalent activity/audit subsystem.
 - **An order deletes the session, never the purchase.** The purchase remains at
   `ORDERED` and is visible in the normal purchase search.
 - **Every persisted line is sent as an update on save.** This is intentional:
@@ -336,12 +374,16 @@ Unit tests live under
 `src/test/kotlin/app/myliberty/easy_records/locations/business/retail/purchase_session/`:
 
 - `PurchaseSessionInMemoryStoreTest` - id/purchase/open lookups, replace, delete
-- `PurchaseSessionValidatorTest` - duplicate products, update targets, order guards
+- `PurchaseSessionValidatorTest` - duplicate products, update targets, order guards, total ceilings, active-product save guard
 - `PurchaseSessionBarcodeLineFolderTest` - module gate, folds, duplicates, refusals
 - `PurchaseSessionLineChangeContextBuilderTest` - active guard, unit conversion lookup
 - `PurchaseSessionLineChangeApplierTest` - additions, updates, removals
 - `PurchaseSessionPersisterTest` - create vs update mapping, order mapping
-- `PurchaseSessionSaveResultApplierTest` - session rebuilt from a purchase response
-- `PurchaseSessionSaveLifecycleTest` - draft stays open, order closes the session
+- `PurchaseSessionSaveResultApplierTest` - session rebuilt from a purchase response and signature recorded/cleared
+- `PurchaseSessionSaveLifecycleTest` - draft stays open, order closes the session, inactive products and external draft edits are refused
+- `PurchaseSessionLoaderTest` - draft signature captured on load; non-draft refused
+- `PurchaseDraftDriftGuardTest` - unchanged draft allowed, header/line/status drift refused, normalisation
+- `PurchaseSessionUpdateFinalizerTest` - invalid mutations are not stored
+- `PurchaseSessionHandlerTest` - idempotent abandon, location guard, passive start, active-user warning
 
 `ArchitectureTest` covers the package boundaries and the module-gate rules.

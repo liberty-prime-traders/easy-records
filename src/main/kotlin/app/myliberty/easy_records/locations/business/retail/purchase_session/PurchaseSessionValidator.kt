@@ -1,17 +1,38 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session
 
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
+import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineAddDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineUpdateDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLine
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
+import app.myliberty.easy_records.util.business.Decimals
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.springframework.stereotype.Component
 import java.util.UUID
 
 @Component
-class PurchaseSessionValidator {
+class PurchaseSessionValidator(
+  private val locationProductService: LocationProductService,
+) {
+
+  /** Structural validation that runs on every mutation, before the session is stored. */
+  fun validate(session: PurchaseSession) {
+    guardNoDuplicateProducts(session.lines)
+    session.lines.forEach { line ->
+      Decimals.requireWithinMaximum(
+        line.lineTotal(),
+        Decimals.MAXIMUM_TRANSACTION_AMOUNT,
+        "Line total of ${line.productLabel}",
+      )
+    }
+    Decimals.requireWithinMaximum(
+      session.orderedTotal(),
+      Decimals.MAXIMUM_TRANSACTION_AMOUNT,
+      "Purchase total",
+    )
+  }
 
   fun guardMutable(session: PurchaseSession) {
     if (!session.mutable()) {
@@ -27,6 +48,17 @@ class PurchaseSessionValidator {
         "Purchase session ${session.sessionId} belongs to another location"
       )
     }
+  }
+
+  fun validatedForSave(session: PurchaseSession): PurchaseSession {
+    guardMutable(session)
+    validate(session)
+    guardAllProductsActive(session)
+    return session
+  }
+
+  fun guardAllProductsActive(session: PurchaseSession) {
+    locationProductService.guardAllActive(session.lines.map { it.locationProductId })
   }
 
   fun guardUpdatesTargetExistingLines(
