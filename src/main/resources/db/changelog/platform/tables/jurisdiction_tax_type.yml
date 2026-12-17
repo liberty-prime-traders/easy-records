@@ -20,6 +20,15 @@ databaseChangeLog:
                     primaryKey: true
 
               - column:
+                  name: code
+                  type: varchar(20)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: jurisdiction_tax_type_code_notnull
+                    unique: true
+                    uniqueConstraintName: uq_jurisdiction_tax_type_code
+
+              - column:
                   name: tax_type_id
                   type: uuid
                   constraints:

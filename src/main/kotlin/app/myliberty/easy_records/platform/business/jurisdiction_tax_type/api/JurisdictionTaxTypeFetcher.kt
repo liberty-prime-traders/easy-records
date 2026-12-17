@@ -55,9 +55,6 @@ class JurisdictionTaxTypeFetcher(
             ?: throw LibertyGenericException("Jurisdiction tax type not found for link id: $jurisdictionTaxTypeId")
     }
 
-    fun isInUse(taxTypeId: UUID): Boolean =
-        jurisdictionTaxTypeCache.getAll().any { it.taxTypeId == taxTypeId }
-
     fun getActiveIds(): Set<UUID> =
         jurisdictionTaxTypeCache.getActive().map { it.id }.toHashSet()
 

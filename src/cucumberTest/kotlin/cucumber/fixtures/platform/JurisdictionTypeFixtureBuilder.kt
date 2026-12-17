@@ -1,33 +1,27 @@
 package app.myliberty.easy_records.cucumber.fixtures.platform
 
-import app.myliberty.easy_records.cucumber.fixtures.FixtureBuilder
-import app.myliberty.easy_records.cucumber.support.ApiClient
-import app.myliberty.easy_records.cucumber.support.context.InjectContext
-import app.myliberty.easy_records.platform.business.jurisdiction_type.api.JurisdictionTypeInsertDto
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import app.myliberty.easy_records.configuration.cache.CacheNames
+import app.myliberty.easy_records.cucumber.support.database.SchemaScopedRunner
+import app.myliberty.easy_records.platform.business.jurisdiction_type.JurisdictionTypeEntity
+import app.myliberty.easy_records.platform.business.jurisdiction_type.JurisdictionTypeRepository
+import org.springframework.cache.CacheManager
 import org.springframework.stereotype.Component
 import java.util.UUID
 
+// Jurisdiction types come from code and the API cannot create them, so a scenario's types are written straight to the
+// table. The reset keeps the seeded rows, so a name that is already seeded (Country) resolves to the seeded row.
 @Component
 class JurisdictionTypeFixtureBuilder(
-  injectContext: InjectContext,
-  apiClient: ApiClient,
-) : FixtureBuilder<JurisdictionTypeInsertDto>(injectContext, apiClient) {
+  private val jurisdictionTypeRepository: JurisdictionTypeRepository,
+  private val schemaScopedRunner: SchemaScopedRunner,
+  private val cacheManager: CacheManager,
+) {
 
-  override val endpoint = "/secured/jurisdiction-types"
-
-  private val objectMapper = jacksonObjectMapper()
-
-  override fun defaultDto() = JurisdictionTypeInsertDto(name = "Jurisdiction Type")
-
-  // Jurisdiction types survive the per-scenario reset, so a name already registered is reused rather than re-created.
-  fun createNamed(name: String): UUID = findIdByName(name) ?: create(defaultDto().copy(name = name))
-
-  private fun findIdByName(name: String): UUID? {
-    val response = apiClient.get(endpoint)
-    check(response.statusCode == 200) { "Failed to list jurisdiction types: ${response.asString()}" }
-    return objectMapper.readTree(response.asString())
-      .firstOrNull { it.path("name").asText() == name }
-      ?.let { UUID.fromString(it.path("id").asText()) }
+  fun createNamed(name: String): UUID = schemaScopedRunner.run(JurisdictionTypeEntity::class.java) {
+    val existing = jurisdictionTypeRepository.findAll().firstOrNull { it.name == name }
+    val jurisdictionType = existing ?: jurisdictionTypeRepository.save(
+      JurisdictionTypeEntity(name = name, code = name.uppercase().filter { it.isLetterOrDigit() }.take(20))
+    ).also { cacheManager.getCache(CacheNames.JURISDICTION_TYPE)?.clear() }
+    checkNotNull(jurisdictionType.id)
   }
 }

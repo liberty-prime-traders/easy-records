@@ -31,6 +31,10 @@ databaseChangeLog:
                     nullable: false
 
               - column:
+                  name: code
+                  type: varchar(20)
+
+              - column:
                   name: name
                   type: nvarchar2(100)
 

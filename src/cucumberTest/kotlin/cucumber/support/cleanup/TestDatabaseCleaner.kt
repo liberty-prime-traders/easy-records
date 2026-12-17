@@ -40,7 +40,12 @@ class TestDatabaseCleaner(
       TableNames.ORGANIZATION_ADMIN,
 
       TableNames.MODULE_GRANT,
-      TableNames.ORGANIZATION_SIGNUP_TEMPLATE
+      TableNames.ORGANIZATION_SIGNUP_TEMPLATE,
+
+      TableNames.JURISDICTION_TYPE,
+      TableNames.JURISDICTION_TYPE_AUDIT,
+      TableNames.JURISDICTION,
+      TableNames.JURISDICTION_AUDIT
     )
   }
 

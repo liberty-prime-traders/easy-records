@@ -6,8 +6,6 @@ import app.myliberty.easy_records.cucumber.support.ApiClient
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxApplicationLevel
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationMethod
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxRecoveryType
-import app.myliberty.easy_records.platform.business.tax_type.api.TaxTrigger
-import app.myliberty.easy_records.platform.business.tax_type.api.TaxTypeInsertDto
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
 import app.myliberty.easy_records.cucumber.support.context.OrganizationCoreKey
 import app.myliberty.easy_records.cucumber.support.context.PlatformKey
@@ -20,28 +18,21 @@ class TaxRateFixtureSteps(
 
   @Given("a fixed value tax type named {string} exists")
   fun createFixedValueTaxType(taxTypeName: String) {
-    val taxTypeId = taxTypeFixtureBuilder.create(
-      TaxTypeInsertDto(
-        name = taxTypeName,
-        calculationMethod = TaxCalculationMethod.FIXED_VALUE,
-        taxRecoveryType = TaxRecoveryType.NON_RECOVERABLE,
-        taxApplicationLevel = TaxApplicationLevel.LINE_ITEM,
-        taxTriggers = setOf(TaxTrigger.SALE),
-      ),
+    val taxTypeId = taxTypeFixtureBuilder.createNamed(
+      name = taxTypeName,
+      calculationMethod = TaxCalculationMethod.FIXED_VALUE,
+      taxRecoveryType = TaxRecoveryType.NON_RECOVERABLE,
+      taxApplicationLevel = TaxApplicationLevel.LINE_ITEM,
     )
     injectContext.storeNamed(PlatformKey.TAX_TYPE, taxTypeName, taxTypeId)
   }
 
   @Given("a transaction level tax type named {string} exists")
   fun createTransactionLevelTaxType(taxTypeName: String) {
-    val taxTypeId = taxTypeFixtureBuilder.create(
-      TaxTypeInsertDto(
-        name = taxTypeName,
-        calculationMethod = TaxCalculationMethod.PERCENTAGE,
-        taxRecoveryType = TaxRecoveryType.NON_RECOVERABLE,
-        taxApplicationLevel = TaxApplicationLevel.TRANSACTION,
-        taxTriggers = setOf(TaxTrigger.SALE),
-      ),
+    val taxTypeId = taxTypeFixtureBuilder.createNamed(
+      name = taxTypeName,
+      taxRecoveryType = TaxRecoveryType.NON_RECOVERABLE,
+      taxApplicationLevel = TaxApplicationLevel.TRANSACTION,
     )
     injectContext.storeNamed(PlatformKey.TAX_TYPE, taxTypeName, taxTypeId)
   }
