@@ -9,5 +9,6 @@ data class JurisdictionTypeDto(
     val createdOn: OffsetDateTime,
     val referenceNumber: String,
     val name: String,
-    val description: String? = null
+    val description: String? = null,
+    val code: String
 )

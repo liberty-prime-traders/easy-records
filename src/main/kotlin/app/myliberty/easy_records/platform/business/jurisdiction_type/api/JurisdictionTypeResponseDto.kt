@@ -9,5 +9,6 @@ data class JurisdictionTypeResponseDto(
     val referenceNumber: String,
     val createdOn: OffsetDateTime?,
     val name: String,
-    val description: String?
+    val description: String?,
+    val code: String
 ) : Serializable

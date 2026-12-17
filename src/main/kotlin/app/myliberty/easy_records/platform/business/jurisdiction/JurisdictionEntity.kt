@@ -23,6 +23,9 @@ class JurisdictionEntity(
     var jurisdictionTypeId: UUID,
 
     @Column(name = "parent_jurisdiction_id")
-    var parentJurisdictionId: UUID? = null
+    var parentJurisdictionId: UUID? = null,
+
+    @Column(name = "code", length = 10, nullable = false, updatable = false)
+    var code: String
 
 ) : HasReferenceEntity()

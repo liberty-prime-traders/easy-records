@@ -9,6 +9,8 @@ import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationM
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxApplicationLevel
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxRecoveryType
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxTrigger
+import app.myliberty.easy_records.platform.business.tax_type.api.TaxTypeCode
+import app.myliberty.easy_records.platform.business.tax_type.api.TaxTypeCodeConverter
 import app.myliberty.easy_records.util.annotations.HasReference
 import app.myliberty.easy_records.util.model.HasReferenceEntity
 import app.myliberty.easy_records.util.model.TableName
@@ -41,6 +43,10 @@ class TaxTypeEntity(
 
     @Convert(converter = TaxTriggerConverter::class)
     @Column(name = "tax_triggers", nullable = false)
-    var taxTriggers: Set<TaxTrigger>
+    var taxTriggers: Set<TaxTrigger>,
+
+    @Convert(converter = TaxTypeCodeConverter::class)
+    @Column(name = "code", length = 10, nullable = false, updatable = false)
+    var code: TaxTypeCode
 
 ) : HasReferenceEntity()

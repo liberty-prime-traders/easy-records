@@ -31,6 +31,10 @@ databaseChangeLog:
                     nullable: false
 
               - column:
+                  name: code
+                  type: varchar(20)
+
+              - column:
                   name: tax_type_id
                   type: uuid
 
