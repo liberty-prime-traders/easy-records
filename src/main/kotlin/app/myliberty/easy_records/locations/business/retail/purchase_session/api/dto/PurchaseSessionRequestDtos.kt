@@ -4,7 +4,6 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.api.mod
 import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
-import com.fasterxml.jackson.annotation.JsonProperty
 import java.time.OffsetDateTime
 import java.util.Optional
 import java.util.UUID
@@ -34,7 +33,6 @@ data class PurchaseSessionHeaderUpdateDto(
 
 data class PurchaseSessionLineAddDto(
   val locationProductId: UUID,
-  @param:JsonProperty("quantityOrdered")
   val userProvidedQuantityOrdered: PositiveUserProvidedQuantity,
   val unitId: UUID? = null,
   val unitCost: Money? = null,
@@ -42,7 +40,6 @@ data class PurchaseSessionLineAddDto(
 
 data class PurchaseSessionLineUpdateDto(
   val identity: SessionIdentity,
-  @param:JsonProperty("quantityOrdered")
   val userProvidedQuantityOrdered: PositiveUserProvidedQuantity,
   val unitId: UUID,
   val unitCost: Money,
