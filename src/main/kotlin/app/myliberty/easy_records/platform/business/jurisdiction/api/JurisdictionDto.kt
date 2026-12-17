@@ -10,5 +10,6 @@ data class JurisdictionDto(
     val referenceNumber: String,
     val name: String,
     val jurisdictionTypeId: UUID,
-    val parentJurisdictionId: UUID? = null
+    val parentJurisdictionId: UUID? = null,
+    val code: String? = null
 )

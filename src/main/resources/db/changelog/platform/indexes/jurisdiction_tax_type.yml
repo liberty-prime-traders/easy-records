@@ -1,0 +1,20 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-unique-index-jurisdiction-tax-type-code
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                indexName: uq_jurisdiction_tax_type_code
+      changes:
+        - sql:
+            sql: >
+              CREATE UNIQUE INDEX uq_jurisdiction_tax_type_code
+              ON jurisdiction_tax_type (code)
+              WHERE code IS NOT NULL;
+      rollback:
+        - dropIndex:
+            tableName: jurisdiction_tax_type
+            indexName: uq_jurisdiction_tax_type_code

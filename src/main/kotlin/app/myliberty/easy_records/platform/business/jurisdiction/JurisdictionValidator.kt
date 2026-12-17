@@ -17,6 +17,19 @@ class JurisdictionValidator(
         StringUtils.requireHasValue(name, "Name must not be blank")
     }
 
+    fun validateCode(code: String?, selfId: UUID? = null, existingCode: String? = null) {
+        if (code == null) {
+            if (existingCode != null) throw LibertyGenericException("The code of a jurisdiction cannot be changed once set")
+            return
+        }
+        if (!ISO_3166_CODE.matches(code))
+            throw LibertyGenericException("Code must be an ISO 3166 code such as KE or KE-110")
+        if (existingCode != null && existingCode != code)
+            throw LibertyGenericException("The code of a jurisdiction cannot be changed once set")
+        if (jurisdictionCache.getAll().any { it.code == code && it.id != selfId })
+            throw LibertyGenericException("A jurisdiction with code '$code' already exists")
+    }
+
     fun validateTypeExists(jurisdictionTypeId: UUID) {
         if (jurisdictionTypeService.getAll().none { it.id == jurisdictionTypeId })
             throw LibertyGenericException("Jurisdiction type not found")
@@ -48,5 +61,9 @@ class JurisdictionValidator(
             }
             currentParentId = allJurisdictions.firstOrNull { it.id == currentParentId }?.parentJurisdictionId
         }
+    }
+
+    private companion object {
+        val ISO_3166_CODE = Regex("^[A-Z]{2}(-[A-Z0-9]{1,3})?$")
     }
 }

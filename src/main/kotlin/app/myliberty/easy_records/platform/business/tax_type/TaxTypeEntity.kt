@@ -6,6 +6,7 @@ import jakarta.persistence.Entity
 import jakarta.persistence.Table
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationMethod
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCategory
+import app.myliberty.easy_records.platform.business.tax_type.api.TaxTypeCode
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationMethodConverter
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxApplicationLevel
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxRecoveryType
@@ -41,6 +42,9 @@ class TaxTypeEntity(
 
     @Convert(converter = TaxCategorySetConverter::class)
     @Column(name = "supported_tax_categories", length = 100, nullable = false)
-    var supportedTaxCategories: Set<TaxCategory>
+    var supportedTaxCategories: Set<TaxCategory>,
+
+    @Column(name = "code", length = 10, updatable = false)
+    var code: TaxTypeCode? = null
 
 ) : HasReferenceEntity()

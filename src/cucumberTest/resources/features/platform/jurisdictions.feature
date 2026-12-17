@@ -124,3 +124,97 @@ Feature: Jurisdictions
     When I DELETE from /secured/jurisdictions/{{jurisdiction:Kenya}}
     Then the response status should be 204
     And Jurisdiction table should have no records in database
+
+  Scenario: A jurisdiction can carry an ISO 3166 code
+    Given a jurisdiction type named "Country" exists
+    When I POST to /secured/jurisdictions with payload:
+      """json
+      {"name": "Kenya", "jurisdictionTypeId": "{{jurisdictionType:Country}}", "code": "KE"}
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {"name": "Kenya", "code": "KE"}
+      """
+    And Jurisdiction should match example:
+      """json
+      {"name": "Kenya", "code": "KE"}
+      """
+
+  Scenario Outline: A jurisdiction code must be an ISO 3166 code
+    Given a jurisdiction type named "Country" exists
+    When I POST to /secured/jurisdictions with payload:
+      """json
+      {"name": "Kenya", "jurisdictionTypeId": "{{jurisdictionType:Country}}", "code": "<code>"}
+      """
+    Then the response status should be 400
+    And the response error message should be "Code must be an ISO 3166 code such as KE or KE-110"
+    And Jurisdiction table should have no records in database
+
+    Examples:
+      | code    |
+      | ke      |
+      | KEN     |
+      | KE-1234 |
+      | K       |
+
+  Scenario: A jurisdiction code is unique
+    Given a jurisdiction type named "Country" exists
+    And I POST to /secured/jurisdictions with payload:
+      """json
+      {"name": "Kenya", "jurisdictionTypeId": "{{jurisdictionType:Country}}", "code": "KE"}
+      """
+    When I POST to /secured/jurisdictions with payload:
+      """json
+      {"name": "Kenya Two", "jurisdictionTypeId": "{{jurisdictionType:Country}}", "code": "KE"}
+      """
+    Then the response status should be 400
+    And the response error message should be "A jurisdiction with code 'KE' already exists"
+    And Jurisdiction table should contain exactly these records:
+      """json
+      [{"name": "Kenya", "code": "KE"}]
+      """
+
+  Scenario: A jurisdiction without a code can be given one, and it cannot change afterwards
+    Given a jurisdiction type named "Country" exists
+    And I POST to /secured/jurisdictions with payload:
+      """json
+      {"name": "Kenya", "jurisdictionTypeId": "{{jurisdictionType:Country}}"}
+      """
+    And I remember the response field "id" as "jurisdiction"
+    When I PUT to /secured/jurisdictions with payload:
+      """json
+      {"id": "{{jurisdiction}}", "code": "KE"}
+      """
+    Then the response status should be 200
+    And Jurisdiction should match example:
+      """json
+      {"name": "Kenya", "code": "KE"}
+      """
+    When I PUT to /secured/jurisdictions with payload:
+      """json
+      {"id": "{{jurisdiction}}", "code": "UG"}
+      """
+    Then the response status should be 400
+    And the response error message should be "The code of a jurisdiction cannot be changed once set"
+    And Jurisdiction should match example:
+      """json
+      {"name": "Kenya", "code": "KE"}
+      """
+
+  Scenario: Saving a jurisdiction with its own code again is accepted
+    Given a jurisdiction type named "Country" exists
+    And I POST to /secured/jurisdictions with payload:
+      """json
+      {"name": "Kenya", "jurisdictionTypeId": "{{jurisdictionType:Country}}", "code": "KE"}
+      """
+    And I remember the response field "id" as "jurisdiction"
+    When I PUT to /secured/jurisdictions with payload:
+      """json
+      {"id": "{{jurisdiction}}", "name": "Republic of Kenya", "code": "KE"}
+      """
+    Then the response status should be 200
+    And Jurisdiction should match example:
+      """json
+      {"name": "Republic of Kenya", "code": "KE"}
+      """

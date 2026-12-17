@@ -60,3 +60,25 @@ databaseChangeLog:
       rollback:
         - dropTable:
             tableName: jurisdiction_tax_type
+
+  - changeSet:
+      id: add-code-to-jurisdiction-tax-type
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: jurisdiction_tax_type
+                columnName: code
+      changes:
+        - addColumn:
+            tableName: jurisdiction_tax_type
+            columns:
+              - column:
+                  name: code
+                  type: varchar(20)
+      rollback:
+        - dropColumn:
+            tableName: jurisdiction_tax_type
+            columnName: code

@@ -60,3 +60,25 @@ databaseChangeLog:
       rollback:
         - dropTable:
             tableName: jurisdiction
+
+  - changeSet:
+      id: add-code-to-jurisdiction
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: jurisdiction
+                columnName: code
+      changes:
+        - addColumn:
+            tableName: jurisdiction
+            columns:
+              - column:
+                  name: code
+                  type: varchar(10)
+      rollback:
+        - dropColumn:
+            tableName: jurisdiction
+            columnName: code

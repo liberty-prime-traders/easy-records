@@ -17,7 +17,7 @@ class JurisdictionValidatorTest {
 
     private lateinit var validator: JurisdictionValidator
 
-    private val province = jurisdictionDto("Province")
+    private val province = jurisdictionDto("Province", code = "KE")
     private val region = jurisdictionDto("Region", parentJurisdictionId = province.id)
 
     @BeforeEach
@@ -77,7 +77,44 @@ class JurisdictionValidatorTest {
         assertDoesNotThrow { validator.validateParent(province.id, region.id) }
     }
 
-    private fun jurisdictionDto(name: String, parentJurisdictionId: UUID? = null) = JurisdictionDto(
+    @Test
+    fun `a code needs the ISO 3166 shape`() {
+        listOf("ke", "KEN", "KE-1234", "K").forEach { badCode ->
+            val exception = assertThrows(LibertyGenericException::class.java) { validator.validateCode(badCode) }
+            assertEquals("Code must be an ISO 3166 code such as KE or KE-110", exception.message)
+        }
+    }
+
+    @Test
+    fun `a country code and a subdivision code are accepted`() {
+        assertDoesNotThrow { validator.validateCode("UG") }
+        assertDoesNotThrow { validator.validateCode("KE-110") }
+    }
+
+    @Test
+    fun `a code another jurisdiction holds is rejected`() {
+        val exception = assertThrows(LibertyGenericException::class.java) { validator.validateCode("KE", region.id) }
+        assertEquals("A jurisdiction with code 'KE' already exists", exception.message)
+    }
+
+    @Test
+    fun `a jurisdiction can keep its own code`() {
+        assertDoesNotThrow { validator.validateCode("KE", province.id, existingCode = "KE") }
+    }
+
+    @Test
+    fun `a code cannot change or be cleared once set`() {
+        val changed = assertThrows(LibertyGenericException::class.java) {
+            validator.validateCode("UG", province.id, existingCode = "KE")
+        }
+        val cleared = assertThrows(LibertyGenericException::class.java) {
+            validator.validateCode(null, province.id, existingCode = "KE")
+        }
+        assertEquals("The code of a jurisdiction cannot be changed once set", changed.message)
+        assertEquals("The code of a jurisdiction cannot be changed once set", cleared.message)
+    }
+
+    private fun jurisdictionDto(name: String, parentJurisdictionId: UUID? = null, code: String? = null) = JurisdictionDto(
         id = UUID.randomUUID(),
         createdById = UUID.randomUUID(),
         createdOn = OffsetDateTime.now(),
@@ -85,5 +122,6 @@ class JurisdictionValidatorTest {
         name = name,
         jurisdictionTypeId = UUID.randomUUID(),
         parentJurisdictionId = parentJurisdictionId,
+        code = code,
     )
 }

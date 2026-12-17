@@ -1,0 +1,20 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-unique-index-jurisdiction-code
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                indexName: uq_jurisdiction_code
+      changes:
+        - sql:
+            sql: >
+              CREATE UNIQUE INDEX uq_jurisdiction_code
+              ON jurisdiction (code)
+              WHERE code IS NOT NULL;
+      rollback:
+        - dropIndex:
+            tableName: jurisdiction
+            indexName: uq_jurisdiction_code

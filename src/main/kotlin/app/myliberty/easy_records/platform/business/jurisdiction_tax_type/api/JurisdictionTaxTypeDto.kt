@@ -9,5 +9,6 @@ data class JurisdictionTaxTypeDto(
     val createdOn: OffsetDateTime,
     val taxTypeId: UUID,
     val jurisdictionId: UUID,
-    val active: Boolean = true
+    val active: Boolean = true,
+    val code: JurisdictionTaxCode? = null
 )

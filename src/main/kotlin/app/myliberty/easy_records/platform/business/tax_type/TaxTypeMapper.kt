@@ -14,6 +14,7 @@ interface TaxTypeMapper {
     @Mapping(target = "createdById", ignore = true)
     @Mapping(target = "createdOn", ignore = true)
     @Mapping(target = "referenceNumber", ignore = true)
+    @Mapping(target = "code", ignore = true)
     fun toEntity(dto: TaxTypeInsertDto): TaxTypeEntity
 
     fun toDomainDto(taxTypeEntity: TaxTypeEntity): TaxTypeDto

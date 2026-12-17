@@ -13,5 +13,6 @@ data class TaxTypeDto(
     val calculationMethod: TaxCalculationMethod,
     val taxRecoveryType: TaxRecoveryType,
     val taxApplicationLevel: TaxApplicationLevel,
-    val supportedTaxCategories: Set<TaxCategory>
+    val supportedTaxCategories: Set<TaxCategory>,
+    val code: TaxTypeCode? = null
 )

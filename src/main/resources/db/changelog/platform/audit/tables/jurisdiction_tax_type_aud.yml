@@ -57,3 +57,25 @@ databaseChangeLog:
       rollback:
         - dropTable:
             tableName: jurisdiction_tax_type_aud
+
+  - changeSet:
+      id: add-code-to-jurisdiction-tax-type-aud
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: jurisdiction_tax_type_aud
+                columnName: code
+      changes:
+        - addColumn:
+            tableName: jurisdiction_tax_type_aud
+            columns:
+              - column:
+                  name: code
+                  type: varchar(20)
+      rollback:
+        - dropColumn:
+            tableName: jurisdiction_tax_type_aud
+            columnName: code

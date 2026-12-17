@@ -125,3 +125,25 @@ databaseChangeLog:
             columnName: tax_triggers
             columnDataType: nvarchar2(100)
             defaultNullValue: SAL
+
+  - changeSet:
+      id: add-code-to-tax-type
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: tax_type
+                columnName: code
+      changes:
+        - addColumn:
+            tableName: tax_type
+            columns:
+              - column:
+                  name: code
+                  type: varchar(10)
+      rollback:
+        - dropColumn:
+            tableName: tax_type
+            columnName: code

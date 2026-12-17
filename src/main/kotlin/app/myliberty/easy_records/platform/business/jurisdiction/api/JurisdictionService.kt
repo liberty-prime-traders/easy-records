@@ -9,6 +9,7 @@ import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.Ju
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.JurisdictionTaxTypeInsertDto
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.JurisdictionTaxTypeService
 import app.myliberty.easy_records.platform.business.jurisdiction_type.api.JurisdictionTypeService
+import app.myliberty.easy_records.util.business.StringUtils
 import app.myliberty.easy_records.util.exceptions.UpdatingNonExistingRecordException
 import org.springframework.stereotype.Service
 import java.util.UUID
@@ -40,7 +41,9 @@ class JurisdictionService(
         jurisdictionValidator.validateName(dto.name)
         jurisdictionValidator.validateTypeExists(dto.jurisdictionTypeId)
         jurisdictionValidator.validateParent(dto.parentJurisdictionId)
-        val saved = jurisdictionCache.create(dto)
+        val code = StringUtils.getValueOrNull(dto.code)
+        jurisdictionValidator.validateCode(code)
+        val saved = jurisdictionCache.create(dto.copy(code = code))
         dto.taxTypesToAddOrReactivate
             ?.map { JurisdictionTaxTypeInsertDto(it, saved.id) }
             ?.let { jurisdictionTaxTypeService.createAll(it) }
@@ -53,7 +56,8 @@ class JurisdictionService(
             jurisdictionTypeId.ifPresent { jurisdictionValidator.validateTypeExists(it) }
         }
         jurisdictionValidator.validateParent(dto.parentJurisdictionId?.orElse(null), dto.id)
-        val updated = dto.applyTo(existing)
+        val updated = dto.applyTo(existing).let { it.copy(code = StringUtils.getValueOrNull(it.code)) }
+        if (dto.code != null) jurisdictionValidator.validateCode(updated.code, dto.id, existing.code)
         jurisdictionValidator.validateName(updated.name)
         val saved = jurisdictionCache.save(updated)
         dto.taxTypesToAddOrReactivate?.let {

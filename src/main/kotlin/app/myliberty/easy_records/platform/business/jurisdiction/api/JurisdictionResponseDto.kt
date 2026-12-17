@@ -13,5 +13,6 @@ data class JurisdictionResponseDto(
     val jurisdictionType: String?,
     val parentJurisdictionId: UUID?,
     val parentJurisdiction: String?,
-    val taxTypes: List<UUID>
+    val taxTypes: List<UUID>,
+    val code: String?
 ) : Serializable

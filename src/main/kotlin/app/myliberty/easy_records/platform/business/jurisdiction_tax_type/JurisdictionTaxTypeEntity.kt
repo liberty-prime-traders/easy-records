@@ -3,6 +3,7 @@ package app.myliberty.easy_records.platform.business.jurisdiction_tax_type
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Table
+import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.JurisdictionTaxCode
 import app.myliberty.easy_records.util.model.HasCreatorEntity
 import app.myliberty.easy_records.util.model.TableNames
 import org.hibernate.envers.Audited
@@ -20,6 +21,9 @@ class JurisdictionTaxTypeEntity(
     var jurisdictionId: UUID,
 
     @Column(name = "active", nullable = false)
-    var active: Boolean = true
+    var active: Boolean = true,
+
+    @Column(name = "code", length = 20, updatable = false)
+    var code: JurisdictionTaxCode? = null
 
 ) : HasCreatorEntity()

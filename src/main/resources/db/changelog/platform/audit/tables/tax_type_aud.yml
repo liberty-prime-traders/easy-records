@@ -91,3 +91,25 @@ databaseChangeLog:
         - dropColumn:
             tableName: tax_type_aud
             columnName: supported_tax_categories
+
+  - changeSet:
+      id: add-code-to-tax-type-aud
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: tax_type_aud
+                columnName: code
+      changes:
+        - addColumn:
+            tableName: tax_type_aud
+            columns:
+              - column:
+                  name: code
+                  type: varchar(10)
+      rollback:
+        - dropColumn:
+            tableName: tax_type_aud
+            columnName: code

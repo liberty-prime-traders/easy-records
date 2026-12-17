@@ -17,5 +17,6 @@ interface JurisdictionTaxTypeMapper {
     @Mapping(target = "createdById", ignore = true)
     @Mapping(target = "createdOn", ignore = true)
     @Mapping(target = "active", constant = "true")
+    @Mapping(target = "code", ignore = true)
     fun toEntity(insertDto: JurisdictionTaxTypeInsertDto): JurisdictionTaxTypeEntity
 }
