@@ -1,6 +1,10 @@
 package app.myliberty.easy_records.locations.rest.endpoints.retail
 
 import app.myliberty.easy_records.cross_tier.core.module.Module
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityAction
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityEntry
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.RecordsPurchaseActivity
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.PurchaseSessionActivityReader
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit.PurchaseSessionDraftSaver
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit.PurchaseSessionOrderPlacer
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionHeaderUpdateDto
@@ -33,8 +37,10 @@ class PurchaseSessionEndpoint(
   private val purchaseSessionLineHandler: PurchaseSessionLineHandler,
   private val purchaseSessionDraftSaver: PurchaseSessionDraftSaver,
   private val purchaseSessionOrderPlacer: PurchaseSessionOrderPlacer,
+  private val purchaseSessionActivityReader: PurchaseSessionActivityReader,
 ) {
 
+  @RecordsPurchaseActivity(PurchaseActivityAction.PURCHASE_STARTED)
   @PostMapping
   fun start(@RequestBody sessionStartDto: PurchaseSessionStartDto): PurchaseSessionResponseDto =
     purchaseSessionHandler.start(sessionStartDto)
@@ -45,10 +51,16 @@ class PurchaseSessionEndpoint(
   ): List<PurchaseSessionSummaryDto> =
     purchaseSessionHandler.getSessionsForUnsavedPurchases(mineOnly)
 
+  @RecordsPurchaseActivity(PurchaseActivityAction.PURCHASE_OPENED)
   @GetMapping("{sessionId}")
   fun acquireSession(@PathVariable sessionId: UUID): PurchaseSessionResponseDto =
     purchaseSessionHandler.acquireSession(sessionId)
 
+  @GetMapping("{sessionId}/activity")
+  fun activity(@PathVariable sessionId: UUID): List<PurchaseActivityEntry> =
+    purchaseSessionActivityReader.activityFor(sessionId)
+
+  @RecordsPurchaseActivity(PurchaseActivityAction.HEADER_UPDATED)
   @PutMapping("{sessionId}/header")
   fun updateHeader(
     @PathVariable sessionId: UUID,
@@ -56,6 +68,7 @@ class PurchaseSessionEndpoint(
   ): PurchaseSessionResponseDto =
     purchaseSessionHeaderHandler.update(sessionId, headerUpdateDto)
 
+  @RecordsPurchaseActivity(PurchaseActivityAction.LINE_UPDATED)
   @PutMapping("{sessionId}/lines")
   fun applyLineChanges(
     @PathVariable sessionId: UUID,
@@ -63,14 +76,17 @@ class PurchaseSessionEndpoint(
   ): PurchaseSessionResponseDto =
     purchaseSessionLineHandler.applyLineChanges(sessionId, lineRequestDto)
 
+  @RecordsPurchaseActivity(PurchaseActivityAction.DRAFT_SAVED)
   @PostMapping("{sessionId}/draft")
   fun saveDraft(@PathVariable sessionId: UUID): PurchaseSessionResponseDto =
     purchaseSessionDraftSaver.saveDraft(sessionId)
 
+  @RecordsPurchaseActivity(PurchaseActivityAction.PURCHASE_ORDERED)
   @PostMapping("{sessionId}/order")
   fun placeOrder(@PathVariable sessionId: UUID): PurchaseSessionResponseDto =
     purchaseSessionOrderPlacer.placeOrder(sessionId)
 
+  @RecordsPurchaseActivity(PurchaseActivityAction.SESSION_ABANDONED)
   @DeleteMapping("unsaved/{sessionId}")
   fun abandon(@PathVariable sessionId: UUID): ResponseEntity<Unit> {
     purchaseSessionHandler.abandon(sessionId)

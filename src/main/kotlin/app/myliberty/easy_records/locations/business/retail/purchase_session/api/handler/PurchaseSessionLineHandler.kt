@@ -1,5 +1,7 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session.api.handler
 
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityAction
+import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionActivity
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionBarcodeLineFolder
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionLineChangeApplier
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionLock
@@ -70,9 +72,36 @@ class PurchaseSessionLineHandler(
     val updatedSession = sessionWithoutRemovedLines.copy(
       lastProcessedScanBatchId = sessionWithScanBatch.lastProcessedScanBatchId
     )
+    val lineActivities = buildList {
+      if (effectiveLineChanges.additions.isNotEmpty()) {
+        add(
+          PurchaseSessionActivity(
+            PurchaseActivityAction.LINE_ADDED,
+            mapOf("count" to effectiveLineChanges.additions.size),
+          )
+        )
+      }
+      if (effectiveLineChanges.updates.isNotEmpty()) {
+        add(
+          PurchaseSessionActivity(
+            PurchaseActivityAction.LINE_UPDATED,
+            mapOf("count" to effectiveLineChanges.updates.size),
+          )
+        )
+      }
+      if (effectiveLineChanges.removals.isNotEmpty()) {
+        add(
+          PurchaseSessionActivity(
+            PurchaseActivityAction.LINE_REMOVED,
+            mapOf("count" to effectiveLineChanges.removals.size),
+          )
+        )
+      }
+    }
     purchaseSessionUpdateFinalizer.finalizeReportingRefusals(
       updatedSession,
       foldedScans.refusedBarcodes,
+      lineActivities,
     )
   }
 

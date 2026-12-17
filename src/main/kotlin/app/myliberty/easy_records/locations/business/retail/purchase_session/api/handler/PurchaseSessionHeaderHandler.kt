@@ -1,5 +1,7 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session.api.handler
 
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityAction
+import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionActivity
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionLock
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionStore
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionUpdateFinalizer
@@ -28,7 +30,8 @@ class PurchaseSessionHeaderHandler(
       purchaseSessionValidator.guardLocation(session)
       purchaseSessionValidator.guardMutable(session)
       purchaseSessionUpdateFinalizer.finalize(
-        session.copy(header = applyTo(session.header, headerUpdateDto))
+        session.copy(header = applyTo(session.header, headerUpdateDto)),
+        PurchaseSessionActivity(PurchaseActivityAction.HEADER_UPDATED),
       )
     }
 
