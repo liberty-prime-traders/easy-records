@@ -133,4 +133,33 @@ class PurchaseSessionHandlerTest {
     assertFalse(response.uiOptions.showActiveUserWarning)
     assertEquals(currentUserId, store.load(session.sessionId).lastAccessedById)
   }
+
+  @Test
+  fun `listing unsaved purchases returns passive summaries for this location`() {
+    val currentUserId = SessionContextProvider.getUserId()
+    val locationId = SessionContextProvider.getLocationId()
+    val mine = purchaseSession(
+      locationId = locationId,
+      lines = listOf(purchaseSessionLine()),
+    ).copy(createdById = currentUserId)
+    val anotherUsers = purchaseSession(locationId = locationId)
+    val linkedPurchase = purchaseSession(locationId = locationId, purchaseId = UUID.randomUUID())
+    val anotherLocation = purchaseSession(locationId = UUID.randomUUID())
+    listOf(mine, anotherUsers, linkedPurchase, anotherLocation).forEach(store::save)
+
+    val mySummaries = handler.getSessionsForUnsavedPurchases(mineOnly = true)
+    val allSummaries = handler.getSessionsForUnsavedPurchases(mineOnly = false)
+
+    assertEquals(listOf(mine.sessionId), mySummaries.map { it.id })
+    val summary = mySummaries.single()
+    assertEquals("User ${mine.createdById}", summary.createdBy)
+    assertEquals("User ${mine.lastAccessedById}", summary.lastAccessedBy)
+    assertEquals(testSupplierId, summary.supplierId)
+    assertEquals("Acme Supplies", summary.supplierName)
+    assertEquals(1, summary.lineCount)
+    assertEquals(mine.orderedTotal(), summary.orderedTotal)
+    assertEquals(setOf(mine.sessionId, anotherUsers.sessionId), allSummaries.map { it.id }.toSet())
+    assertEquals(mine, store.load(mine.sessionId))
+    verifyNoInteractions(loader, activityRecorder)
+  }
 }

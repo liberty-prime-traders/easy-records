@@ -72,20 +72,16 @@ class PurchaseSessionAssembler(
   fun buildSummaries(sessions: List<PurchaseSession>): List<PurchaseSessionSummaryDto> =
     sessions.map { session ->
       PurchaseSessionSummaryDto(
-        sessionId = session.sessionId,
-        purchaseId = session.purchaseId,
-        referenceNumber = session.referenceNumber,
+        id = session.sessionId,
+        createdBy = userQualifier.getCreatorFullName(session.createdById),
+        createdAt = session.createdAt,
+        lastUpdatedAt = session.lastUpdatedAt,
+        lastAccessedBy = userQualifier.getCreatorFullName(session.lastAccessedById),
+        lastAccessedAt = session.lastAccessedAt,
         supplierId = session.header.supplierId,
         supplierName = session.header.supplierName,
         lineCount = session.lines.size,
         orderedTotal = session.orderedTotal(),
-        createdById = session.createdById,
-        createdByName = userQualifier.getCreatorFullName(session.createdById),
-        createdAt = session.createdAt,
-        lastUpdatedAt = session.lastUpdatedAt,
-        lastAccessedById = session.lastAccessedById,
-        lastAccessedByName = userQualifier.getCreatorFullName(session.lastAccessedById),
-        lastAccessedAt = session.lastAccessedAt,
       )
     }
 

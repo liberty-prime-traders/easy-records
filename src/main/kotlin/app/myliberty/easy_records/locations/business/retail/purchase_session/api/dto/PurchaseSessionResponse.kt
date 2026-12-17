@@ -62,18 +62,14 @@ data class PurchaseSessionLineResponseDto(
 )
 
 data class PurchaseSessionSummaryDto(
-  val sessionId: UUID,
-  val purchaseId: UUID?,
-  val referenceNumber: String?,
+  val id: UUID,
+  val createdBy: String,
+  val createdAt: OffsetDateTime,
+  val lastUpdatedAt: OffsetDateTime,
+  val lastAccessedBy: String,
+  val lastAccessedAt: OffsetDateTime,
   val supplierId: UUID,
   val supplierName: String?,
   val lineCount: Int,
   val orderedTotal: BigDecimal,
-  val createdById: UUID,
-  val createdByName: String,
-  val createdAt: OffsetDateTime,
-  val lastUpdatedAt: OffsetDateTime,
-  val lastAccessedById: UUID,
-  val lastAccessedByName: String,
-  val lastAccessedAt: OffsetDateTime,
 )
