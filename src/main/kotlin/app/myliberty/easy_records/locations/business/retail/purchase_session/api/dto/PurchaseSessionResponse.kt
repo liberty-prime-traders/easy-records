@@ -34,6 +34,14 @@ data class PurchaseSessionResponseDto(
 )
 
 data class PurchaseSessionUiOptions(
+  val canAddLines: Boolean,
+  val canEditLines: Boolean,
+  val canChangeSupplier: Boolean,
+  val canSaveDraft: Boolean,
+  val canPlaceOrder: Boolean,
+  val canCopyPurchase: Boolean,
+  val saveDraftBlockers: List<String>,
+  val placeOrderBlockers: List<String>,
   val showActiveUserWarning: Boolean,
 )
 

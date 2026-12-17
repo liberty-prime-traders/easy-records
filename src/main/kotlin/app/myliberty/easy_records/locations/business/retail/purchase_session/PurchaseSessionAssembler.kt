@@ -6,7 +6,6 @@ import app.myliberty.easy_records.locations.business.retail.location_product.api
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineResponseDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionResponseDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionSummaryDto
-import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionUiOptions
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import app.myliberty.easy_records.util.business.DateTimes
 import app.myliberty.easy_records.util.business.mappers.UserQualifier
@@ -64,7 +63,9 @@ class PurchaseSessionAssembler(
           productActive = line.locationProductId !in inactiveLocationProductIds,
         )
       },
-      uiOptions = PurchaseSessionUiOptions(
+      uiOptions = PurchaseSessionUiOptionsBuilder.build(
+        session = session,
+        inactiveLocationProductIds = inactiveLocationProductIds,
         showActiveUserWarning = showActiveUserWarning(session),
       ),
       refusedBarcodes = refusedBarcodes,

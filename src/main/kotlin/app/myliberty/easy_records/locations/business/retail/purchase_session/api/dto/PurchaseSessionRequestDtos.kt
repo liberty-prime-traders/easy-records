@@ -12,12 +12,14 @@ import java.util.UUID
 data class PurchaseSessionStartDto(
   val supplierId: UUID? = null,
   val purchaseId: UUID? = null,
+  val copyFromPurchaseId: UUID? = null,
 ) {
 
   init {
-    if ((supplierId == null) == (purchaseId == null)) {
+    val providedSources = listOfNotNull(supplierId, purchaseId, copyFromPurchaseId)
+    if (providedSources.size != 1) {
       throw LibertyGenericException(
-        "Provide exactly one of supplierId or purchaseId when starting a purchase session"
+        "Provide exactly one of supplierId, purchaseId or copyFromPurchaseId when starting a purchase session"
       )
     }
   }

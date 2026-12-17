@@ -2,6 +2,7 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session.ap
 
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionAssembler
+import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionCopier
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionLoader
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionLock
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionStore
@@ -17,6 +18,7 @@ import java.util.UUID
 class PurchaseSessionHandler(
   private val purchaseSessionStore: PurchaseSessionStore,
   private val purchaseSessionLoader: PurchaseSessionLoader,
+  private val purchaseSessionCopier: PurchaseSessionCopier,
   private val purchaseSessionAssembler: PurchaseSessionAssembler,
   private val purchaseSessionUpdateFinalizer: PurchaseSessionUpdateFinalizer,
   private val purchaseSessionValidator: PurchaseSessionValidator,
@@ -24,6 +26,11 @@ class PurchaseSessionHandler(
 ) {
 
   fun start(sessionStartDto: PurchaseSessionStartDto): PurchaseSessionResponseDto {
+    sessionStartDto.copyFromPurchaseId?.let { sourcePurchaseId ->
+      return purchaseSessionUpdateFinalizer.finalize(
+        purchaseSessionCopier.copyFromPurchase(UUID.randomUUID(), sourcePurchaseId)
+      )
+    }
     val purchaseId = sessionStartDto.purchaseId
     if (purchaseId != null) {
       return purchaseSessionLock.withLock(purchaseId) {

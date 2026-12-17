@@ -3,6 +3,7 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
+import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftSnapshotFetcher
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionStartDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.handler.PurchaseSessionHandler
 import app.myliberty.easy_records.support.WithDefaultLocationSession
@@ -42,7 +43,8 @@ class PurchaseSessionHandlerTest {
   private val assembler = PurchaseSessionAssembler(locationProductDataFetcher, userQualifier)
   private val validator = PurchaseSessionValidator(mock(LocationProductService::class.java))
   private val finalizer = PurchaseSessionUpdateFinalizer(store, assembler, validator)
-  private val handler = PurchaseSessionHandler(store, loader, assembler, finalizer, validator, lock)
+  private val copier = PurchaseSessionCopier(mock(PurchaseDraftSnapshotFetcher::class.java))
+  private val handler = PurchaseSessionHandler(store, loader, copier, assembler, finalizer, validator, lock)
 
   @Test
   fun `abandoning a session that is already gone is a no-op`() {
