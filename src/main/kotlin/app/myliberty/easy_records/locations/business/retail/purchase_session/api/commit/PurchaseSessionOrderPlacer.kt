@@ -36,12 +36,10 @@ class PurchaseSessionOrderPlacer(
       } else {
         recoveredSession.copy(sessionRef = purchaseActivityRecorder.allocateSessionRef())
       }
-      val validatedSession = purchaseSessionValidator.validatedForSave(sessionWithRef)
-      purchaseSessionValidator.guardHasLines(validatedSession.lines)
-      purchaseSessionValidator.guardPositiveUnitCosts(validatedSession.lines)
-      purchaseDraftDriftGuard.guardUnchanged(validatedSession)
-      val orderedPurchase = purchaseSessionCommitter.placeOrder(validatedSession)
-      val orderedSession = PurchaseSessionSaveResultApplier.apply(validatedSession, orderedPurchase)
+      purchaseSessionValidator.guardCanPlaceOrder(sessionWithRef)
+      purchaseDraftDriftGuard.guardUnchanged(sessionWithRef)
+      val orderedPurchase = purchaseSessionCommitter.placeOrder(sessionWithRef)
+      val orderedSession = PurchaseSessionSaveResultApplier.apply(sessionWithRef, orderedPurchase)
         .markTouched(SessionContextProvider.getUserId())
       val response = purchaseSessionAssembler.buildResponse(orderedSession)
       purchaseSessionStore.delete(sessionId)

@@ -57,6 +57,12 @@ class PurchaseSessionValidator(
     return session
   }
 
+  fun guardCanPlaceOrder(session: PurchaseSession) {
+    validatedForSave(session)
+    guardHasLines(session.lines)
+    guardPositiveUnitCosts(session.lines)
+  }
+
   fun guardAllProductsActive(session: PurchaseSession) {
     locationProductService.guardAllActive(session.lines.map { it.locationProductId })
   }
