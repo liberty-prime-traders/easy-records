@@ -3,7 +3,6 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session.ap
 import app.myliberty.easy_records.locations.business.retail.location_product.api.RefusedBarcodeDto
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
-import com.fasterxml.jackson.annotation.JsonProperty
 import java.math.BigDecimal
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -52,7 +51,6 @@ data class PurchaseSessionLineResponseDto(
   val productLabel: String,
   val productPrintLabel: String,
   val baseUnitId: UUID,
-  @get:JsonProperty("quantityOrdered")
   val userProvidedQuantityOrdered: BigDecimal,
   val unitId: UUID,
   val storageUnitsPerUserProvidedUnit: Long,

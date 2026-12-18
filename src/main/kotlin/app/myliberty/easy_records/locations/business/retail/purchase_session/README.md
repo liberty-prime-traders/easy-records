@@ -229,10 +229,11 @@ Request shapes:
 }
 ```
 
-Request line quantities use `userProvidedQuantityOrdered`. Line identities use
-the shared `SessionIdentity`, which carries exactly one of `id` (saved line) or
-`transientId` (session-only line). The response returns that full identity
-object so the client can target a line without guessing which side owns it.
+Request and response line quantities use `userProvidedQuantityOrdered` with no
+wire alias. Line identities use the shared `SessionIdentity`, which carries
+exactly one of `id` (saved line) or `transientId` (session-only line). The
+response returns that full identity object so the client can target a line
+without guessing which side owns it.
 
 ---
 
