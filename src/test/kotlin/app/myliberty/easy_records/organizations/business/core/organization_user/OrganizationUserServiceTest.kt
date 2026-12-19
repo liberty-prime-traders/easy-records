@@ -1,6 +1,6 @@
 package app.myliberty.easy_records.organizations.business.core.organization_user
 
-import app.myliberty.easy_records.organizations.business.core.organization_admin.api.OrganizationAdminService
+import app.myliberty.easy_records.organizations.business.core.organization_admin.api.OrganizationAdminDataFetcher
 import app.myliberty.easy_records.organizations.business.core.organization_user.api.OrganizationUserService
 import app.myliberty.easy_records.organizations.business.core.permission_assignment.api.OrgPermissionAssignmentService
 import app.myliberty.easy_records.organizations.business.core.role_assignment.api.OrgRoleAssignmentService
@@ -16,7 +16,7 @@ class OrganizationUserServiceTest {
 
     private val organizationUserService = OrganizationUserService(
         mock(OrganizationUserCache::class.java),
-        mock(OrganizationAdminService::class.java),
+        mock(OrganizationAdminDataFetcher::class.java),
         mock(OrganizationUserMapper::class.java),
         mock(OrgRoleAssignmentService::class.java),
         mock(OrgPermissionAssignmentService::class.java),

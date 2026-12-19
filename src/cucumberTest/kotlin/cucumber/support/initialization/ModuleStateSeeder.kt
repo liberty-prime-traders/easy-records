@@ -38,6 +38,15 @@ class ModuleStateSeeder(
   }
 
   @TransactionalOnPlatformSchema
+  fun deactivateLocationModuleAtEveryLocation(module: Module) {
+    runInTestOrganization { organization ->
+      locationService.getAllLocationDtos().forEach { location ->
+        moduleGrantService.deactivateLocationModule(organization.id, location.id, module)
+      }
+    }
+  }
+
+  @TransactionalOnPlatformSchema
   fun restoreDefaultModules() {
     runInTestOrganization { organization ->
       moduleGrantRepository.deleteAll(moduleGrantRepository.findByOrganizationIdOrderByCreatedOnDesc(organization.id))

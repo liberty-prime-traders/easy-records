@@ -11,13 +11,15 @@ data class PaymentMethodUpdateDto(
     val id: UUID? = null,
     val name: Optional<String>? = null,
     val description: Optional<String>? = null,
-    val accountCode: Optional<String>? = null
+    val accountCode: Optional<String>? = null,
+    val acceptedAtPointOfSale: Boolean? = null
 ): Serializable {
 
-    fun applyTo(existing: PaymentMethodDto): PaymentMethodDto = existing.copy(
-        name = StringUtils.useIfProvided(name, existing.name) ?: existing.name,
-        description = StringUtils.useIfProvided(description, existing.description),
-        accountCode = StringUtils.useIfProvided(accountCode, existing.accountCode)
-            ?: throw LibertyGenericException("A Payment Method must have an account")
+    fun applyTo(existingPaymentMethodDto: PaymentMethodDto): PaymentMethodDto = existingPaymentMethodDto.copy(
+        name = StringUtils.useIfProvided(name, existingPaymentMethodDto.name) ?: existingPaymentMethodDto.name,
+        description = StringUtils.useIfProvided(description, existingPaymentMethodDto.description),
+        accountCode = StringUtils.useIfProvided(accountCode, existingPaymentMethodDto.accountCode)
+            ?: throw LibertyGenericException("A Payment Method must have an account"),
+        acceptedAtPointOfSale = acceptedAtPointOfSale ?: existingPaymentMethodDto.acceptedAtPointOfSale
     )
 }

@@ -38,4 +38,10 @@ class PaymentMethodDataFetcher(
 
     fun getNamesById(): Map<UUID, String> =
         paymentMethodCache.getAllPaymentMethods().mapNotNull { it.name?.let { name -> it.id to name } }.toMap()
+
+    fun isAcceptedAtPointOfSale(id: UUID): Boolean {
+        val paymentMethod = paymentMethodCache.getAllPaymentMethods().find { it.id == id }
+            ?: throw LibertyGenericException("Payment method not found")
+        return paymentMethod.acceptedAtPointOfSale
+    }
 }

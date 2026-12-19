@@ -1,5 +1,7 @@
 package app.myliberty.easy_records.locations.business.retail.stock_adjustment.api
 
+import app.myliberty.easy_records.organizations.business.retail.stock_movement_reason.api.MovementType
+import app.myliberty.easy_records.organizations.business.retail.stock_movement_reason.api.StockDirection
 import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocationSchema
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
@@ -54,7 +56,7 @@ class StockAdjustmentService(
         fiscalPeriodService.requireOpenForDate(DateTimes.Local.Now.organization())
         locationProductService.guardAllActive(listOf(locationProductId))
         if (StockAdjustmentCategoryRules.requiresReason(stockAdjustmentCreateDto.category)) {
-            stockMovementReasonService.guardReason(direction.movementType, stockAdjustmentCreateDto.stockMovementReasonId)
+            stockMovementReasonService.guardReason(MovementType.stockAdjustmentFor(direction), stockAdjustmentCreateDto.stockMovementReasonId)
         }
 
         val storageUnitsPerUserProvidedUnit = locationProductDataFetcher.getStorageUnitsPerUserProvidedUnit(
@@ -71,10 +73,10 @@ class StockAdjustmentService(
         val productLabel = locationProductDataFetcher.findSummaryByIds(setOf(locationProductId)).getValue(locationProductId).printLabel
 
         val totalCost = when (direction) {
-            StockAdjustmentDirection.INCREASE -> applyIncrease(
+            StockDirection.INCREASE -> applyIncrease(
                 stockAdjustmentCreateDto, storageQuantity, storageUnitsPerUserProvidedUnit, referenceNumber, adjustmentDetails
             )
-            StockAdjustmentDirection.DECREASE -> stockAdjustmentStockUpdater.decreaseStock(
+            StockDirection.DECREASE -> stockAdjustmentStockUpdater.decreaseStock(
                 StockAdjustmentDecreaseStockRequest(
                     locationProductId = locationProductId,
                     productLabel = productLabel,
@@ -117,7 +119,7 @@ class StockAdjustmentService(
             StockAdjustmentReasonOption(
                 id = reason.id,
                 name = reason.name,
-                allowedDirections = StockAdjustmentDirection.entries.filter { direction -> direction.movementType in reason.movementTypes }
+                allowedDirections = StockDirection.entries.filter { direction -> MovementType.stockAdjustmentFor(direction) in reason.movementTypes }
             )
         }.filter { reasonOption -> reasonOption.allowedDirections.isNotEmpty() }
         return StockAdjustmentCategory.entries.map { category ->

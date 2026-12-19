@@ -19,6 +19,7 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSes
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionUpdateFinalizer
 import app.myliberty.easy_records.locations.business.retail.sale_session.SaleSessionValidator
 import app.myliberty.easy_records.organizations.business.core.payment_method.api.PaymentMethodDataFetcher
+import app.myliberty.easy_records.support.anyNonNull
 import app.myliberty.easy_records.support.WithDefaultLocationSession
 import app.myliberty.easy_records.util.business.PositiveMoney
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -67,6 +68,7 @@ class SaleSessionPaymentHandlerActivityTest {
     private val paymentMethodId = UUID.randomUUID()
     private val paymentMethodDataFetcher = mock(PaymentMethodDataFetcher::class.java).also {
         `when`(it.getNamesById()).thenReturn(mapOf(paymentMethodId to "Cash"))
+        `when`(it.isAcceptedAtPointOfSale(anyNonNull(UUID::class.java))).thenReturn(true)
     }
     private val salePaymentIntentService = mock(SalePaymentIntentService::class.java)
     private val savedSaleId = UUID.randomUUID()
@@ -90,6 +92,7 @@ class SaleSessionPaymentHandlerActivityTest {
             sessionPaymentActivityRecorder = sessionPaymentActivityRecorder,
             stagedPaymentPoster = stagedPaymentPoster,
             saleSessionUpdateFinalizer = mock(SaleSessionUpdateFinalizer::class.java),
+            paymentMethodDataFetcher = paymentMethodDataFetcher,
         ),
         sessionPaymentRemover = SessionPaymentRemover(
             salePaymentService = salePaymentService,

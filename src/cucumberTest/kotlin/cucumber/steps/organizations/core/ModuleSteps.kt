@@ -10,4 +10,9 @@ class ModuleSteps(private val moduleStateSeeder: ModuleStateSeeder) {
   fun activateOrganizationModule(moduleName: String) {
     moduleStateSeeder.activateOrganizationModule(Module.valueOf(moduleName))
   }
+
+  @Given("the location module {word} is inactive at every location")
+  fun deactivateLocationModuleAtEveryLocation(moduleName: String) {
+    moduleStateSeeder.deactivateLocationModuleAtEveryLocation(Module.valueOf(moduleName))
+  }
 }

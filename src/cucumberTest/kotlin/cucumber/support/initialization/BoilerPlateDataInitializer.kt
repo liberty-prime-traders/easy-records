@@ -47,6 +47,7 @@ class BoilerPlateDataInitializer(
   private val sysUserService: SysUserService,
   private val platformRoleAssignmentService: PlatformRoleAssignmentService,
   private val organizationMembershipSeeder: OrganizationMembershipSeeder,
+  private val locationMembershipSeeder: LocationMembershipSeeder,
   private val organizationAdminSeeder: OrganizationAdminSeeder
 ) {
 
@@ -76,7 +77,7 @@ class BoilerPlateDataInitializer(
       existingOrganization.find { it.subdomain == SUBDOMAIN }?.let { organization ->
         injectContext.persist(PersistentKey.ORGANIZATION, organization.id)
         SessionContextProvider.initOrganization(organization)
-        locationCache.getAllLocations().firstOrNull()?.let { location ->
+        locationCache.getAllLocations().minByOrNull { location -> location.createdOn }?.let { location ->
           injectContext.persist(PersistentKey.LOCATION, location.id)
         }
         SessionContextProvider.clear()
@@ -92,16 +93,41 @@ class BoilerPlateDataInitializer(
     val organization: OrganizationDto = checkNotNull(
       organizationCache.getAllOrganizations().find { it.subdomain == SUBDOMAIN }
     ) { "Test organization was not created" }
-    val userIds = listOfNotNull(TestUserRegistry.platformAdminUserId, TestUserRegistry.organizationUserId)
     ServiceAccountContext.runWithServiceAccount<Unit>(ServiceAccount.RECORD_INITIALIZER) {
       SessionContextProvider.initOrganization(organization)
       try {
-        userIds.forEach { userId -> organizationMembershipSeeder.ensureMember(userId) }
+        defaultUserIds().forEach { userId -> organizationMembershipSeeder.ensureMember(userId) }
+      } finally {
+        SessionContextProvider.clear()
+      }
+    }
+    ensureLocationMembers(injectContext.get(PersistentKey.LOCATION), defaultUserIds())
+  }
+
+  // The reset truncates location_user in every location schema, so a location a scenario reuses has no members until
+  // they are re-added; the membership check then answers 403 to every request sent at that location.
+  fun ensureDefaultLocationMembers(locationId: UUID) = ensureLocationMembers(locationId, defaultUserIds())
+
+  fun ensureLocationMembers(locationId: UUID, userIds: List<UUID>) {
+    val organization: OrganizationDto = checkNotNull(
+      organizationCache.getAllOrganizations().find { it.subdomain == SUBDOMAIN }
+    ) { "Test organization was not created" }
+    ServiceAccountContext.runWithServiceAccount<Unit>(ServiceAccount.RECORD_INITIALIZER) {
+      SessionContextProvider.initOrganization(organization)
+      try {
+        val location = checkNotNull(locationCache.getAllLocations().find { it.id == locationId }) {
+          "No location with id $locationId"
+        }
+        SessionContextProvider.initLocation(location)
+        userIds.forEach { userId -> locationMembershipSeeder.ensureMember(userId) }
       } finally {
         SessionContextProvider.clear()
       }
     }
   }
+
+  private fun defaultUserIds(): List<UUID> =
+    listOfNotNull(TestUserRegistry.platformAdminUserId, TestUserRegistry.organizationUserId)
 
   // The admin table is protected from the reset and holds the founder recorded at organization creation. Features that
   // add or end other admin records carry @changes-organization-admins and call this after each scenario.

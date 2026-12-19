@@ -67,6 +67,7 @@ sealed interface SaleFailureCode : HasCode {
         SALE_ID_REQUIRED("PAY12"),
         DUPLICATE_VOID_SELECTION("PAY13"),
         VOID_PAYMENT_MISSING("PAY14"),
+        PAYMENT_METHOD_NOT_ACCEPTED_AT_POINT_OF_SALE("PAY15"),
     }
 
     enum class PaymentIntent(override val code: String) : SaleFailureCode {

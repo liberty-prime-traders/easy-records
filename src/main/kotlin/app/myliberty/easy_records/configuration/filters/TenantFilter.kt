@@ -21,19 +21,25 @@ class TenantFilter(
 ): OncePerRequestFilter() {
 
     override fun doFilterInternal(httpServletRequest: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
-        initializeSessionSchemaNames(httpServletRequest)
-        refreshEffectiveRoles()
-        SessionContextProvider.getSession().tenantFilterIsComplete = true
         try {
+            if (!initializeSessionSchemaNames(httpServletRequest)) {
+                val forbiddenMessage = "Not an active member of the requested organization or location"
+                response.sendError(HttpServletResponse.SC_FORBIDDEN, forbiddenMessage)
+                return
+            }
+            refreshEffectiveRoles()
+            SessionContextProvider.getSession().tenantFilterIsComplete = true
             chain.doFilter(httpServletRequest, response)
         } finally {
             SessionContextProvider.clear()
         }
     }
 
-    private fun initializeSessionSchemaNames(httpServletRequest: HttpServletRequest) {
-        organizationSchemaInitializer.initialize(httpServletRequest)
-        locationSchemaInitializer.initialize(httpServletRequest)
+    private fun initializeSessionSchemaNames(httpServletRequest: HttpServletRequest): Boolean {
+        if (!organizationSchemaInitializer.initialize(httpServletRequest)) {
+            return false
+        }
+        return locationSchemaInitializer.initialize(httpServletRequest)
     }
 
     // Recomputes the effective role set now that org/location context (if any) is known, and

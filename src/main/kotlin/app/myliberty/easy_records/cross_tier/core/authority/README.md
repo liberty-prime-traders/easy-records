@@ -138,6 +138,17 @@ themselves — a row existing *at all* means the grant is currently
 active; `@Audited` (Envers, `_aud` tables) is the history/audit view
 for what used to be granted, not a status flag on the live table.
 
+`terminateOrganizationUsers` rejects any user who is an active organization admin, so an admin's
+membership can only end after their admin record is ended first. Admin status is a separate row and
+is not cascaded from membership.
+
+Organization and location access is enforced at schema initialization, not per endpoint: `TenantFilter` rejects a
+request (403) whose `X-ORGANIZATION-ID` names an organization where the authenticated user has no active
+membership, or whose `X-LOCATION-ID` names a location (unknown or not) where the user has no active location
+membership. Organization admins must hold an active organization membership too; an admin record alone grants
+no access. Endpoints are not yet annotated with membership `@PreAuthorize` checks; that is deliberately deferred
+until permissions are mature.
+
 **Why this doesn't create a circular dependency**: it would be natural
 to expect `Org/LocationRoleAssignmentService` to depend on
 `Organization/LocationUserService` (to resolve the membership id

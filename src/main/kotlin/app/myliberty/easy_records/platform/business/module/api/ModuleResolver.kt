@@ -33,6 +33,9 @@ class ModuleResolver(
     fun locationModules(organizationId: UUID, locationId: UUID): Set<Module> =
         activeGrants(organizationId).filter { it.locationId == locationId }.map { it.module }.toSet()
 
+    fun heldAtAnyLocation(organizationId: UUID): Set<Module> =
+        activeGrants(organizationId).filter { it.locationId != null }.map { it.module }.toSet()
+
     fun organizationHolds(module: Module): Boolean =
         module in organizationModules(SessionContextProvider.getOrganizationId())
 

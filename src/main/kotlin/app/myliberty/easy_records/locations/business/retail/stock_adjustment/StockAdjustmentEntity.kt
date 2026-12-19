@@ -6,7 +6,7 @@ import jakarta.persistence.Entity
 import jakarta.persistence.Table
 import app.myliberty.easy_records.locations.business.retail.stock.api.StockAdjustmentCategory
 import app.myliberty.easy_records.locations.business.retail.stock.api.StockAdjustmentCategoryConverter
-import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentDirection
+import app.myliberty.easy_records.organizations.business.retail.stock_movement_reason.api.StockDirection
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentDirectionConverter
 import app.myliberty.easy_records.util.annotations.HasReference
 import app.myliberty.easy_records.util.model.ImmutableEntity
@@ -29,7 +29,7 @@ class StockAdjustmentEntity(
 
     @Column(name = "direction", nullable = false, updatable = false, length = 5)
     @Convert(converter = StockAdjustmentDirectionConverter::class)
-    var direction: StockAdjustmentDirection,
+    var direction: StockDirection,
 
     @Column(name = "user_provided_quantity", nullable = false, updatable = false, precision = 19, scale = 4)
     var userProvidedQuantity: BigDecimal,

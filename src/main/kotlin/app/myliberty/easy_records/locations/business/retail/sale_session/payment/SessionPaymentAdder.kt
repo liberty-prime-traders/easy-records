@@ -15,6 +15,7 @@ import app.myliberty.easy_records.locations.business.retail.sale_session.api.mod
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionPaymentAddDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.dto.SaleSessionResponseDto
 import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
+import app.myliberty.easy_records.organizations.business.core.payment_method.api.PaymentMethodDataFetcher
 import org.springframework.stereotype.Component
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -27,14 +28,27 @@ class SessionPaymentAdder(
     private val sessionPaymentActivityRecorder: SessionPaymentActivityRecorder,
     private val stagedPaymentPoster: StagedPaymentPoster,
     private val saleSessionUpdateFinalizer: SaleSessionUpdateFinalizer,
+    private val paymentMethodDataFetcher: PaymentMethodDataFetcher,
 ) {
 
-    fun add(saleSession: SaleSession, paymentAddDto: SaleSessionPaymentAddDto): SaleSessionResponseDto =
-        if (saleSession.originalStatus == SaleStatus.CONFIRMED) {
+    fun add(saleSession: SaleSession, paymentAddDto: SaleSessionPaymentAddDto): SaleSessionResponseDto {
+        requireAcceptedAtPointOfSale(paymentAddDto.paymentMethodId)
+        return if (saleSession.originalStatus == SaleStatus.CONFIRMED) {
             addToConfirmedSale(saleSession, paymentAddDto)
         } else {
             addToDraft(saleSession, paymentAddDto)
         }
+    }
+
+    private fun requireAcceptedAtPointOfSale(paymentMethodId: UUID) {
+        if (!paymentMethodDataFetcher.isAcceptedAtPointOfSale(paymentMethodId)) {
+            val paymentMethodName = paymentMethodDataFetcher.getNamesById().getValue(paymentMethodId)
+            throw SaleFailure(
+                SaleFailureCode.Payment.PAYMENT_METHOD_NOT_ACCEPTED_AT_POINT_OF_SALE,
+                "$paymentMethodName is not accepted at Point of Sale"
+            )
+        }
+    }
 
     private fun addToConfirmedSale(
         saleSession: SaleSession,
