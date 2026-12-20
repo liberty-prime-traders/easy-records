@@ -15,6 +15,7 @@ import app.myliberty.easy_records.util.model.TableNames
 import org.hibernate.envers.Audited
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.util.UUID
 
 @Audited
 @Entity
@@ -38,6 +39,9 @@ class StockCountEntity(
 
     @Column(name = "started_on")
     var startedOn: OffsetDateTime? = null,
+
+    @Column(name = "started_by_id")
+    var startedById: UUID? = null,
 
     @Column(name = "reviewed_on")
     var reviewedOn: OffsetDateTime? = null,

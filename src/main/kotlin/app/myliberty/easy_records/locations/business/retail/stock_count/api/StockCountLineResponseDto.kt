@@ -12,5 +12,7 @@ data class StockCountLineResponseDto(
     val storageUnitsPerUserProvidedUnit: Long?,
     val storageCountedQuantity: BigDecimal?,
     val reasons: List<StockCountLineReasonResponseDto>,
-    val decision: StockCountUncountedDecision?
+    val decision: StockCountUncountedDecision?,
+    val fifoUnitCost: BigDecimal?,
+    val fifoValueChange: BigDecimal?
 )

@@ -13,10 +13,14 @@ data class StockCountResponseDto(
     val blind: Boolean,
     val countType: StockCountType?,
     val startedOn: OffsetDateTime?,
+    val startedBy: String?,
     val reviewedOn: OffsetDateTime?,
     val closedOn: OffsetDateTime?,
     val lineCount: Int,
     val countedLineCount: Int,
+    val uncountedZeroStockLineCount: Int,
+    val uncountedHasStockLineCount: Int,
     val varianceStorageQuantity: BigDecimal?,
+    val varianceLineCount: Int?,
     val lines: List<StockCountLineResponseDto>
 )

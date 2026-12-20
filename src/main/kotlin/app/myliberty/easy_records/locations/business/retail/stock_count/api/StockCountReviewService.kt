@@ -93,6 +93,19 @@ class StockCountReviewService(
         return stockCountService.toResponse(stockCount)
     }
 
+    fun deleteReasonSplit(stockCountId: UUID, stockCountLineId: UUID, reasonId: UUID): StockCountResponseDto {
+        val stockCount = getReviewCount(stockCountId)
+        getLine(stockCount, stockCountLineId)
+        val reason = stockCountLineReasonRepository.findById(reasonId)
+            .orElseThrow { LibertyGenericException("Stock count line reason $reasonId not found") }
+        if (reason.stockCountLineId != stockCountLineId) {
+            throw LibertyGenericException("Stock count line reason does not belong to the line")
+        }
+        stockCountLineSurplusCostRepository.deleteById(reasonId)
+        stockCountLineReasonRepository.delete(reason)
+        return stockCountService.toResponse(stockCount)
+    }
+
     fun saveSurplusCost(
         stockCountId: UUID,
         stockCountLineId: UUID,

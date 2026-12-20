@@ -21,6 +21,7 @@ import app.myliberty.easy_records.util.paging.PageRequest
 import app.myliberty.easy_records.util.paging.PageResponse
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
@@ -42,6 +43,12 @@ class StockCountEndpoint(
     @PostMapping
     fun create(@RequestBody dto: StockCountCreateDto): StockCountResponseDto =
         stockCountService.create(dto)
+
+    @PutMapping("{stockCountId}")
+    fun updateDraft(
+        @PathVariable stockCountId: UUID,
+        @RequestBody dto: StockCountCreateDto
+    ): StockCountResponseDto = stockCountService.updateDraft(stockCountId, dto)
 
     @PostMapping("{stockCountId}/start")
     fun start(@PathVariable stockCountId: UUID): StockCountResponseDto =
@@ -101,6 +108,14 @@ class StockCountEndpoint(
         @PathVariable stockCountLineId: UUID,
         @RequestBody dto: StockCountLineReasonSplitDto
     ): StockCountResponseDto = stockCountReviewService.addReasonSplit(stockCountId, stockCountLineId, dto)
+
+    @DeleteMapping("{stockCountId}/lines/{stockCountLineId}/reasons/{reasonId}")
+    @PreAuthorize("hasAuthority('${EsrPermissionNames.REVIEW_STOCK_COUNT}')")
+    fun deleteReasonSplit(
+        @PathVariable stockCountId: UUID,
+        @PathVariable stockCountLineId: UUID,
+        @PathVariable reasonId: UUID
+    ): StockCountResponseDto = stockCountReviewService.deleteReasonSplit(stockCountId, stockCountLineId, reasonId)
 
     @PutMapping("{stockCountId}/lines/{stockCountLineId}/reasons/{reasonId}/surplus-cost")
     @PreAuthorize("hasAuthority('${EsrPermissionNames.REVIEW_STOCK_COUNT}')")

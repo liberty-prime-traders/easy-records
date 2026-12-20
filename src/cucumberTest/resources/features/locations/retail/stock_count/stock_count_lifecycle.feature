@@ -4,7 +4,6 @@ Feature: Counting, reviewing and posting a stock count
   I want to count stock, have the variances reviewed and post the approved count
   So that the stock on hand matches what is physically on the shelf
 
-  # Milk has 10 on hand from opening stock, so every count expects 10.
   Background:
     Given the location user "org-user@test.local" has the location role "MANAGE_STOCK_COUNTS"
     And a category named "Grocery" exists
@@ -26,6 +25,15 @@ Feature: Counting, reviewing and posting a stock count
       {"status": "DRAFT", "blind": true, "lineCount": 0}
       """
     And I remember the response field "id" as "stockCountId"
+    When I PUT to /secured/stock-counts/{{stockCountId}} with payload:
+      """json
+      {"countDate": "{{today}}", "blind": false}
+      """
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {"status": "DRAFT", "blind": false}
+      """
     When I POST to /secured/stock-counts/{{stockCountId}}/start
     Then the response status should be 200
     And response contains details:
@@ -45,7 +53,7 @@ Feature: Counting, reviewing and posting a stock count
     Then the response status should be 200
     And response contains details:
       """json
-      {"status": "OPEN", "varianceStorageQuantity": null, "lines": [{"expectedStorageQuantity": null, "reasons": [], "decision": null}]}
+      {"status": "OPEN", "varianceStorageQuantity": null, "varianceLineCount": null, "lines": [{"expectedStorageQuantity": null, "reasons": [], "decision": null}]}
       """
     And I remember the response field "lines[0].id" as "milkLineId"
     When I PUT to /secured/stock-counts/{{stockCountId}}/lines/{{milkLineId}} with payload:
@@ -57,7 +65,7 @@ Feature: Counting, reviewing and posting a stock count
     Then the response status should be 200
     And response contains details:
       """json
-      {"status": "REVIEW", "varianceStorageQuantity": -2, "lines": [{"expectedStorageQuantity": 10, "storageCountedQuantity": 8}]}
+      {"status": "REVIEW", "varianceStorageQuantity": -2, "varianceLineCount": 1, "startedBy": "Fake Organization User", "lines": [{"expectedStorageQuantity": 10, "storageCountedQuantity": 8}]}
       """
 
   Scenario: A shrinkage is only approved once its reasons add up, then reduces stock and closes the count
@@ -92,6 +100,18 @@ Feature: Counting, reviewing and posting a stock count
       """json
       {"lines": [{"reasons": [{"stockMovementReasonId": "{{spoiledReasonId}}", "storageQuantity": 2, "surplusCost": null}]}]}
       """
+    And I remember the response field "lines[0].reasons[0].id" as "spoiledSplitId"
+    When I DELETE to /secured/stock-counts/{{stockCountId}}/lines/{{milkLineId}}/reasons/{{spoiledSplitId}}
+    Then the response status should be 200
+    And response contains details:
+      """json
+      {"lines": [{"reasons": []}]}
+      """
+    When I POST to /secured/stock-counts/{{stockCountId}}/lines/{{milkLineId}}/reasons with payload:
+      """json
+      {"stockMovementReasonId": "{{spoiledReasonId}}", "userProvidedQuantity": 2, "unitId": "{{unitValue}}", "storageUnitsPerUserProvidedUnit": 1, "storageQuantity": 2}
+      """
+    Then the response status should be 200
     When I POST to /secured/stock-counts/{{stockCountId}}/approve with payload:
       """json
       {"countType": "FULL"}
