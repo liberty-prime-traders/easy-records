@@ -30,7 +30,7 @@ present the values as legal categories.
   status is refused. The row before it takes over the deleted row's `endDate`, so no gap opens and, when the deleted row was the open
   one, the earlier row becomes the open default again. The delete flushes before that update because the open-row unique index
   would otherwise see two open rows. The row is audited like any other (`_aud` records a delete revision). `DELETE
-  secured/org-tax-type-default-categories/{id}` returns the row it re-extended (empty when none preceded it); the UI drops the deleted id itself.
+  secured/org-tax-type-default-categories/{id}` returns the row it re-extended (empty when none preceded it); the UI applies the returned row and removes the deleted id.
 - `OrgTaxTypeDefaultCategoryReferenceCounter` counts current or future default rows per category row (kind DEFAULT).
 - `OrgTaxTypeDefaultCategoryBackfillService.backfillMissingDefaults` is the short-lived admin data fix that first syncs the org's category rows with the definition's supported set, then gives existing org tax types a default row starting today. It skips transaction-level tax types.
 - Endpoint: `secured/org-tax-type-default-categories`. `GET all` returns every row in the organization's schema; `POST`
