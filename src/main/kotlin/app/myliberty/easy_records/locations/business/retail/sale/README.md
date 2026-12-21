@@ -634,7 +634,7 @@ calls `saleUpdater.updatePaymentStatus` itself with the returned status.
 
 General project rules (Insert flow, `Optional<T>?` partial-update
 convention, no `@MappingTarget`, entity rules) live in
-`.claude/instructions.md`. Sale-package specifics only:
+`esrc-architecture` and `esrc-db`. Sale-package specifics only:
 
 - Entity helpers in this package: `SaleEntity.receivableTotal()`,
   `SaleEntity.taxableAmount()`, `SaleEntity.displaySubtotal()`,
@@ -672,7 +672,7 @@ reversal across two accounts. `SalePaymentHandlerForKafka.publish` and
 
 General Kafka processor rules (`shouldProcess` idempotency check backed by
 a unique DB constraint on the natural key, re-entrancy, transactional
-boundaries) live in `.claude/instructions.md` under KAFKA. The
+boundaries) live in `esrc-kafka`. The
 sale-package implementation of those rules is:
 
 - Every Kafka publisher in this package also implements

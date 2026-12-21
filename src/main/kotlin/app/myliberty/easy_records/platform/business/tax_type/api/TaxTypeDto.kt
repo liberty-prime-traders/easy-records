@@ -15,4 +15,7 @@ data class TaxTypeDto(
     val taxApplicationLevel: TaxApplicationLevel,
     val taxTriggers: Set<TaxTrigger>,
     val code: TaxTypeCode
-)
+) {
+
+    fun supportedTaxCategories(): Set<TaxCategory> = TaxTypeDefinitions.supportedCategoriesOf(code, taxApplicationLevel)
+}

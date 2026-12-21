@@ -6,7 +6,9 @@ import app.myliberty.easy_records.organizations.business.core.account.api.Accoun
 import app.myliberty.easy_records.organizations.business.core.account.api.RecordingAccountService
 import app.myliberty.easy_records.organizations.business.core.account.api.SystemAccount
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.*
 
@@ -29,15 +31,36 @@ class AccountSelectionServiceTest {
     }
 
     @Test
-    fun `requireSelectable refuses unknown and inactive accounts before consulting the rule`() {
-        `when`(accountDataFetcher.getFreshSelectionCandidates()).thenReturn(candidatesOf(activeAccounts = false))
+    fun `requireSelectable refuses an unknown account and names it`() {
+        `when`(accountDataFetcher.getFreshSelectionCandidates()).thenReturn(candidatesOf(activeAccounts = true))
 
-        assertThrows(LibertyGenericException::class.java) {
+        val refusal = assertThrows(LibertyGenericException::class.java) {
             accountSelectionService.requireSelectable(AccountSelectionRule.EXPENSE_TYPE, "999.999")
         }
-        assertThrows(LibertyGenericException::class.java) {
+
+        assertEquals("Expense account not found: 999.999", refusal.message)
+    }
+
+    @Test
+    fun `requireSelectable refuses an inactive account before consulting the rule`() {
+        `when`(accountDataFetcher.getFreshSelectionCandidates()).thenReturn(candidatesOf(activeAccounts = false))
+
+        val refusal = assertThrows(LibertyGenericException::class.java) {
             accountSelectionService.requireSelectable(AccountSelectionRule.EXPENSE_TYPE, SystemAccount.RENT_EXPENSE.code)
         }
+
+        assertTrue(refusal.message.startsWith("Expense account is inactive: "))
+    }
+
+    @Test
+    fun `requireSelectable refuses an active account the rule rejects with the rule's reason`() {
+        `when`(accountDataFetcher.getFreshSelectionCandidates()).thenReturn(candidatesOf(activeAccounts = true))
+
+        val refusal = assertThrows(LibertyGenericException::class.java) {
+            accountSelectionService.requireSelectable(AccountSelectionRule.EXPENSE_TYPE, SystemAccount.CASH.code)
+        }
+
+        assertTrue(refusal.message.endsWith("is not an expense account"))
     }
 
     private fun candidatesOf(activeAccounts: Boolean): List<AccountSelectionCandidate> =

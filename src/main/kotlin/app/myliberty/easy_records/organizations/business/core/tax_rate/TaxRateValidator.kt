@@ -26,9 +26,7 @@ class TaxRateValidator(
         validateName(dto.name)
         validateDates(dto.startDate, dto.endDate)
         validateBillingAndInclusionAreNotBothTrue(dto.taxIsBilledToCustomerSeparately, dto.taxIsIncludedInTaxableAmount)
-        val parent = orgJurisdictionTaxTypeFetcher.getAllDtos()
-            .firstOrNull { it.id == dto.orgJurisdictionTaxTypeId }
-            ?: throw LibertyGenericException("Org jurisdiction tax type not found")
+        val parent = orgJurisdictionTaxTypeFetcher.getDto(dto.orgJurisdictionTaxTypeId)
         if (parent.status != OrgJurisdictionTaxTypeStatus.ACTIVE)
             throw LibertyGenericException("Cannot create a rate for an inactive Tax Type")
         validateRateValue(parent.jurisdictionTaxTypeId, dto.ratePercentage, dto.rateFlatAmount?.toBigDecimal())
@@ -92,7 +90,7 @@ class TaxRateValidator(
         }
 
     private fun getTaxApplicationLevel(orgJurisdictionTaxTypeId: UUID): TaxApplicationLevel {
-        val parent = orgJurisdictionTaxTypeFetcher.getAllDtos().first { it.id == orgJurisdictionTaxTypeId }
+        val parent = orgJurisdictionTaxTypeFetcher.getDto(orgJurisdictionTaxTypeId)
         return jurisdictionTaxTypeFetcher.getTaxApplicationLevel(parent.jurisdictionTaxTypeId)
     }
 

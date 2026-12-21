@@ -69,4 +69,4 @@ touched. Fix the type or the call, never suppress the warning.
 
 ## Source of truth
 
-Full standards: `.claude/instructions.md`
+Full standards: `esrc-conventions`

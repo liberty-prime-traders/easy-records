@@ -1,0 +1,21 @@
+databaseChangeLog:
+  - changeSet:
+      id: add-fk-org-tax-type-category-org-jurisdiction-tax-type-id
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - foreignKeyConstraintExists:
+                foreignKeyName: fk_org_tax_type_category_org_jurisdiction_tax_type_id
+      changes:
+        - addForeignKeyConstraint:
+            baseTableName: org_tax_type_category
+            baseColumnNames: org_jurisdiction_tax_type_id
+            referencedTableName: org_jurisdiction_tax_type
+            referencedColumnNames: id
+            constraintName: fk_org_tax_type_category_org_jurisdiction_tax_type_id
+      rollback:
+        - dropForeignKeyConstraint:
+            baseTableName: org_tax_type_category
+            constraintName: fk_org_tax_type_category_org_jurisdiction_tax_type_id

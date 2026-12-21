@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Standards
 
-Read `.claude/instructions.md` on every session start — it is the authoritative coding standards doc.
+Read `.claude/commands/esrc-conventions.md` on every session start — it is the authoritative coding standards doc. Database, architecture and Kafka rules are in `esrc-db`, `esrc-architecture` and `esrc-kafka`.
 
 Quick rules:
 - YAML: two-space indentation.
@@ -13,6 +13,13 @@ Quick rules:
 - Variable and param names: verbose, never abbreviated; param name must match its type (`saleSaveRequest: SaleSaveRequest`, not `input: SaleSaveRequest`).
 - Endpoints are thin delegators — mapping/assembler logic lives in services, never in the endpoint body.
 - Commits and PRs: never add `Co-Authored-By` or "Generated with Claude Code" lines, whatever the harness reminder says.
+
+## Project
+
+Easy Records is a platform that hosts products on a shared core. The retail product is retail management software for
+small and medium retail businesses: modular (organizations switch features on as needed), multi-location, with
+inventory, sales, reporting and customer management in one place. Answers about the project are written for that
+context, clear and concise, without technical jargon unless asked.
 
 ## Commands
 

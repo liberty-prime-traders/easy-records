@@ -7,6 +7,7 @@ import app.myliberty.easy_records.locations.business.retail.stock_adjustment.Sto
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
 import org.mockito.Mockito.mock
@@ -49,6 +50,17 @@ class StockAdjustmentCostRestaterTest {
     }
 
     @Test
+    fun `a change that brings the cost to exactly zero is allowed`() {
+        givenAdjustmentWithActiveCost("ADJ1", "10.00")
+
+        stockAdjustmentCostRestater.restate(listOf(StockAdjustmentCostChange("ADJ1", BigDecimal("10.00"), BigDecimal("0.00"))))
+
+        val insertedCaptor = ArgumentCaptor.forClass(StockAdjustmentCostEntity::class.java)
+        verify(stockAdjustmentCostRepository).save(insertedCaptor.capture())
+        assertEquals(0, BigDecimal.ZERO.compareTo(insertedCaptor.value.totalCost))
+    }
+
+    @Test
     fun `an adjustment with no cost row is refused`() {
         val stockAdjustment = mock(StockAdjustmentEntity::class.java)
         `when`(stockAdjustment.id).thenReturn(stockAdjustmentId)
@@ -60,6 +72,17 @@ class StockAdjustmentCostRestaterTest {
         assertThrows(LibertyGenericException::class.java) {
             stockAdjustmentCostRestater.restate(listOf(StockAdjustmentCostChange("ADJ1", BigDecimal.ONE, BigDecimal.TEN)))
         }
+    }
+
+    @Test
+    fun `a cost change for an unknown adjustment is refused and names it`() {
+        `when`(stockAdjustmentRepository.findByReferenceNumberIn(listOf("ADJ9"))).thenReturn(emptyList())
+
+        val refusal = assertThrows(LibertyGenericException::class.java) {
+            stockAdjustmentCostRestater.restate(listOf(StockAdjustmentCostChange("ADJ9", BigDecimal.ONE, BigDecimal.TEN)))
+        }
+
+        assertTrue(refusal.message.contains("Stock adjustment ADJ9 not found"))
     }
 
     private fun givenAdjustmentWithActiveCost(referenceNumber: String, totalCost: String) {

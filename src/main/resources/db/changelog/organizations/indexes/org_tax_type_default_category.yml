@@ -1,0 +1,60 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-index-org-tax-type-default-category-type-start-date
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            indexExists:
+              indexName: idx_org_tax_type_default_category_type_start_date
+      changes:
+        - createIndex:
+            indexName: idx_org_tax_type_default_category_type_start_date
+            tableName: org_tax_type_default_category
+            columns:
+              - column:
+                  name: org_jurisdiction_tax_type_id
+              - column:
+                  name: start_date
+      rollback:
+        - dropIndex:
+            indexName: idx_org_tax_type_default_category_type_start_date
+            tableName: org_tax_type_default_category
+
+  - changeSet:
+      id: create-unique-index-org-tax-type-default-category-open-default
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            indexExists:
+              indexName: uq_org_tax_type_default_category_open_default
+      changes:
+        - sql:
+            sql: CREATE UNIQUE INDEX uq_org_tax_type_default_category_open_default ON org_tax_type_default_category (org_jurisdiction_tax_type_id) WHERE end_date IS NULL
+      rollback:
+        - sql:
+            sql: DROP INDEX IF EXISTS uq_org_tax_type_default_category_open_default
+
+  - changeSet:
+      id: create-index-org-tax-type-default-category-org-tax-type-category-id
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            indexExists:
+              indexName: idx_org_tax_type_default_category_org_tax_type_category_id
+      changes:
+        - createIndex:
+            indexName: idx_org_tax_type_default_category_org_tax_type_category_id
+            tableName: org_tax_type_default_category
+            columns:
+              - column:
+                  name: org_tax_type_category_id
+      rollback:
+        - dropIndex:
+            indexName: idx_org_tax_type_default_category_org_tax_type_category_id
+            tableName: org_tax_type_default_category

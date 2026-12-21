@@ -1,8 +1,11 @@
-package app.myliberty.easy_records.organizations.business.core.account.api
+package app.myliberty.easy_records.organizations.business.core.account_selection.api
 
 import app.myliberty.easy_records.organizations.business.core.account.AccountDto
-import app.myliberty.easy_records.organizations.business.core.account_selection.api.AccountSelectionRule
-import app.myliberty.easy_records.organizations.business.core.account_selection.api.AccountSelectionService
+import app.myliberty.easy_records.organizations.business.core.account.api.AccountDataFetcher
+import app.myliberty.easy_records.organizations.business.core.account.api.AccountSelectionCandidate
+import app.myliberty.easy_records.organizations.business.core.account.api.AccountStructureLock
+import app.myliberty.easy_records.organizations.business.core.account.api.AccountType
+import app.myliberty.easy_records.organizations.business.core.account.api.SystemAccount
 import app.myliberty.easy_records.util.ui_models.TreeNode
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -40,14 +43,14 @@ class AccountSelectionRuleTest {
     }
 
     @Test
-    fun `tax accounts accept children of their system parent and org-defined accounts of the right type`() {
+    fun `tax accounts accept only children of their system parent, system or org-defined`() {
         val payableChild = accountDto("002.002.001", AccountType.LIABILITY, SystemAccount.TAX_PAYABLE.code)
         val orgRootLiability = accountDto("002.004", AccountType.LIABILITY, null)
         val recoverableChild = accountDto("001.001.004.001", AccountType.ASSET, SystemAccount.TAX_RECOVERABLE.code)
         val candidates = candidatesOf(payableChild, orgRootLiability, recoverableChild)
 
         assertSelectable(AccountSelectionRule.TAX_PAYABLE, candidates, payableChild.code)
-        assertSelectable(AccountSelectionRule.TAX_PAYABLE, candidates, orgRootLiability.code)
+        assertRejected(AccountSelectionRule.TAX_PAYABLE, candidates, orgRootLiability.code)
         assertSelectable(AccountSelectionRule.TAX_RECOVERABLE, candidates, recoverableChild.code)
     }
 
@@ -84,15 +87,17 @@ class AccountSelectionRuleTest {
         val orgBankChild = accountDto("001.003.001", AccountType.ASSET, orgBank.code)
         val orgLiability = accountDto("002.004", AccountType.LIABILITY, null)
         val orgLiabilityChild = accountDto("002.004.001", AccountType.LIABILITY, orgLiability.code)
+        val payableLeaf = accountDto("002.002.001", AccountType.LIABILITY, SystemAccount.TAX_PAYABLE.code)
         val orgExpense = accountDto("005.100", AccountType.EXPENSE, null)
         val orgExpenseChild = accountDto("005.100.001", AccountType.EXPENSE, orgExpense.code)
-        val candidates = candidatesOf(orgBank, orgBankChild, orgLiability, orgLiabilityChild, orgExpense, orgExpenseChild)
+        val candidates = candidatesOf(orgBank, orgBankChild, orgLiability, orgLiabilityChild, payableLeaf, orgExpense, orgExpenseChild)
 
         assertRejected(AccountSelectionRule.PAYMENT_METHOD, candidates, orgBank.code)
         assertRejected(AccountSelectionRule.TAX_RECOVERABLE, candidates, orgBank.code)
         assertRejected(AccountSelectionRule.TAX_PAYABLE, candidates, orgLiability.code)
         assertRejected(AccountSelectionRule.EXPENSE_TYPE, candidates, orgExpense.code)
-        assertSelectable(AccountSelectionRule.TAX_PAYABLE, candidates, orgLiabilityChild.code)
+        assertRejected(AccountSelectionRule.TAX_PAYABLE, candidates, orgLiabilityChild.code)
+        assertSelectable(AccountSelectionRule.TAX_PAYABLE, candidates, payableLeaf.code)
         assertSelectable(AccountSelectionRule.EXPENSE_TYPE, candidates, orgExpenseChild.code)
     }
 

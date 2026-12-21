@@ -82,13 +82,6 @@ class TaxRateValidatorGuardsTest {
     }
 
     @Test
-    fun `a parent tax type that does not exist is refused`() {
-        `when`(orgJurisdictionTaxTypeFetcher.getAllDtos()).thenReturn(emptyList())
-
-        assertRefused("Org jurisdiction tax type not found") { taxRateValidator.validateForCreate(insertDto()) }
-    }
-
-    @Test
     fun `an inactive parent tax type is refused`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE, OrgJurisdictionTaxTypeStatus.INACTIVE)
 
@@ -407,7 +400,7 @@ class TaxRateValidatorGuardsTest {
             status = status,
             payableAccountCode = "2100",
         )
-        `when`(orgJurisdictionTaxTypeFetcher.getAllDtos()).thenReturn(listOf(parent))
+        `when`(orgJurisdictionTaxTypeFetcher.getDto(orgJurisdictionTaxTypeId)).thenReturn(parent)
         `when`(jurisdictionTaxTypeFetcher.getTaxApplicationLevel(jurisdictionTaxTypeId)).thenReturn(taxApplicationLevel)
         `when`(jurisdictionTaxTypeFetcher.getCalculationMethod(jurisdictionTaxTypeId)).thenReturn(taxCalculationMethod)
     }

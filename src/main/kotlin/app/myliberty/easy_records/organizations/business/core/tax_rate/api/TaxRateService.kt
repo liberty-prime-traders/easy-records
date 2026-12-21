@@ -68,7 +68,7 @@ class TaxRateService(
 
     private fun toResponseDto(taxRateDto: TaxRateDto): TaxRateResponseDto {
         val platformIndex = jurisdictionTaxTypeFetcher.buildIndex()
-        val parent = orgJurisdictionTaxTypeFetcher.getAllDtos().firstOrNull { it.id == taxRateDto.orgJurisdictionTaxTypeId }
+        val parent = orgJurisdictionTaxTypeFetcher.findDto(taxRateDto.orgJurisdictionTaxTypeId)
         val taxLabel = parent?.let { platformIndex[it.jurisdictionTaxTypeId]?.label }
         val parentIsActive = parent?.status == OrgJurisdictionTaxTypeStatus.ACTIVE
         return taxRateMapper.toResponseDto(taxRateDto, taxLabel, parentIsActive)
