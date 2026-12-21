@@ -78,7 +78,7 @@ class TaxRateValidatorUpdateTest {
             jurisdictionTaxTypeId = jurisdictionTaxTypeId,
             payableAccountCode = "2100",
         )
-        `when`(orgJurisdictionTaxTypeFetcher.getAllDtos()).thenReturn(listOf(parent))
+        `when`(orgJurisdictionTaxTypeFetcher.getDto(orgJurisdictionTaxTypeId)).thenReturn(parent)
         `when`(jurisdictionTaxTypeFetcher.getTaxApplicationLevel(jurisdictionTaxTypeId)).thenReturn(taxApplicationLevel)
     }
 

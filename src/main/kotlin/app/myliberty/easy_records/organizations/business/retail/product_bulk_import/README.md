@@ -42,8 +42,8 @@ domain follows the same convention rather than inventing a different one:
   single `@CacheEvict`.
 - The `ValidatedList` suffix is deliberate, matching `UnitGroupService`/
   `UnitValueService` — it's the caller's contract that the list has already
-  been validated, so the method body can skip straight to persistence. See
-  `.claude/instructions.md`'s Comments section for why this is a naming
+  been validated, so the method body can skip straight to persistence. See the
+  Comments section of `esrc-conventions` for why this is a naming
   convention, not a comment above the method.
 - `OrganizationProductService.bulkCreateValidatedList` still publishes one
   `CatalogEventHandler.publish(TableName.PRODUCT, id)` per created product

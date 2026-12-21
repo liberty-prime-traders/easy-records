@@ -19,8 +19,9 @@ Every rule offers leaf accounts only, because ledger postings are rejected on a 
   payment method row. Used for every account a user picks on a fund movement.
 - `LOAN` — the same type and placement as `PAYMENT_METHOD`, without requiring a payment method row. Used for the asset
   account a user picks on a loan and on a loan repayment.
-- `TAX_PAYABLE` / `TAX_RECOVERABLE` — a system-maintained account must sit directly under `TAX_PAYABLE` /
-  `TAX_RECOVERABLE`; an org-defined one must be `LIABILITY` / `ASSET`.
+- `TAX_PAYABLE` / `TAX_RECOVERABLE` — every account, system-maintained or org-defined, must sit directly under
+  `TAX_PAYABLE` / `TAX_RECOVERABLE`; an org-defined one must also be `LIABILITY` / `ASSET`. Tax types may share an
+  account, as long as payables stay on payable accounts and recoverables on recoverable ones.
 - `EXPENSE_TYPE` — `EXPENSE` and not in the reserved set (`COST_OF_GOODS_SOLD`, `WAGES_EXPENSE`, `INBOUND_FREIGHT`,
   `OUTBOUND_FREIGHT`, `SHRINKAGE_AND_LOSSES`, `INTERNAL_USE_EXPENSE`, `BAD_DEBT_EXPENSE`, `TAX_EXPENSE`), which flows
   post to directly. Contra accounts never reach that check: the rule requires the exact `EXPENSE` type. The set is private to the rule; `expense_type/` depends on this domain,

@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-unique-index-org-tax-type-category-open-category
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            indexExists:
+              indexName: uq_org_tax_type_category_open_category
+      changes:
+        - sql:
+            sql: CREATE UNIQUE INDEX uq_org_tax_type_category_open_category ON org_tax_type_category (org_jurisdiction_tax_type_id, tax_category) WHERE end_date IS NULL
+      rollback:
+        - sql:
+            sql: DROP INDEX IF EXISTS uq_org_tax_type_category_open_category

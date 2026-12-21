@@ -159,7 +159,7 @@ startup, because only a tagged feature changes it.
   the one new line, and later requests write `{{stockTransferLineReference:M1}}`. A step that finds a line by a product
   name is a bare-name lookup: do not add one. Use a database match on `locationProductId` when a check only needs the
   product, and `response contains details:` when it needs the line.
-- Pair two lists by key (`associateBy`, `getValue`), never `zip`; `.claude/instructions.md` forbids it.
+- Pair two lists by key (`associateBy`, `getValue`), never `zip`; `esrc-conventions` forbids it.
 - A feature's name and comments describe its fixture and what it proves. They never cite a session, a manual script or
   a test number.
 
@@ -313,7 +313,7 @@ organization-level effect cannot be observed through it.
 
 ## Kotlin in steps, fixtures and tests
 
-Open `.claude/instructions.md` before writing any Kotlin; it is not optional. The checks that were missed:
+Open `esrc-conventions` before writing any Kotlin; it is not optional. The checks that were missed:
 
 - Lines at most 120 columns (feature files keep 125).
 - Imports, never inline FQNs (`java.util.UUID.fromString`). Ask before using one.
