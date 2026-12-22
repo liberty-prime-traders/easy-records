@@ -31,11 +31,11 @@ class PurchaseAssembler(
 ) {
 
   fun buildResponses(purchases: List<PurchaseEntity>): List<PurchaseResponseDto> {
-    val purchaseIds = purchases.map { it.id!! }
+    val purchaseIds = purchases.map { it.requiredId() }
     val allLines = purchaseLineRepository.findByPurchaseIdIn(purchaseIds)
     val productSummaries = locationProductDataFetcher.findSummaryByIds(allLines.map { it.locationProductId })
     val linesByPurchaseId = allLines.groupBy { it.purchaseId }
-    val purchaseLineDtoMap = allLines.associateBy { it.id!! }.mapValues {
+    val purchaseLineDtoMap = allLines.associateBy { it.requiredId() }.mapValues {
       PurchaseMapper.purchaseLineEntityToDto(it.value)
     }
     val deliveryResponsesByPurchaseId = purchaseDeliveryDataFetcher.getDeliveryResponses(
@@ -53,11 +53,11 @@ class PurchaseAssembler(
 
   fun buildResponse(purchase: PurchaseEntity, lines: List<PurchaseLineEntity>): PurchaseResponseDto {
     val productSummaries = locationProductDataFetcher.findSummaryByIds(lines.map { it.locationProductId })
-    val purchaseLineDtoMap = lines.associateBy { it.id!! }.mapValues {
+    val purchaseLineDtoMap = lines.associateBy { it.requiredId() }.mapValues {
       PurchaseMapper.purchaseLineEntityToDto(it.value)
     }
     val deliveries = purchaseDeliveryDataFetcher.getDeliveryResponses(
-        listOf(purchase.id!!), purchaseLineDtoMap, productSummaries
+        listOf(purchase.requiredId()), purchaseLineDtoMap, productSummaries
     )[purchase.id] ?: emptyList()
     val supplierNameMap = contactService.getAllContactDtos().associateBy(
       { it.id }, { it.identity.displayName }
@@ -75,7 +75,7 @@ class PurchaseAssembler(
     val lineDtos = toLinesDto(lines, productSummaries)
     val deliveredTotal = deliveries.fold(BigDecimal.ZERO) { acc, d -> acc.add(d.deliveryTotal) }
     return PurchaseResponseDto(
-      id = purchase.id!!,
+      id = purchase.requiredId(),
       referenceNumber = purchase.requiredReference(),
       supplierId = purchase.supplierId,
       supplierName = supplierNameMap[purchase.supplierId],
@@ -112,7 +112,7 @@ class PurchaseAssembler(
       val netOrderedQty = line.storageNetOrderedQty()
       val pendingDeliveryQty = line.storagePendingDeliveryQty()
       PurchaseLineResponseDto(
-        id = line.id!!,
+        id = line.requiredId(),
         referenceNumber = line.requiredReference(),
         userProvidedQuantityOrdered = line.userProvidedQuantityOrdered,
         unitId = line.unitId,

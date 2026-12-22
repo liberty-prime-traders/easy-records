@@ -113,7 +113,7 @@ class AuthorizationPassService(
             pass.passStatus = PassStatus.EXHAUSTED
         }
         authorizationPassRepository.save(pass)
-        return pass.id!!
+        return pass.requiredId()
     }
 
     private fun revokeAndReissue(stolen: AuthorizationPassEntity) {

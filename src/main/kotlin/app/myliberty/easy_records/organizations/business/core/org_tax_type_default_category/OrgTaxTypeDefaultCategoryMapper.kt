@@ -16,7 +16,7 @@ interface OrgTaxTypeDefaultCategoryMapper {
         today: LocalDate,
         rateIsMissing: Boolean
     ): OrgTaxTypeDefaultCategoryResponseDto = OrgTaxTypeDefaultCategoryResponseDto(
-        id = requireNotNull(orgTaxTypeDefaultCategoryEntity.id),
+        id = orgTaxTypeDefaultCategoryEntity.requiredId(),
         orgJurisdictionTaxTypeId = orgTaxTypeDefaultCategoryEntity.orgJurisdictionTaxTypeId,
         taxCategory = taxCategory,
         taxCategoryLabel = taxCategory.label,

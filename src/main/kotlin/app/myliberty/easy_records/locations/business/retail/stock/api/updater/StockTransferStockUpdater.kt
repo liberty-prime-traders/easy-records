@@ -80,7 +80,7 @@ class StockTransferStockUpdater(
 
         val stockEntriesById = stockEntryRepository
             .findAllById(netStockDraws.map { it.stockEntryId }.distinct())
-            .associateBy { it.id!! }
+            .associateBy { it.requiredId() }
         val balancesByLocationProductId = stockBalanceFetcher.getLatestBalances(
             netStockDraws.map { it.locationProductId }.distinct()
         )

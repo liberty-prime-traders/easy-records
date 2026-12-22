@@ -23,7 +23,7 @@ class StockEntryFetcher(
         )
 
     fun getBatchCosts(stockEntryIds: Collection<UUID>): Map<UUID, BigDecimal> =
-        stockEntryRepository.findAllById(stockEntryIds).associate { it.id!! to it.batchCost }
+        stockEntryRepository.findAllById(stockEntryIds).associate { it.requiredId() to it.batchCost }
 
     fun findWithStockLeftInDrawOrder(locationProductId: UUID): List<StockEntryFifoDto> =
         stockEntryRepository.findFifoEntriesForProducts(listOf(locationProductId))

@@ -42,7 +42,7 @@ class StockAdjustmentHandlerForKafka(
                 ),
                 timestamp = Instant.now(),
                 correlationId = null,
-                stockAdjustmentId = requireNotNull(stockAdjustment.id),
+                stockAdjustmentId = stockAdjustment.requiredId(),
                 ledgerSourceReferenceNumber = stockAdjustment.requiredReference(),
                 debitAccountCode = ledgerAccounts.debit.code,
                 creditAccountCode = ledgerAccounts.credit.code,

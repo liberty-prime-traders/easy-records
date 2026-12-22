@@ -24,7 +24,7 @@ class SaleSaveFinalizer(
         lineSyncResult: SaleLineSync.Result,
         retainedSaleAdjustments: RetainedSaleAdjustments,
     ): SaleSaveFinalizeResult {
-        val saleId = saleEntity.id!!
+        val saleId = saleEntity.requiredId()
         val saleAdjustmentIdsByClientKey = saleAdjustmentSyncer.sync(
             saleId = saleId,
             saleSaveRequest = saleSaveRequest,

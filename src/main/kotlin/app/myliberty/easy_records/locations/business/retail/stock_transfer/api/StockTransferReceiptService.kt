@@ -64,7 +64,7 @@ class StockTransferReceiptService(
         if (!stockTransferReceiptLineRepository.existsByStockTransferDispatchLineRef(dispatchLineReferenceNumber)) {
             stockTransferReceiptLineRepository.save(
                 StockTransferReceiptLineEntity(
-                    stockTransferReceiptId = receipt.id!!,
+                    stockTransferReceiptId = receipt.requiredId(),
                     stockTransferDispatchLineRef = dispatchLineReferenceNumber,
                     locationProductId = destinationLocationProductId,
                     storageQuantityReceived = dispatchLine.storageQuantityDispatched
@@ -118,7 +118,7 @@ class StockTransferReceiptService(
             )
         }
         val allDispatchLines = dispatchWithLines.lines
-        val receiptLines = stockTransferReceiptLineRepository.findByStockTransferReceiptId(receipt.id!!)
+        val receiptLines = stockTransferReceiptLineRepository.findByStockTransferReceiptId(receipt.requiredId())
         val confirmedDispatchLineReferenceNumbers = receiptLines.map { it.stockTransferDispatchLineRef }.toSet()
         val unconfirmedCount = allDispatchLines.count {
             it.requiredReference() !in confirmedDispatchLineReferenceNumbers
@@ -144,7 +144,7 @@ class StockTransferReceiptService(
         stockTransferOrderService.updateStatusToCompleted(orderReferenceNumber)
 
         stockTransferReceiptCompletedHandlerForKafka.publish(
-            receiptId = receipt.id!!,
+            receiptId = receipt.requiredId(),
             orderReferenceNumber = orderReferenceNumber,
             dispatchReferenceNumber = dispatchWithLines.dispatch.requiredReference(),
             receiptReferenceNumber = receipt.requiredReference(),
@@ -158,7 +158,7 @@ class StockTransferReceiptService(
         order: StockTransferOrderDomainDto,
         receipt: StockTransferReceiptEntity
     ): StockTransferResponse {
-        val receiptLines = stockTransferReceiptLineRepository.findByStockTransferReceiptId(receipt.id!!)
+        val receiptLines = stockTransferReceiptLineRepository.findByStockTransferReceiptId(receipt.requiredId())
         return stockTransferResponseAssembler.buildDispatchAndReceipt(order, receipt, receiptLines)
     }
 }

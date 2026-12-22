@@ -90,7 +90,7 @@ class PurchaseDeliveryService(
   ): DeliveryRecord {
     val delivery = deliveryRepository.save(PurchaseDeliveryMapper.toEntity(purchaseDeliveryCreateDto))
     val lines = PurchaseDeliveryMapper.toLineEntities(
-      delivery.id!!,
+      delivery.requiredId(),
       purchaseDeliveryCreateDto,
       storageUnitsPerUserProvidedUnitByPurchaseLineId
     )

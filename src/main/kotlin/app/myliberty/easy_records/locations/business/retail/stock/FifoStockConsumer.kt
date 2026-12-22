@@ -39,7 +39,7 @@ object FifoStockConsumer {
         startingBalance: BigDecimal,
         quantityBreakdown: QuantityBreakdown
     ): FifoConsumptionResult {
-        val fifoEntriesById = fifoEntries.associateBy { it.id!! }
+        val fifoEntriesById = fifoEntries.associateBy { it.requiredId() }
         var runningBalance = ExactQuantity.ofStorage(startingBalance)
         var consumedCost = BigDecimal.ZERO
         val touchedEntries = mutableListOf<StockEntryEntity>()
@@ -53,7 +53,7 @@ object FifoStockConsumer {
             runningBalance -= plannedTake.storageQuantity
             movements.add(
                 StockMovementCreator.create(
-                    stockEntryId = stockEntry.id!!,
+                    stockEntryId = stockEntry.requiredId(),
                     locationProductId = fifoConsumptionRequest.locationProductId,
                     movementType = fifoConsumptionRequest.movementType,
                     storageMoved = plannedTake.storageQuantity,

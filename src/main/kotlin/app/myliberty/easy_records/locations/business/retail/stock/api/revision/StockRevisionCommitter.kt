@@ -37,7 +37,7 @@ class StockRevisionCommitter(
         val stockEntry = stockEntryRepository.getReferenceById(stockEntryResetPlan.stockEntryId)
 
         val movements = stockEntryResetPlan.movementDrafts.map { movementDraft ->
-            StockMovementCreator.create(movementDraft, stockEntry.id!!, locationProductId, quantityBreakdown)
+            StockMovementCreator.create(movementDraft, stockEntry.requiredId(), locationProductId, quantityBreakdown)
         }
 
         stockEntry.storageQuantityRemaining = ExactQuantity.ZERO.toStorageQuantity()

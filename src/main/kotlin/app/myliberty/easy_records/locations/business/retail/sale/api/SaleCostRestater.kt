@@ -24,7 +24,9 @@ class SaleCostRestater(
             .findByReferenceNumberIn(saleLineCostChanges.map { it.saleLineReferenceNumber })
             .associateBy { it.requiredReference() }
         val activeCogsBySaleLineId = saleLineCogsRepository
-            .findBySaleLineIdInAndStatus(saleLineByReferenceNumber.values.map { it.id!! }, SaleLineCogsStatus.ACTIVE)
+            .findBySaleLineIdInAndStatus(
+                saleLineByReferenceNumber.values.map { it.requiredId() }, SaleLineCogsStatus.ACTIVE
+            )
             .associateBy { it.saleLineId }
 
         saleLineCostChanges.forEach { saleLineCostChange ->
@@ -33,7 +35,7 @@ class SaleCostRestater(
                     SaleFailureCode.Line.LINE_NOT_FOUND,
                     "Sale line ${saleLineCostChange.saleLineReferenceNumber} not found"
                 )
-            val activeCogs = activeCogsBySaleLineId[saleLine.id!!]
+            val activeCogs = activeCogsBySaleLineId[saleLine.requiredId()]
                 ?: throw SaleFailure(
                     SaleFailureCode.Line.NO_COST_RECORD,
                     "Sale line ${saleLineCostChange.saleLineReferenceNumber} has no cost record"
@@ -47,7 +49,9 @@ class SaleCostRestater(
             // Flushed first: the unique index on ACTIVE rows is not deferrable and inserts flush before updates.
             activeCogs.status = SaleLineCogsStatus.REPLACED
             saleLineCogsRepository.saveAndFlush(activeCogs)
-            saleLineCogsRepository.save(SaleLineCogsEntity(saleLineId = saleLine.id!!, cogsTotal = restatedCogsTotal))
+            saleLineCogsRepository.save(
+                SaleLineCogsEntity(saleLineId = saleLine.requiredId(), cogsTotal = restatedCogsTotal)
+            )
         }
     }
 }

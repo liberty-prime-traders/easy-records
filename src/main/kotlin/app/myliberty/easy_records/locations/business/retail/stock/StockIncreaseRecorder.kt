@@ -42,7 +42,7 @@ class StockIncreaseRecorder(
                     breakdownByLocationProductId.getValue(layerSpec.locationProductId)
                 )
             )
-            savedEntryIds.add(entry.id!!)
+            savedEntryIds.add(entry.requiredId())
         }
         stockMovementRepository.saveAll(movements)
         return savedEntryIds

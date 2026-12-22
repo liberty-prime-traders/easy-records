@@ -43,16 +43,16 @@ class SalePaymentFetcher(
     fun getPaymentSnapshotsBySaleId(saleIds: List<UUID>): Map<UUID, List<SalePaymentSnapshot>> {
         val payments = salePaymentRepository.findBySaleIdIn(saleIds)
         val voidReasonsByPaymentId = if (payments.isEmpty()) emptyMap() else salePaymentVoidRepository
-            .findBySalePaymentIdIn(payments.map { it.id!! })
+            .findBySalePaymentIdIn(payments.map { it.requiredId() })
             .associate { it.salePaymentId to it.reason }
         val snapshotsBySaleId = payments.groupBy({ it.saleId }, { entity ->
             SalePaymentSnapshot(
-                id = entity.id!!,
+                id = entity.requiredId(),
                 paymentMethodId = entity.paymentMethodId,
                 amount = entity.amount,
                 reference = entity.reference,
                 paymentDate = entity.paymentDate,
-                voidedReason = voidReasonsByPaymentId[entity.id!!],
+                voidedReason = voidReasonsByPaymentId[entity.requiredId()],
             )
         })
         return saleIds.associateWith { snapshotsBySaleId[it].orEmpty() }

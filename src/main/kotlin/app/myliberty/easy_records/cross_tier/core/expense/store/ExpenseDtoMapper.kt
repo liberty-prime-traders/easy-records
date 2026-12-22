@@ -16,24 +16,25 @@ import app.myliberty.easy_records.cross_tier.core.expense.model.ExpenseVoidDto
 object ExpenseDtoMapper {
 
     fun toDto(expenseBatchBase: ExpenseBatchBase) = ExpenseBatchDto(
-        expenseBatchBase.id!!, expenseBatchBase.requiredReference(), expenseBatchBase.description,
+        expenseBatchBase.requiredId(), expenseBatchBase.requiredReference(), expenseBatchBase.description,
         expenseBatchBase.requiredCreatedOn(), expenseBatchBase.requiredCreatedById()
     )
 
     fun toDto(expenseBase: ExpenseBase) = ExpenseDto(
-        expenseBase.id!!, expenseBase.requiredReference(), expenseBase.expenseTypeId, expenseBase.expenseAccountCode,
+        expenseBase.requiredId(), expenseBase.requiredReference(),
+        expenseBase.expenseTypeId, expenseBase.expenseAccountCode,
         expenseBase.payeeContactId, expenseBase.amount, expenseBase.expenseDate, expenseBase.description, expenseBase.sourceType,
         expenseBase.sourceReference, expenseBase.batchId, expenseBase.requiredCreatedOn(), expenseBase.requiredCreatedById()
     )
 
     fun toDto(expensePaymentBase: ExpensePaymentBase) = ExpensePaymentDto(
-        expensePaymentBase.id!!, expensePaymentBase.expenseId, expensePaymentBase.requiredReference(),
+        expensePaymentBase.requiredId(), expensePaymentBase.expenseId, expensePaymentBase.requiredReference(),
         expensePaymentBase.paymentMethodId, expensePaymentBase.paymentMethodAccountCode, expensePaymentBase.amount,
         expensePaymentBase.providerReference, expensePaymentBase.paymentDate, expensePaymentBase.requiredCreatedOn()
     )
 
     fun toDto(expensePaymentVoidBase: ExpensePaymentVoidBase) = ExpensePaymentVoidDto(
-        expensePaymentVoidBase.id!!, expensePaymentVoidBase.expensePaymentId, expensePaymentVoidBase.reason,
+        expensePaymentVoidBase.requiredId(), expensePaymentVoidBase.expensePaymentId, expensePaymentVoidBase.reason,
         expensePaymentVoidBase.requiredCreatedOn()
     )
 
@@ -42,6 +43,7 @@ object ExpenseDtoMapper {
     )
 
     fun toDto(expenseVoidBase: ExpenseVoidBase) = ExpenseVoidDto(
-        expenseVoidBase.id!!, expenseVoidBase.expenseId, expenseVoidBase.reason, expenseVoidBase.requiredCreatedOn()
+        expenseVoidBase.requiredId(), expenseVoidBase.expenseId,
+        expenseVoidBase.reason, expenseVoidBase.requiredCreatedOn()
     )
 }

@@ -80,7 +80,7 @@ class StockEntryEntity(
   fun requiredActivatedOn(): OffsetDateTime = activatedOn
     ?: throw LibertyGenericException("Stock entry ${id} is missing its activatedOn timestamp")
 
-  fun toFifoLayer() = FifoLayer(id!!, storageQuantityRemaining, costRemaining, storageBatchSize, batchCost)
+  fun toFifoLayer() = FifoLayer(requiredId(), storageQuantityRemaining, costRemaining, storageBatchSize, batchCost)
 
   fun toFifoDto() = StockEntryFifoDto(requiredReference(), locationProductId, unitCost, toFifoLayer())
 }

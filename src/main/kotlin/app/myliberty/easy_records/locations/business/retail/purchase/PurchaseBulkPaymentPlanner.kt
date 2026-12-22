@@ -32,7 +32,7 @@ class PurchaseBulkPaymentPlanner(
   fun plan(purchaseBulkPaymentCreateDto: PurchaseBulkPaymentCreateDto): PurchaseBulkPaymentPlan {
     val purchaseEntitiesOldestFirst = requirePayablePurchases(purchaseBulkPaymentCreateDto)
       .sortedWith(PurchaseOrdering.OLDEST_FIRST)
-    val purchaseIdsOldestFirst = purchaseEntitiesOldestFirst.map { it.id!! }
+    val purchaseIdsOldestFirst = purchaseEntitiesOldestFirst.map { it.requiredId() }
     val purchaseIds = purchaseIdsOldestFirst.toSet()
     val ceilingsByPurchaseId = purchasePaymentCeilingService.computeCeilings(purchaseIds)
     val alreadyPaidByPurchaseId = supplierPaymentDataFetcher.getPaidAmountsByPurchaseIds(purchaseIds)
@@ -63,7 +63,7 @@ class PurchaseBulkPaymentPlanner(
     return PurchaseBulkPaymentPlan(
       plannedPayments,
       purchaseEntitiesOldestFirst,
-      purchaseEntitiesOldestFirst.associate { it.id!! to PurchaseInfo.from(it) },
+      purchaseEntitiesOldestFirst.associate { it.requiredId() to PurchaseInfo.from(it) },
       ceilingsByPurchaseId,
       alreadyPaidByPurchaseId
     )
@@ -74,11 +74,11 @@ class PurchaseBulkPaymentPlanner(
   ): List<PurchaseEntity> {
     val purchases = purchaseRepository.findAllById(purchaseBulkPaymentCreateDto.purchaseIds)
 
-    val foundPurchaseIds = purchases.map { it.id!! }.toSet()
+    val foundPurchaseIds = purchases.map { it.requiredId() }.toSet()
     val missingPurchaseIds = purchaseBulkPaymentCreateDto.purchaseIds.filterNot { it in foundPurchaseIds }
     val foreignPurchaseIds = purchases
       .filter { it.supplierId != purchaseBulkPaymentCreateDto.supplierId }
-      .map { it.id!! }
+      .map { it.requiredId() }
     if (missingPurchaseIds.isNotEmpty() || foreignPurchaseIds.isNotEmpty()) {
       throw LibertyGenericException(
         "Purchases not found or not owned by the supplier: " +
@@ -87,7 +87,7 @@ class PurchaseBulkPaymentPlanner(
     }
     val unpayableStatusPurchaseIds = purchases
       .filter { it.purchaseStatus !in PayablePurchaseFinder.PAYABLE_PURCHASE_STATUSES }
-      .map { it.id!! }
+      .map { it.requiredId() }
     if (unpayableStatusPurchaseIds.isNotEmpty()) {
       throw LibertyGenericException(
         "Draft or canceled purchases cannot be paid: ${unpayableStatusPurchaseIds.joinToString()}"

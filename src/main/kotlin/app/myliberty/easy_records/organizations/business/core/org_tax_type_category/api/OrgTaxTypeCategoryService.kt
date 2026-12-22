@@ -66,11 +66,11 @@ class OrgTaxTypeCategoryService(
     }
 
     private fun refuseWhenReferenced(rowsToClose: List<OrgTaxTypeCategoryEntity>, today: LocalDate) {
-        val summariesByCategoryId = taxCategoryReferences.summarize(rowsToClose.map { requireNotNull(it.id) }, today)
+        val summariesByCategoryId = taxCategoryReferences.summarize(rowsToClose.map { it.requiredId() }, today)
         val referencedDescriptions = rowsToClose
-            .filter { requireNotNull(it.id) in summariesByCategoryId }
+            .filter { it.requiredId() in summariesByCategoryId }
             .map { row ->
-                val summaries = summariesByCategoryId.getValue(requireNotNull(row.id))
+                val summaries = summariesByCategoryId.getValue(row.requiredId())
                 val usages = summaries.joinToString { it.description() }
                 "${row.taxCategory.label} ($usages)"
             }
@@ -88,14 +88,14 @@ class OrgTaxTypeCategoryService(
         val categoryIdsWithCurrentOrFutureRate = taxRateFetcher.findOrgTaxTypeCategoryIdsWithCurrentOrFutureRate(today)
         val currentRateByCategoryId = taxRateFetcher.findActiveRatesByOrgTaxTypeCategoryId(today)
         val summariesByCategoryId = taxCategoryReferences.summarize(
-            rows.map { requireNotNull(it.id) },
+            rows.map { it.requiredId() },
             today,
             setOf(TaxCategoryReferenceKind.OVERRIDE)
         )
         val currentDefaultCategoryByOrgTaxTypeId = orgTaxTypeDefaultCategoryFetcher
             .findDefaultCategoriesForDate(rows.map { it.orgJurisdictionTaxTypeId }.distinct(), today)
         return rows.map { row ->
-            val categoryId = requireNotNull(row.id)
+            val categoryId = row.requiredId()
             val currentRate = currentRateByCategoryId[categoryId]
             val categoryIsOpen = row.endDate == null
             val todaysDefault = currentDefaultCategoryByOrgTaxTypeId[row.orgJurisdictionTaxTypeId]
@@ -127,7 +127,7 @@ class OrgTaxTypeCategoryService(
         if (!taxCategory.carriesRate) return null
         val openCategory = orgTaxTypeCategoryRepository.findOpenCategories(listOf(orgJurisdictionTaxTypeId))
             .single { it.taxCategory == taxCategory }
-        val requirement = RateCoverageRequirement(requireNotNull(openCategory.id), fromDate)
+        val requirement = RateCoverageRequirement(openCategory.requiredId(), fromDate)
         return taxRateFetcher.findFirstUncoveredDates(listOf(requirement))[requirement]
     }
 

@@ -33,7 +33,7 @@ class StockAdjustmentRestatementHandlerForKafka(
                 sourceContext = sourceContext(),
                 timestamp = Instant.now(),
                 correlationId = null,
-                stockRevisionId = stockRevision.id!!,
+                stockRevisionId = stockRevision.requiredId(),
                 stockRevisionReferenceNumber = stockRevision.requiredReference(),
                 restatements = restatements,
                 postingDate = postingDate()

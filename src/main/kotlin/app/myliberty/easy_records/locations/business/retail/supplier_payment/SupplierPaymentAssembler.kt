@@ -73,7 +73,7 @@ class SupplierPaymentAssembler(
                 payment.deliveryId?.let { deliveryRefsById[it] },
                 paymentMethodNamesById[payment.paymentMethodId] ?: "",
                 supplierNamesById[purchaseInfo.supplierId] ?: "",
-                voidsByPaymentId[payment.id!!],
+                voidsByPaymentId[payment.requiredId()],
                 purchaseInfo.paymentStatus
             )
         }
@@ -88,7 +88,7 @@ class SupplierPaymentAssembler(
         paymentVoid: SupplierPaymentVoidEntity?,
         paymentStatus: PaymentStatus?
     ) = SupplierPaymentResponseDto(
-        id = payment.id!!,
+        id = payment.requiredId(),
         referenceNumber = payment.requiredReference(),
         purchaseId = payment.purchaseId,
         purchaseReferenceNumber = purchaseRef,

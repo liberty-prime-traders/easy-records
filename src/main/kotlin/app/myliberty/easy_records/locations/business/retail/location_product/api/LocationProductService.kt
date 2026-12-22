@@ -41,7 +41,7 @@ class LocationProductService(
         val products = locationProductRepository.findAllById(updatesByLocationProductId.keys)
         val unitConversionGraph = unitConversionGraphFacade.getOrLoad()
         products.forEach { product ->
-            val lastPurchaseCostUpdateDto = updatesByLocationProductId.getValue(product.id!!)
+            val lastPurchaseCostUpdateDto = updatesByLocationProductId.getValue(product.requiredId())
             val storageUnitsPerBaseUnit = unitConversionGraph.getSizeInRoot(product.baseUnitId)
             product.lastPurchasePrice = lastPurchaseCostUpdateDto.costPerBaseUnit(storageUnitsPerBaseUnit)
         }
@@ -52,7 +52,9 @@ class LocationProductService(
     fun updateDefaultSalePrices(defaultSalePricesByLocationProductId: Map<UUID, Money>) {
         val products = locationProductRepository.findAllById(defaultSalePricesByLocationProductId.keys)
         if (products.size != defaultSalePricesByLocationProductId.size) throw UpdatingNonExistingRecordException()
-        products.forEach { it.defaultSalePrice = defaultSalePricesByLocationProductId.getValue(requireNotNull(it.id)).toBigDecimal() }
+        products.forEach {
+            it.defaultSalePrice = defaultSalePricesByLocationProductId.getValue(it.requiredId()).toBigDecimal()
+        }
         locationProductRepository.saveAll(products)
         locationProductCache.evictAll()
     }

@@ -49,7 +49,7 @@ class SaleDataFetcher(
     @TransactionalOnLocationSchema(propagation = Propagation.MANDATORY)
     fun lockAndGetSaleContexts(saleIds: List<UUID>): Map<UUID, SaleContext> =
         saleLocker.lockAndGetSales(saleIds).associate { sale ->
-            sale.id!! to SaleContext(sale.contactId, sale.receivableTotal(), sale.status)
+            sale.requiredId() to SaleContext(sale.contactId, sale.receivableTotal(), sale.status)
         }
 
     fun getSaleContactId(saleId: UUID): UUID {
@@ -64,7 +64,7 @@ class SaleDataFetcher(
     }
 
     fun getReferenceNumbersById(saleIds: Collection<UUID>): Map<UUID, String> =
-        saleRepository.findAllById(saleIds).associate { it.id!! to it.requiredReference() }
+        saleRepository.findAllById(saleIds).associate { it.requiredId() to it.requiredReference() }
 
     fun getSaleHeader(saleId: UUID): SaleHeaderDto = getSaleHeaders(listOf(saleId)).single()
 
@@ -99,7 +99,7 @@ class SaleDataFetcher(
         val saleLineDtosBySaleId = lines.groupBy({ it.saleId }, { line ->
             val productSummary = productSummaries.getValue(line.locationProductId)
             SaleLineDto(
-                id = line.id!!,
+                id = line.requiredId(),
                 locationProductId = line.locationProductId,
                 productLabel = productSummary.label,
                 productPrintLabel = productSummary.printLabel,
@@ -122,7 +122,7 @@ class SaleDataFetcher(
     }
 
     private fun extractHeader(saleEntity: SaleEntity): SaleHeaderDto = SaleHeaderDto(
-        id = saleEntity.id!!,
+        id = saleEntity.requiredId(),
         referenceNumber = saleEntity.requiredReference(),
         version = saleEntity.version,
         status = saleEntity.status,

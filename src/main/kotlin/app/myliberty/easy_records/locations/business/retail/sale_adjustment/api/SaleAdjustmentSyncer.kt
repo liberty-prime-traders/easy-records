@@ -44,7 +44,7 @@ class SaleAdjustmentSyncer(
         saleLineIdsByClientKey: Map<UUID, UUID>,
         retainedSaleAdjustments: RetainedSaleAdjustments,
     ): Map<UUID, UUID> {
-        val existingSaleAdjustmentsById = retainedSaleAdjustments.entities.associateBy { it.id!! }
+        val existingSaleAdjustmentsById = retainedSaleAdjustments.entities.associateBy { it.requiredId() }
 
         val saleAdjustmentIdsByClientKey = mutableMapOf<UUID, UUID>()
         val saleAdjustmentsToUpdate = mutableListOf<SaleAdjustmentEntity>()
@@ -84,7 +84,7 @@ class SaleAdjustmentSyncer(
         if (saleAdjustmentsToCreate.isNotEmpty()) {
             val savedSaleAdjustments = saleAdjustmentRepository.saveAll(saleAdjustmentsToCreate.map { it.second }).toList()
             saleAdjustmentsToCreate.forEachIndexed { saleAdjustmentIndex, (clientKey, _) ->
-                saleAdjustmentIdsByClientKey[clientKey] = savedSaleAdjustments[saleAdjustmentIndex].id!!
+                saleAdjustmentIdsByClientKey[clientKey] = savedSaleAdjustments[saleAdjustmentIndex].requiredId()
             }
         }
         return saleAdjustmentIdsByClientKey
