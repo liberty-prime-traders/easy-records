@@ -15,3 +15,24 @@ databaseChangeLog:
         - dropIndex:
             tableName: tax_rate
             indexName: idx_tax_rate_active_name_unique
+
+  - changeSet:
+      id: create-index-tax-rate-org-tax-type-category-id
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            indexExists:
+              indexName: idx_tax_rate_org_tax_type_category_id
+      changes:
+        - createIndex:
+            indexName: idx_tax_rate_org_tax_type_category_id
+            tableName: tax_rate
+            columns:
+              - column:
+                  name: org_tax_type_category_id
+      rollback:
+        - dropIndex:
+            indexName: idx_tax_rate_org_tax_type_category_id
+            tableName: tax_rate

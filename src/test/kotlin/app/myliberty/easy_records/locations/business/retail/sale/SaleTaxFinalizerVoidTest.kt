@@ -12,7 +12,7 @@ import app.myliberty.easy_records.locations.business.core.tax_entry.api.TaxEntry
 import app.myliberty.easy_records.locations.business.core.tax_entry.api.TaxSourceType
 import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.FiscalPeriodService
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeFetcher
-import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateService
+import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateFetcher
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.JurisdictionTaxTypeFetcher
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationMethod
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -40,7 +40,7 @@ class SaleTaxFinalizerVoidTest {
         taxEntryService = taxEntryService,
         orgJurisdictionTaxTypeFetcher = mock(OrgJurisdictionTaxTypeFetcher::class.java),
         jurisdictionTaxTypeFetcher = mock(JurisdictionTaxTypeFetcher::class.java),
-        taxRateService = mock(TaxRateService::class.java),
+        taxRateFetcher = mock(TaxRateFetcher::class.java),
         fiscalPeriodService = fiscalPeriodService,
         moduleResolver = mock(ModuleResolver::class.java),
     )

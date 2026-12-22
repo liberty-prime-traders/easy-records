@@ -82,3 +82,4 @@ Liquibase changelogs live under `src/main/resources/db/changelog/{platform,organ
 ## Agent discipline
 
 Before starting a multi-step task: write a plan to `.claude-local/plan.txt` (personal scratch, not committed) and update it as you go. Read at most 3 files before making a first edit, then adjust. Checkpoint every 5 tool calls — state your hypothesis and decide whether to continue or back out.
+After any batch of edits, and always after fixing a review finding, in the same turn and without asking: self-check the touched diff against `esrc-conventions` (comments, names, 120-char lines, READMEs), then update `.claude-local/claudesomemdfile.md`: delete fixed and rejected findings, leave numbering gaps, add new ones under the next number. Never ask whether to clean the report; the rule is the permission.

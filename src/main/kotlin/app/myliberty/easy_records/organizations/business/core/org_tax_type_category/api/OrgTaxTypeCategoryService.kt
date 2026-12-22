@@ -5,13 +5,13 @@ import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_t
 import app.myliberty.easy_records.organizations.business.core.org_tax_type_category.OrgTaxTypeCategoryEntity
 import app.myliberty.easy_records.organizations.business.core.org_tax_type_category.OrgTaxTypeCategoryRepository
 import app.myliberty.easy_records.organizations.business.core.org_tax_type_default_category.api.OrgTaxTypeDefaultCategoryFetcher
+import app.myliberty.easy_records.organizations.business.core.tax_rate.api.RateCoverageRequirement
+import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateFetcher
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.JurisdictionTaxTypeFetcher
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCategory
 import app.myliberty.easy_records.util.business.DateTimes
-import app.myliberty.easy_records.util.business.DisplayFormatters
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.springframework.stereotype.Service
-import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
@@ -22,7 +22,8 @@ class OrgTaxTypeCategoryService(
     private val orgJurisdictionTaxTypeFetcher: OrgJurisdictionTaxTypeFetcher,
     private val jurisdictionTaxTypeFetcher: JurisdictionTaxTypeFetcher,
     private val taxCategoryReferences: TaxCategoryReferences,
-    private val orgTaxTypeDefaultCategoryFetcher: OrgTaxTypeDefaultCategoryFetcher
+    private val orgTaxTypeDefaultCategoryFetcher: OrgTaxTypeDefaultCategoryFetcher,
+    private val taxRateFetcher: TaxRateFetcher
 ) {
 
     fun createCategories(orgJurisdictionTaxTypeId: UUID, taxCategories: Collection<TaxCategory>, startDate: LocalDate) {
@@ -70,7 +71,7 @@ class OrgTaxTypeCategoryService(
             .filter { requireNotNull(it.id) in summariesByCategoryId }
             .map { row ->
                 val summaries = summariesByCategoryId.getValue(requireNotNull(row.id))
-                val usages = summaries.joinToString { usageDescription(it) }
+                val usages = summaries.joinToString { it.description() }
                 "${row.taxCategory.label} ($usages)"
             }
         if (referencedDescriptions.isNotEmpty())
@@ -80,17 +81,12 @@ class OrgTaxTypeCategoryService(
             )
     }
 
-    private fun usageDescription(summary: TaxCategoryReferenceSummary): String {
-        val noun = if (summary.kind == TaxCategoryReferenceKind.DEFAULT)
-            DisplayFormatters.pluralize("default", BigDecimal.valueOf(summary.count))
-        else pluralizedNoun(summary)
-        return "${summary.count} $noun"
-    }
-
     @TransactionalOnOrganizationSchema(readOnly = true)
     fun getAll(): List<OrgTaxTypeCategoryResponseDto> {
         val today = DateTimes.Local.Now.organization()
         val rows = orgTaxTypeCategoryRepository.findAll()
+        val categoryIdsWithCurrentOrFutureRate = taxRateFetcher.findOrgTaxTypeCategoryIdsWithCurrentOrFutureRate(today)
+        val currentRateByCategoryId = taxRateFetcher.findActiveRatesByOrgTaxTypeCategoryId(today)
         val summariesByCategoryId = taxCategoryReferences.summarize(
             rows.map { requireNotNull(it.id) },
             today,
@@ -100,6 +96,7 @@ class OrgTaxTypeCategoryService(
             .findDefaultCategoriesForDate(rows.map { it.orgJurisdictionTaxTypeId }.distinct(), today)
         return rows.map { row ->
             val categoryId = requireNotNull(row.id)
+            val currentRate = currentRateByCategoryId[categoryId]
             val categoryIsOpen = row.endDate == null
             val todaysDefault = currentDefaultCategoryByOrgTaxTypeId[row.orgJurisdictionTaxTypeId]
             val categoryIsTodaysDefault = todaysDefault == row.taxCategory
@@ -109,18 +106,31 @@ class OrgTaxTypeCategoryService(
                 taxCategory = row.taxCategory,
                 startDate = row.startDate,
                 endDate = row.endDate,
+                offered = categoryIsOpen &&
+                    isOffered(row.taxCategory, categoryId in categoryIdsWithCurrentOrFutureRate),
+                currentRatePercentage = currentRate?.ratePercentage,
+                currentRateFlatAmount = currentRate?.rateFlatAmount,
                 currentDefault = categoryIsOpen && categoryIsTodaysDefault,
                 usedBy = summariesByCategoryId[categoryId].orEmpty().map {
-                    TaxCategoryUsage(pluralizedNoun(it), it.count)
+                    TaxCategoryUsage(it.pluralizedNoun(), it.count)
                 }
             )
         }
     }
 
-    private fun pluralizedNoun(overrideSummary: TaxCategoryReferenceSummary): String {
-        val itemNoun = requireNotNull(overrideSummary.itemNoun) {
-            "An OVERRIDE summary carries the item noun of its product folder."
-        }
-        return DisplayFormatters.pluralize(itemNoun, BigDecimal.valueOf(overrideSummary.count))
+    @TransactionalOnOrganizationSchema(readOnly = true)
+    fun findFirstDayWithoutRate(
+        orgJurisdictionTaxTypeId: UUID,
+        taxCategory: TaxCategory,
+        fromDate: LocalDate
+    ): LocalDate? {
+        if (!taxCategory.carriesRate) return null
+        val openCategory = orgTaxTypeCategoryRepository.findOpenCategories(listOf(orgJurisdictionTaxTypeId))
+            .single { it.taxCategory == taxCategory }
+        val requirement = RateCoverageRequirement(requireNotNull(openCategory.id), fromDate)
+        return taxRateFetcher.findFirstUncoveredDates(listOf(requirement))[requirement]
     }
+
+    private fun isOffered(taxCategory: TaxCategory, hasCurrentOrFutureRate: Boolean): Boolean =
+        !taxCategory.carriesRate || hasCurrentOrFutureRate
 }

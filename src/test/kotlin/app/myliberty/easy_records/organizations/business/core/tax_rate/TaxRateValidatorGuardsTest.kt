@@ -2,13 +2,13 @@ package app.myliberty.easy_records.organizations.business.core.tax_rate
 
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeDto
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeFetcher
-import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeStatus
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateInsertDto
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateUpdateDto
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.JurisdictionTaxTypeFetcher
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxApplicationLevel
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationMethod
 import app.myliberty.easy_records.support.WithDefaultOrganizationSession
+import app.myliberty.easy_records.util.MessageParts
 import app.myliberty.easy_records.util.business.DateTimes
 import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
@@ -31,8 +31,17 @@ class TaxRateValidatorGuardsTest {
     private val jurisdictionTaxTypeId = UUID.randomUUID()
     private val orgJurisdictionTaxTypeFetcher = mock(OrgJurisdictionTaxTypeFetcher::class.java)
     private val jurisdictionTaxTypeFetcher = mock(JurisdictionTaxTypeFetcher::class.java)
-    private val taxRateCache = mock(TaxRateCache::class.java)
-    private val taxRateValidator = TaxRateValidator(orgJurisdictionTaxTypeFetcher, jurisdictionTaxTypeFetcher, taxRateCache)
+    private val taxRateLookupFixture = TaxRateLookupFixture()
+    private val taxRateLookup = taxRateLookupFixture.taxRateLookup
+    private val taxRateValidator = TaxRateValidator(
+        orgJurisdictionTaxTypeFetcher,
+        jurisdictionTaxTypeFetcher,
+        taxRateLookup,
+        TaxRateOverlapValidator(),
+        mock(TaxRateCategoryCoverageValidator::class.java)
+    )
+    private val standardCategoryId = UUID.randomUUID()
+    private val reducedCategoryId = UUID.randomUUID()
 
     private val today: LocalDate
         get() = DateTimes.Local.Now.organization()
@@ -41,15 +50,15 @@ class TaxRateValidatorGuardsTest {
     fun `a blank name is refused on create`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
 
-        assertRefused("Name must not be blank") { taxRateValidator.validateForCreate(insertDto(name = " ")) }
+        assertRefused("Enter a name for the rate.") { validateForCreate(insertDto(name = " ")) }
     }
 
     @Test
     fun `a rate that is both billed separately and included in the taxable amount is refused`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
 
-        assertRefused("A tax already included in the taxable amount cannot also be billed separately") {
-            taxRateValidator.validateForCreate(insertDto(billedSeparately = true, includedInTaxableAmount = true))
+        assertRefused("A tax can't be both included in the amount and billed separately. Choose one.") {
+            validateForCreate(insertDto(billedSeparately = true, includedInTaxableAmount = true))
         }
     }
 
@@ -57,18 +66,18 @@ class TaxRateValidatorGuardsTest {
     fun `an end date in the past is refused on create`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
 
-        assertRefused("End date must not be in the past") {
-            taxRateValidator.validateForCreate(insertDto(startDate = today.minusDays(10), endDate = today.minusDays(1)))
+        assertRefused("The end date has already passed. Choose today or a later date.") {
+            validateForCreate(insertDto(startDate = today.minusDays(10), endDate = today.minusDays(1)))
         }
     }
 
     @Test
     fun `an end date of today is accepted on create`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
-        stubCacheHolding()
+        stubRatesHolding()
 
         assertDoesNotThrow {
-            taxRateValidator.validateForCreate(insertDto(startDate = today, endDate = today))
+            validateForCreate(insertDto(startDate = today, endDate = today))
         }
     }
 
@@ -76,17 +85,8 @@ class TaxRateValidatorGuardsTest {
     fun `a start date after the end date is refused on create`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
 
-        assertRefused("The start date must be before the end date") {
-            taxRateValidator.validateForCreate(insertDto(startDate = today.plusDays(10), endDate = today.plusDays(5)))
-        }
-    }
-
-    @Test
-    fun `an inactive parent tax type is refused`() {
-        stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE, OrgJurisdictionTaxTypeStatus.INACTIVE)
-
-        assertRefused("Cannot create a rate for an inactive Tax Type") {
-            taxRateValidator.validateForCreate(insertDto())
+        assertRefused("The start date must be before the end date. Choose a later end date.") {
+            validateForCreate(insertDto(startDate = today.plusDays(10), endDate = today.plusDays(5)))
         }
     }
 
@@ -94,8 +94,8 @@ class TaxRateValidatorGuardsTest {
     fun `a percentage tax type requires a percentage`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
 
-        assertRefused("ratePercentage is required for PERCENTAGE tax types") {
-            taxRateValidator.validateForCreate(insertDto(ratePercentage = null))
+        assertRefused("Enter the rate percentage for this tax.") {
+            validateForCreate(insertDto(ratePercentage = null))
         }
     }
 
@@ -103,29 +103,29 @@ class TaxRateValidatorGuardsTest {
     fun `a negative percentage is refused`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
 
-        assertRefused("ratePercentage must be not be negative") {
-            taxRateValidator.validateForCreate(insertDto(ratePercentage = BigDecimal("-0.01")))
+        assertRefused("The rate percentage can't be negative. Enter 0 or more.") {
+            validateForCreate(insertDto(ratePercentage = BigDecimal("-0.01")))
         }
     }
 
     @Test
     fun `a percentage above one hundred is refused and one hundred itself is accepted`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
-        stubCacheHolding()
+        stubRatesHolding()
 
-        assertRefused("ratePercentage must not exceed 100") {
-            taxRateValidator.validateForCreate(insertDto(ratePercentage = BigDecimal("100.01")))
+        assertRefused("The rate percentage can't be more than 100. Enter 100 or less.") {
+            validateForCreate(insertDto(ratePercentage = BigDecimal("100.01")))
         }
-        assertDoesNotThrow { taxRateValidator.validateForCreate(insertDto(ratePercentage = BigDecimal("100"))) }
-        assertDoesNotThrow { taxRateValidator.validateForCreate(insertDto(ratePercentage = BigDecimal.ZERO)) }
+        assertDoesNotThrow { validateForCreate(insertDto(ratePercentage = BigDecimal("100"))) }
+        assertDoesNotThrow { validateForCreate(insertDto(ratePercentage = BigDecimal.ZERO)) }
     }
 
     @Test
     fun `a flat amount is refused on a percentage tax type`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
 
-        assertRefused("rateFlatAmount must not be provided for PERCENTAGE tax types") {
-            taxRateValidator.validateForCreate(insertDto(rateFlatAmount = Money.of(BigDecimal("1.00"))))
+        assertRefused("This tax is charged as a percentage, so leave the flat amount empty.") {
+            validateForCreate(insertDto(rateFlatAmount = Money.of(BigDecimal("1.00"))))
         }
     }
 
@@ -133,8 +133,8 @@ class TaxRateValidatorGuardsTest {
     fun `a fixed value tax type requires a flat amount`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.FIXED_VALUE)
 
-        assertRefused("rateFlatAmount is required for FIXED_VALUE tax types") {
-            taxRateValidator.validateForCreate(insertDto(ratePercentage = null, rateFlatAmount = null))
+        assertRefused("Enter the flat amount for this tax.") {
+            validateForCreate(insertDto(ratePercentage = null, rateFlatAmount = null))
         }
     }
 
@@ -142,8 +142,8 @@ class TaxRateValidatorGuardsTest {
     fun `a percentage is refused on a fixed value tax type`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.FIXED_VALUE)
 
-        assertRefused("ratePercentage must not be provided for FIXED_VALUE tax types") {
-            taxRateValidator.validateForCreate(
+        assertRefused("This tax is charged as a flat amount, so leave the rate percentage empty.") {
+            validateForCreate(
                 insertDto(ratePercentage = BigDecimal("5"), rateFlatAmount = Money.of(BigDecimal("1.00")))
             )
         }
@@ -152,93 +152,56 @@ class TaxRateValidatorGuardsTest {
     @Test
     fun `a flat amount alone is accepted on a fixed value tax type`() {
         stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.FIXED_VALUE)
-        stubCacheHolding()
+        stubRatesHolding()
 
         assertDoesNotThrow {
-            taxRateValidator.validateForCreate(
+            validateForCreate(
                 insertDto(ratePercentage = null, rateFlatAmount = Money.of(BigDecimal("1.00")))
             )
         }
     }
 
     @Test
-    fun `an open ended rate overlapping an expiring transaction level rate names its expiry`() {
-        stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
-        val expiringRate = existingRate("Other", today.minusDays(5), today.plusDays(30))
-        stubCacheHolding(expiringRate)
-
-        assertRefused("'Other' starts on ${expiringRate.startDate} and expires on ${expiringRate.endDate}. " +
-            "Please adjust your dates to avoid this overlap.") {
-            taxRateValidator.validateForCreate(insertDto(startDate = today, endDate = null))
-        }
-    }
-
-    @Test
-    fun `an open ended rate overlapping an open ended transaction level rate says it never expires`() {
-        stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
-        val openRate = existingRate("Other", today.minusDays(5), null)
-        stubCacheHolding(openRate)
-
-        assertRefused("'Other' starts on ${openRate.startDate} and never expires. " +
-            "Please adjust your dates to avoid this overlap.") {
-            taxRateValidator.validateForCreate(insertDto(startDate = today, endDate = null))
-        }
-    }
-
-    @Test
-    fun `a rate that expired before the new start does not overlap`() {
-        stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
-        stubCacheHolding(existingRate("Old", today.minusDays(30), today.minusDays(1)))
-
-        assertDoesNotThrow { taxRateValidator.validateForCreate(insertDto(startDate = today, endDate = null)) }
-    }
-
-    @Test
-    fun `a rate that ends on the day another starts overlaps it`() {
-        stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
-        stubCacheHolding(existingRate("Later", today.plusDays(10), null))
-
-        assertThrows(LibertyGenericException::class.java) {
-            taxRateValidator.validateForCreate(insertDto(startDate = today, endDate = today.plusDays(10)))
-        }
-        assertDoesNotThrow {
-            taxRateValidator.validateForCreate(insertDto(startDate = today, endDate = today.plusDays(9)))
-        }
-    }
-
-    @Test
-    fun `a rate under another tax type never overlaps`() {
-        stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
-        stubCacheHolding(existingRate("Other", today.minusDays(5), null, UUID.randomUUID()))
-
-        assertDoesNotThrow { taxRateValidator.validateForCreate(insertDto()) }
-    }
-
-    @Test
-    fun `a line item rate only conflicts with an equivalent name`() {
+    fun `a rate cannot reuse the name of a rate with no end date in another category`() {
         stubParent(TaxApplicationLevel.LINE_ITEM, TaxCalculationMethod.PERCENTAGE)
-        stubCacheHolding(existingRate("State Tax", today.minusDays(5), null))
+        stubRatesHolding(existingRate("Levy", today.plusDays(1), null, orgTaxTypeCategoryId = standardCategoryId))
 
-        assertThrows(LibertyGenericException::class.java) {
-            taxRateValidator.validateForCreate(insertDto(name = "state  tax"))
+        val refusal = assertThrows(LibertyGenericException::class.java) {
+            validateForCreate(insertDto(name = "levy"), TaxRateCategoryScope.CategoryRow(reducedCategoryId))
         }
-        assertDoesNotThrow { taxRateValidator.validateForCreate(insertDto(name = "County Tax")) }
+
+        assertEquals("That name is already in use.", refusal.message)
+        assertEquals(
+            "Levy has no end date and uses the same name. Choose a different name.",
+            (refusal.payload as MessageParts).flattenToText()
+        )
+    }
+
+    @Test
+    fun `a rate may reuse the name of the open rate it takes over`() {
+        stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
+        stubRatesHolding(existingRate("Other", today.minusDays(5), null))
+
+        assertDoesNotThrow { validateForCreate(insertDto(name = "Other", startDate = today.plusDays(10))) }
     }
 
     @Test
     fun `a null name update is refused`() {
         val editedRate = existingRate("State", today.minusDays(5), null)
 
-        assertRefused("Name must not be null") {
-            taxRateValidator.validateForUpdate(editedRate, TaxRateUpdateDto(id = editedRate.id, name = Optional.empty()))
+        assertRefused("Enter a name for the rate.") {
+            taxRateValidator
+                .validateForUpdate(editedRate, TaxRateUpdateDto(id = editedRate.id, name = Optional.empty()))
         }
     }
 
     @Test
-    fun `a null end date update is refused`() {
-        val editedRate = existingRate("State", today.minusDays(5), null)
+    fun `clearing the end date of a rate that nothing follows is accepted`() {
+        stubParent(TaxApplicationLevel.TRANSACTION, TaxCalculationMethod.PERCENTAGE)
+        val editedRate = existingRate("State", today.minusDays(5), today.plusDays(10))
+        stubRatesHolding(editedRate)
 
-        assertRefused("End date must not be null") {
+        assertDoesNotThrow {
             taxRateValidator.validateForUpdate(
                 editedRate,
                 TaxRateUpdateDto(id = editedRate.id, endDate = Optional.empty())
@@ -250,7 +213,7 @@ class TaxRateValidatorGuardsTest {
     fun `a blank name update is refused`() {
         val editedRate = existingRate("State", today.minusDays(5), null)
 
-        assertRefused("Name must not be blank") {
+        assertRefused("Enter a name for the rate.") {
             taxRateValidator.validateForUpdate(
                 editedRate,
                 TaxRateUpdateDto(id = editedRate.id, name = Optional.of(""))
@@ -262,7 +225,7 @@ class TaxRateValidatorGuardsTest {
     fun `an end date update in the past is refused`() {
         val editedRate = existingRate("State", today.minusDays(5), null)
 
-        assertRefused("End date must not be in the past") {
+        assertRefused("The end date has already passed. Choose today or a later date.") {
             taxRateValidator.validateForUpdate(
                 editedRate,
                 TaxRateUpdateDto(id = editedRate.id, endDate = Optional.of(today.minusDays(1)))
@@ -274,7 +237,7 @@ class TaxRateValidatorGuardsTest {
     fun `an end date update before the start date is refused`() {
         val editedRate = existingRate("State", today.plusDays(10), null)
 
-        assertRefused("The start date must be before the end date") {
+        assertRefused("The start date must be before the end date. Choose a later end date.") {
             taxRateValidator.validateForUpdate(
                 editedRate,
                 TaxRateUpdateDto(id = editedRate.id, endDate = Optional.of(today.plusDays(5)))
@@ -283,24 +246,84 @@ class TaxRateValidatorGuardsTest {
     }
 
     @Test
-    fun `a renamed line item rate conflicts with an equivalent name over its existing end date`() {
-        stubParent(TaxApplicationLevel.LINE_ITEM, TaxCalculationMethod.PERCENTAGE)
+    fun `a rename alone never checks for overlap`() {
         val editedRate = existingRate("State", today.minusDays(5), today.plusDays(100))
-        val overlappingRate = existingRate("County", today.plusDays(50), today.plusDays(60))
-        val laterRate = existingRate("County", today.plusDays(200), null)
-        stubCacheHolding(editedRate, overlappingRate, laterRate)
+        stubRatesHolding(editedRate, existingRate("County", today.plusDays(50), today.plusDays(60)))
 
-        assertRefused("'County' starts on ${overlappingRate.startDate} and expires on ${overlappingRate.endDate}. " +
-            "Please adjust your dates to avoid this overlap.") {
-            taxRateValidator.validateForUpdate(
-                editedRate,
-                TaxRateUpdateDto(id = editedRate.id, name = Optional.of("county"))
-            )
-        }
         assertDoesNotThrow {
             taxRateValidator.validateForUpdate(
                 editedRate,
-                TaxRateUpdateDto(id = editedRate.id, name = Optional.of("Parish"))
+                TaxRateUpdateDto(id = editedRate.id, name = Optional.of("County"))
+            )
+        }
+    }
+
+    @Test
+    fun `an open rate cannot be renamed to the name of another open rate in any category`() {
+        val editedRate = existingRate("State", today.minusDays(5), null, orgTaxTypeCategoryId = standardCategoryId)
+        stubRatesHolding(
+            editedRate,
+            existingRate("Levy", today.minusDays(5), null, orgTaxTypeCategoryId = reducedCategoryId)
+        )
+
+        assertRefused("That name is already in use.") {
+            renameTo(editedRate, "levy")
+        }
+    }
+
+    @Test
+    fun `an open rate keeps its name when the name is resubmitted or changes only in letter case`() {
+        val editedRate = existingRate("State", today.minusDays(5), null)
+        stubRatesHolding(editedRate)
+
+        assertDoesNotThrow {
+            renameTo(editedRate, "State")
+            renameTo(editedRate, "STATE")
+        }
+    }
+
+    @Test
+    fun `a rate that ends can be renamed to the name of an open rate`() {
+        val editedRate = existingRate("State", today.minusDays(5), today.plusDays(10))
+        stubRatesHolding(
+            editedRate,
+            existingRate("Levy", today.minusDays(5), null, orgTaxTypeCategoryId = reducedCategoryId)
+        )
+
+        assertDoesNotThrow { renameTo(editedRate, "Levy") }
+    }
+
+    @Test
+    fun `clearing an end date is refused while another open rate has the same name`() {
+        val editedRate = existingRate(
+            "Levy", today.minusDays(5), today.plusDays(10), orgTaxTypeCategoryId = standardCategoryId
+        )
+        stubRatesHolding(
+            editedRate,
+            existingRate("Levy", today.minusDays(5), null, orgTaxTypeCategoryId = reducedCategoryId)
+        )
+
+        assertRefused("That name is already in use.") {
+            taxRateValidator.validateForUpdate(
+                editedRate,
+                TaxRateUpdateDto(id = editedRate.id, endDate = Optional.empty())
+            )
+        }
+    }
+
+    @Test
+    fun `a rename that resubmits an end date already in the past is accepted`() {
+        val expiredRate = existingRate("State", today.minusDays(30), today.minusDays(5))
+        stubRatesHolding(expiredRate)
+
+        assertDoesNotThrow {
+            taxRateValidator.validateForUpdate(
+                expiredRate,
+                TaxRateUpdateDto(
+                    id = expiredRate.id,
+                    name = Optional.of("County"),
+                    endDate = Optional.of(today.minusDays(5))
+                )
             )
         }
     }
@@ -309,32 +332,23 @@ class TaxRateValidatorGuardsTest {
     fun `a rate never conflicts with its own stored copy`() {
         stubParent(TaxApplicationLevel.LINE_ITEM, TaxCalculationMethod.PERCENTAGE)
         val editedRate = existingRate("State", today.minusDays(5), null)
-        stubCacheHolding(editedRate)
+        stubRatesHolding(editedRate)
 
         assertDoesNotThrow {
             taxRateValidator.validateForUpdate(
                 editedRate,
-                TaxRateUpdateDto(id = editedRate.id, name = Optional.of("State"))
+                TaxRateUpdateDto(id = editedRate.id, endDate = Optional.of(today.plusDays(10)))
             )
         }
     }
 
     @Test
-    fun `an end date update keeps the current name when checking a line item conflict`() {
+    fun `an end date update conflicts with any rate of the category it reaches whatever the name`() {
         stubParent(TaxApplicationLevel.LINE_ITEM, TaxCalculationMethod.PERCENTAGE)
         val editedRate = existingRate("State", today.minusDays(5), null)
-        val sameNameRate = existingRate("State", today.plusDays(50), null)
         val otherNameRate = existingRate("County", today.plusDays(50), null)
+        stubRatesHolding(editedRate, otherNameRate)
 
-        stubCacheHolding(editedRate, otherNameRate)
-        assertDoesNotThrow {
-            taxRateValidator.validateForUpdate(
-                editedRate,
-                TaxRateUpdateDto(id = editedRate.id, endDate = Optional.of(today.plusDays(100)))
-            )
-        }
-
-        stubCacheHolding(editedRate, sameNameRate)
         assertThrows(LibertyGenericException::class.java) {
             taxRateValidator.validateForUpdate(
                 editedRate,
@@ -343,19 +357,18 @@ class TaxRateValidatorGuardsTest {
         }
     }
 
-    @Test
-    fun `a name only update checks the rate over its stored end date`() {
-        stubParent(TaxApplicationLevel.LINE_ITEM, TaxCalculationMethod.PERCENTAGE)
-        val editedRate = existingRate("State", today.minusDays(5), today.plusDays(100))
-        val rateStartingAfterEditedRateEnds = existingRate("County", today.plusDays(200), null)
-        stubCacheHolding(editedRate, rateStartingAfterEditedRateEnds)
+    private fun renameTo(taxRateDto: TaxRateDto, newName: String) {
+        val taxRateUpdateDto = TaxRateUpdateDto(id = taxRateDto.id, name = Optional.of(newName))
+        taxRateValidator.validateForUpdate(taxRateDto, taxRateUpdateDto)
+    }
 
-        assertDoesNotThrow {
-            taxRateValidator.validateForUpdate(
-                editedRate,
-                TaxRateUpdateDto(id = editedRate.id, name = Optional.of("County"))
-            )
-        }
+    private fun validateForCreate(
+        insertDto: TaxRateInsertDto,
+        taxRateCategoryScope: TaxRateCategoryScope = TaxRateCategoryScope.WholeTransaction
+    ) {
+        val taxTypeRates = taxRateLookup.loadRatesOf(insertDto.orgJurisdictionTaxTypeId)
+        val openRateToClose = taxTypeRates.findOpenRate(taxRateCategoryScope.orgTaxTypeCategoryId, insertDto.startDate)
+        taxRateValidator.validateForCreate(insertDto, taxRateCategoryScope, openRateToClose, taxTypeRates)
     }
 
     private fun assertRefused(expectedMessage: String, action: () -> Unit) {
@@ -382,14 +395,13 @@ class TaxRateValidatorGuardsTest {
         endDate = endDate
     )
 
-    private fun stubCacheHolding(vararg taxRateDtos: TaxRateDto) {
-        `when`(taxRateCache.getAll()).thenReturn(taxRateDtos.toList())
+    private fun stubRatesHolding(vararg taxRateDtos: TaxRateDto) {
+        taxRateLookupFixture.holding(*taxRateDtos)
     }
 
     private fun stubParent(
         taxApplicationLevel: TaxApplicationLevel,
-        taxCalculationMethod: TaxCalculationMethod,
-        status: OrgJurisdictionTaxTypeStatus = OrgJurisdictionTaxTypeStatus.ACTIVE
+        taxCalculationMethod: TaxCalculationMethod
     ) {
         val parent = OrgJurisdictionTaxTypeDto(
             id = orgJurisdictionTaxTypeId,
@@ -397,7 +409,6 @@ class TaxRateValidatorGuardsTest {
             createdOn = OffsetDateTime.now(),
             referenceNumber = "OJTT000001",
             jurisdictionTaxTypeId = jurisdictionTaxTypeId,
-            status = status,
             payableAccountCode = "2100",
         )
         `when`(orgJurisdictionTaxTypeFetcher.getDto(orgJurisdictionTaxTypeId)).thenReturn(parent)
@@ -409,17 +420,7 @@ class TaxRateValidatorGuardsTest {
         name: String,
         startDate: LocalDate,
         endDate: LocalDate?,
-        parentId: UUID = orgJurisdictionTaxTypeId
-    ) = TaxRateDto(
-        id = UUID.randomUUID(),
-        createdById = UUID.randomUUID(),
-        createdOn = OffsetDateTime.now(),
-        referenceNumber = "TR000001",
-        orgJurisdictionTaxTypeId = parentId,
-        name = name,
-        taxIsBilledToCustomerSeparately = true,
-        taxIsIncludedInTaxableAmount = false,
-        startDate = startDate,
-        endDate = endDate,
-    )
+        parentId: UUID = orgJurisdictionTaxTypeId,
+        orgTaxTypeCategoryId: UUID? = null
+    ) = TaxRateTestSupport.taxRateDto(parentId, name, startDate, endDate, orgTaxTypeCategoryId)
 }

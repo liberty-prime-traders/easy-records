@@ -8,7 +8,10 @@ enum class TaxCategory(override val code: String, val label: String) : HasCode {
     STANDARD("STD", "Standard"),
     REDUCED("RED", "Reduced"),
     ZERO_RATED("ZRO", "Zero-rated"),
-    EXEMPT("EXM", "Exempt")
+    EXEMPT("EXM", "Exempt");
+
+    val carriesRate: Boolean
+        get() = this == STANDARD || this == REDUCED
 }
 
 @Converter(autoApply = true)

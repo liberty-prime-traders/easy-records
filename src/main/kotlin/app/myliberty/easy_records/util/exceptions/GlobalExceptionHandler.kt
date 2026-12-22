@@ -1,5 +1,6 @@
 package app.myliberty.easy_records.util.exceptions
 
+import app.myliberty.easy_records.util.MessageParts
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataAccessException
@@ -23,7 +24,7 @@ class GlobalExceptionHandler {
         log.warn("Business error on ${req.method} ${req.requestURI}: ${ex.message}")
         return ResponseEntity
             .status(ex.statusCode)
-            .body(ApiError(ex.message, ex.payload))
+            .body(ApiError(ex.message, ex.payload.takeUnless { it is MessageParts }, ex.payload as? MessageParts))
     }
 
     // Jackson wraps an exception thrown from a request class's init block, so the business error is in the cause chain
@@ -80,5 +81,6 @@ class GlobalExceptionHandler {
 data class ApiError(
     val message: String,
     val body: Any? = null,
+    val messageParts: MessageParts? = null,
     val timestamp: Instant = Instant.now()
 )

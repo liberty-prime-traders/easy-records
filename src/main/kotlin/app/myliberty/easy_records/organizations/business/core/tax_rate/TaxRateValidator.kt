@@ -1,12 +1,13 @@
 package app.myliberty.easy_records.organizations.business.core.tax_rate
 
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeFetcher
-import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeStatus
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateInsertDto
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateUpdateDto
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.JurisdictionTaxTypeFetcher
-import app.myliberty.easy_records.platform.business.tax_type.api.TaxApplicationLevel
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationMethod
+import app.myliberty.easy_records.util.MessageBlock
+import app.myliberty.easy_records.util.MessagePart
+import app.myliberty.easy_records.util.MessageParts
 import app.myliberty.easy_records.util.business.DateTimes
 import app.myliberty.easy_records.util.business.StringUtils
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
@@ -19,42 +20,58 @@ import java.util.UUID
 class TaxRateValidator(
     private val orgJurisdictionTaxTypeFetcher: OrgJurisdictionTaxTypeFetcher,
     private val jurisdictionTaxTypeFetcher: JurisdictionTaxTypeFetcher,
-    private val taxRateCache: TaxRateCache
+    private val taxRateLookup: TaxRateLookup,
+    private val taxRateOverlapValidator: TaxRateOverlapValidator,
+    private val taxRateCategoryCoverageValidator: TaxRateCategoryCoverageValidator
 ) {
 
-    fun validateForCreate(dto: TaxRateInsertDto) {
-        validateName(dto.name)
-        validateDates(dto.startDate, dto.endDate)
-        validateBillingAndInclusionAreNotBothTrue(dto.taxIsBilledToCustomerSeparately, dto.taxIsIncludedInTaxableAmount)
-        val parent = orgJurisdictionTaxTypeFetcher.getDto(dto.orgJurisdictionTaxTypeId)
-        if (parent.status != OrgJurisdictionTaxTypeStatus.ACTIVE)
-            throw LibertyGenericException("Cannot create a rate for an inactive Tax Type")
-        validateRateValue(parent.jurisdictionTaxTypeId, dto.ratePercentage, dto.rateFlatAmount?.toBigDecimal())
-        val taxApplicationLevel = jurisdictionTaxTypeFetcher.getTaxApplicationLevel(parent.jurisdictionTaxTypeId)
-        val overlappingRates = overlappingRates(dto.orgJurisdictionTaxTypeId, dto.startDate, dto.endDate)
-        val conflictingRate = when (taxApplicationLevel) {
-            TaxApplicationLevel.LINE_ITEM -> overlappingRates.firstOrNull { StringUtils.isEquivalent(it.name, dto.name) }
-            TaxApplicationLevel.TRANSACTION -> overlappingRates.firstOrNull()
-        }
-        conflictingRate?.let { throwOverlapError(it) }
+    fun validateForCreate(
+        taxRateInsertDto: TaxRateInsertDto,
+        taxRateCategoryScope: TaxRateCategoryScope,
+        openRateToClose: TaxRateDto?,
+        taxTypeRates: TaxTypeRates
+    ) {
+        validateNameIsNotBlank(taxRateInsertDto.name)
+        validateDates(taxRateInsertDto.startDate, taxRateInsertDto.endDate)
+        validateBillingAndInclusionAreNotBothTrue(
+            taxRateInsertDto.taxIsBilledToCustomerSeparately,
+            taxRateInsertDto.taxIsIncludedInTaxableAmount
+        )
+        val parent = orgJurisdictionTaxTypeFetcher.getDto(taxRateInsertDto.orgJurisdictionTaxTypeId)
+        validateRateValue(
+            parent.jurisdictionTaxTypeId,
+            taxRateInsertDto.ratePercentage,
+            taxRateInsertDto.rateFlatAmount?.toBigDecimal()
+        )
+        taxRateOverlapValidator.validateForCreate(
+            taxTypeRates,
+            taxRateCategoryScope.orgTaxTypeCategoryId,
+            taxRateInsertDto.startDate,
+            taxRateInsertDto.endDate,
+            openRateToClose
+        )
+        validateNameIsNotUsedByAnOpenRate(taxTypeRates, taxRateInsertDto.name, openRateToClose?.id)
     }
 
-    fun validateForUpdate(taxRateDto: TaxRateDto, dto: TaxRateUpdateDto) {
-        val id = taxRateDto.id
-        val updatedName = dto.name?.orElseThrow { LibertyGenericException("Name must not be null") }
-            ?.also { validateName(it) }
-        val updatedEndDate = dto.endDate?.orElseThrow { LibertyGenericException("End date must not be null") }
-            ?.also { validateDates(taxRateDto.startDate, it) }
-        if (updatedName == null && updatedEndDate == null) return
-        val effectiveName = updatedName ?: taxRateDto.name
-        val effectiveEndDate = updatedEndDate ?: taxRateDto.endDate
-        val taxApplicationLevel = getTaxApplicationLevel(taxRateDto.orgJurisdictionTaxTypeId)
-        val candidates = overlappingRates(taxRateDto.orgJurisdictionTaxTypeId, taxRateDto.startDate, effectiveEndDate, excludeId = id)
-        val conflict = when (taxApplicationLevel) {
-            TaxApplicationLevel.LINE_ITEM -> candidates.firstOrNull { StringUtils.isEquivalent(it.name, effectiveName) }
-            TaxApplicationLevel.TRANSACTION -> candidates.firstOrNull()
-        }
-        conflict?.let { throwOverlapError(it) }
+    fun validateForUpdate(taxRateDto: TaxRateDto, taxRateUpdateDto: TaxRateUpdateDto) {
+        val updatedName = taxRateUpdateDto.name?.orElseThrow { LibertyGenericException("Enter a name for the rate.") }
+            ?: taxRateDto.name
+        validateNameIsNotBlank(updatedName)
+        val updatedEndDate = taxRateUpdateDto.applyTo(taxRateDto).endDate
+        val taxTypeRates by lazy { taxRateLookup.loadRatesOf(taxRateDto.orgJurisdictionTaxTypeId) }
+        val endDateChanged = updatedEndDate != taxRateDto.endDate
+        if (endDateChanged)
+            validateEndDateChange(taxRateDto, updatedEndDate, taxTypeRates)
+        val nameChanged = !StringUtils.isEquivalent(updatedName, taxRateDto.name)
+        if (updatedEndDate == null && (nameChanged || endDateChanged))
+            validateNameIsNotUsedByAnOpenRate(taxTypeRates, updatedName, taxRateDto.id)
+    }
+
+    private fun validateEndDateChange(taxRateDto: TaxRateDto, updatedEndDate: LocalDate?, taxTypeRates: TaxTypeRates) {
+        validateDates(taxRateDto.startDate, updatedEndDate)
+        if (updatedEndDate != null)
+            taxRateCategoryCoverageValidator.validateEndDateKeepsCategoryCovered(taxRateDto, updatedEndDate)
+        taxRateOverlapValidator.validateEndDateChange(taxRateDto, updatedEndDate, taxTypeRates)
     }
 
     private fun validateBillingAndInclusionAreNotBothTrue(
@@ -62,41 +79,35 @@ class TaxRateValidator(
         taxIsIncludedInTaxableAmount: Boolean
     ) {
         if (taxIsBilledToCustomerSeparately && taxIsIncludedInTaxableAmount)
-            throw LibertyGenericException("A tax already included in the taxable amount cannot also be billed separately")
+            throw LibertyGenericException(
+                "A tax can't be both included in the amount and billed separately. Choose one."
+            )
     }
 
-    private fun validateName(name: String) {
-        StringUtils.requireHasValue(name, "Name must not be blank")
+    private fun validateNameIsNotBlank(name: String) {
+        StringUtils.requireHasValue(name, "Enter a name for the rate.")
     }
 
     private fun validateDates(startDate: LocalDate, endDate: LocalDate?) {
         if (endDate != null && endDate.isBefore(DateTimes.Local.Now.organization()))
-            throw LibertyGenericException("End date must not be in the past")
+            throw LibertyGenericException("The end date has already passed. Choose today or a later date.")
         if (endDate != null && startDate.isAfter(endDate))
-            throw LibertyGenericException("The start date must be before the end date")
+            throw LibertyGenericException("The start date must be before the end date. Choose a later end date.")
     }
 
-    private fun overlappingRates(
-        orgJurisdictionTaxTypeId: UUID,
-        startDate: LocalDate,
-        endDate: LocalDate?,
-        excludeId: UUID? = null
-    ): List<TaxRateDto> =
-        taxRateCache.getAll().filter {
-            it.orgJurisdictionTaxTypeId == orgJurisdictionTaxTypeId &&
-            (excludeId == null || it.id != excludeId) &&
-            (endDate == null || !it.startDate.isAfter(endDate)) &&
-            (it.endDate == null || !it.endDate.isBefore(startDate))
-        }
-
-    private fun getTaxApplicationLevel(orgJurisdictionTaxTypeId: UUID): TaxApplicationLevel {
-        val parent = orgJurisdictionTaxTypeFetcher.getDto(orgJurisdictionTaxTypeId)
-        return jurisdictionTaxTypeFetcher.getTaxApplicationLevel(parent.jurisdictionTaxTypeId)
-    }
-
-    private fun throwOverlapError(conflict: TaxRateDto) {
-        val expiry = if (conflict.endDate != null) "expires on ${conflict.endDate}" else "never expires"
-        throw LibertyGenericException("'${conflict.name}' starts on ${conflict.startDate} and $expiry. Please adjust your dates to avoid this overlap.")
+    private fun validateNameIsNotUsedByAnOpenRate(taxTypeRates: TaxTypeRates, name: String, excludedRateId: UUID?) {
+        val openRateWithSameName = taxTypeRates.findOpenRateWithName(name, excludedRateId)
+        if (openRateWithSameName != null)
+            throw LibertyGenericException(
+                MessageParts.ofBlocks(
+                    MessageBlock.text(
+                        "That name is already in use.",
+                        MessagePart.bold(openRateWithSameName.name),
+                        MessagePart.plain(" has no end date and uses the same name.")
+                    ),
+                    MessageBlock.text(MessagePart.plain("Choose a different name."))
+                )
+            )
     }
 
     private fun validateRateValue(
@@ -107,19 +118,25 @@ class TaxRateValidator(
         when (jurisdictionTaxTypeFetcher.getCalculationMethod(jurisdictionTaxTypeId)) {
             TaxCalculationMethod.PERCENTAGE -> {
                 if (ratePercentage == null)
-                    throw LibertyGenericException("ratePercentage is required for PERCENTAGE tax types")
+                    throw LibertyGenericException("Enter the rate percentage for this tax.")
                 if (ratePercentage < BigDecimal.ZERO)
-                    throw LibertyGenericException("ratePercentage must be not be negative")
+                    throw LibertyGenericException("The rate percentage can't be negative. Enter 0 or more.")
                 if (ratePercentage > BigDecimal.valueOf(100))
-                    throw LibertyGenericException("ratePercentage must not exceed 100")
+                    throw LibertyGenericException("The rate percentage can't be more than 100. Enter 100 or less.")
                 if (rateFlatAmount != null)
-                    throw LibertyGenericException("rateFlatAmount must not be provided for PERCENTAGE tax types")
+                    throw LibertyGenericException(
+                        "This tax is charged as a percentage, so " +
+                            "leave the flat amount empty."
+                    )
             }
             TaxCalculationMethod.FIXED_VALUE -> {
                 if (rateFlatAmount == null)
-                    throw LibertyGenericException("rateFlatAmount is required for FIXED_VALUE tax types")
+                    throw LibertyGenericException("Enter the flat amount for this tax.")
                 if (ratePercentage != null)
-                    throw LibertyGenericException("ratePercentage must not be provided for FIXED_VALUE tax types")
+                    throw LibertyGenericException(
+                        "This tax is charged as a flat amount, so " +
+                            "leave the rate percentage empty."
+                    )
             }
         }
     }

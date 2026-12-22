@@ -11,5 +11,6 @@ data class OrgTaxTypeDefaultCategoryResponseDto(
     val taxCategoryLabel: String,
     val status: DefaultCategoryStatus,
     val startDate: LocalDate,
-    val endDate: LocalDate?
+    val endDate: LocalDate?,
+    val rateIsMissing: Boolean
 )

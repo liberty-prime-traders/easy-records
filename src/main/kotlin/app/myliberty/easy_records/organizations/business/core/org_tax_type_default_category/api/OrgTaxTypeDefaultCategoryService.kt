@@ -2,6 +2,7 @@ package app.myliberty.easy_records.organizations.business.core.org_tax_type_defa
 
 import app.myliberty.easy_records.configuration.datasource.TransactionalOnOrganizationSchema
 import app.myliberty.easy_records.organizations.business.core.lock.api.OrgEntityAdvisoryLock
+import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeActiveGuard
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeFetcher
 import app.myliberty.easy_records.organizations.business.core.org_tax_type_category.api.OrgTaxTypeCategoryFetcher
 import app.myliberty.easy_records.organizations.business.core.org_tax_type_default_category.OrgTaxTypeDefaultCategoryEntity
@@ -17,6 +18,7 @@ import java.util.UUID
 class OrgTaxTypeDefaultCategoryService(
     private val orgTaxTypeDefaultCategoryRepository: OrgTaxTypeDefaultCategoryRepository,
     private val orgJurisdictionTaxTypeFetcher: OrgJurisdictionTaxTypeFetcher,
+    private val orgJurisdictionTaxTypeActiveGuard: OrgJurisdictionTaxTypeActiveGuard,
     private val orgTaxTypeCategoryFetcher: OrgTaxTypeCategoryFetcher,
     private val orgTaxTypeDefaultCategoryFetcher: OrgTaxTypeDefaultCategoryFetcher,
     private val orgTaxTypeDefaultCategoryValidator: OrgTaxTypeDefaultCategoryValidator,
@@ -37,28 +39,33 @@ class OrgTaxTypeDefaultCategoryService(
         orgTaxTypeDefaultCategoryRepository.saveAll(initialRows)
     }
 
-    fun changeDefault(changeDto: OrgTaxTypeDefaultCategoryChangeDto): List<OrgTaxTypeDefaultCategoryResponseDto> {
-        val orgJurisdictionTaxType = orgJurisdictionTaxTypeFetcher.getDto(changeDto.orgJurisdictionTaxTypeId)
-        orgEntityAdvisoryLock.acquire(LockNamespaces.ORG_TAX_TYPE_DEFAULT_CATEGORY, changeDto.orgJurisdictionTaxTypeId.toString())
+    fun changeDefault(
+        orgTaxTypeDefaultCategoryChangeDto: OrgTaxTypeDefaultCategoryChangeDto
+    ): List<OrgTaxTypeDefaultCategoryResponseDto> {
+        val orgJurisdictionTaxTypeId = orgTaxTypeDefaultCategoryChangeDto.orgJurisdictionTaxTypeId
+        orgJurisdictionTaxTypeActiveGuard.requireActive(orgJurisdictionTaxTypeId)
+        val orgJurisdictionTaxType = orgJurisdictionTaxTypeFetcher.getDto(orgJurisdictionTaxTypeId)
+        orgEntityAdvisoryLock.acquire(LockNamespaces.ORG_TAX_TYPE_DEFAULT_CATEGORY, orgJurisdictionTaxTypeId.toString())
         orgTaxTypeDefaultCategoryValidator.validateChangeAfterLock(
-            changeDto,
+            orgTaxTypeDefaultCategoryChangeDto,
             orgJurisdictionTaxType.jurisdictionTaxTypeId
         )
 
-        val currentDefault = orgTaxTypeDefaultCategoryRepository.findOpenDefault(changeDto.orgJurisdictionTaxTypeId)
+        val newOrgTaxTypeCategoryId = orgTaxTypeCategoryFetcher.requireOpenCategoryId(
+            orgJurisdictionTaxTypeId,
+            orgTaxTypeDefaultCategoryChangeDto.taxCategory
+        )
+        val currentDefault = orgTaxTypeDefaultCategoryRepository.findOpenDefault(orgJurisdictionTaxTypeId)
         if (currentDefault != null) {
-            currentDefault.endDate = changeDto.startDate.minusDays(1)
+            currentDefault.endDate = orgTaxTypeDefaultCategoryChangeDto.startDate.minusDays(1)
             // Hibernate flushes inserts before updates, so the old row must close first or the open-row unique index rejects the new one.
             orgTaxTypeDefaultCategoryRepository.saveAndFlush(currentDefault)
         }
         val newDefault = orgTaxTypeDefaultCategoryRepository.save(
             OrgTaxTypeDefaultCategoryEntity(
-                orgJurisdictionTaxTypeId = changeDto.orgJurisdictionTaxTypeId,
-                orgTaxTypeCategoryId = orgTaxTypeCategoryFetcher.requireOpenCategoryId(
-                    changeDto.orgJurisdictionTaxTypeId,
-                    changeDto.taxCategory
-                ),
-                startDate = changeDto.startDate
+                orgJurisdictionTaxTypeId = orgJurisdictionTaxTypeId,
+                orgTaxTypeCategoryId = newOrgTaxTypeCategoryId,
+                startDate = orgTaxTypeDefaultCategoryChangeDto.startDate
             )
         )
         return orgTaxTypeDefaultCategoryFetcher.toResponseDtos(listOfNotNull(currentDefault, newDefault))
@@ -68,6 +75,7 @@ class OrgTaxTypeDefaultCategoryService(
         val orgJurisdictionTaxTypeId = orgTaxTypeDefaultCategoryRepository
             .findOrgJurisdictionTaxTypeIdById(orgTaxTypeDefaultCategoryId)
             ?: throw DeletingNonExistingRecordException()
+        orgJurisdictionTaxTypeActiveGuard.requireActive(orgJurisdictionTaxTypeId)
         orgEntityAdvisoryLock.acquire(LockNamespaces.ORG_TAX_TYPE_DEFAULT_CATEGORY, orgJurisdictionTaxTypeId.toString())
 
         val timeline = orgTaxTypeDefaultCategoryRepository.findAllByOrgJurisdictionTaxTypeId(orgJurisdictionTaxTypeId)
