@@ -27,10 +27,27 @@ class TaxRateMapperFlagsTest {
                 startDate = LocalDate.of(2026, 1, 1),
             )
 
-            val taxRateEntity = taxRateMapper.toEntity(taxRateInsertDto)
+            val taxRateEntity = taxRateMapper.toEntity(taxRateInsertDto, null)
 
             assertEquals(billedSeparately, taxRateEntity.taxIsBilledToCustomerSeparately)
             assertEquals(includedInTaxableAmount, taxRateEntity.taxIsIncludedInTaxableAmount)
         }
+    }
+
+    @Test
+    fun `the resolved category row reaches the entity and the stored dto`() {
+        val orgTaxTypeCategoryId = UUID.randomUUID()
+        val taxRateInsertDto = TaxRateInsertDto(
+            orgJurisdictionTaxTypeId = UUID.randomUUID(),
+            name = "Levy",
+            ratePercentage = BigDecimal("5"),
+            taxIsBilledToCustomerSeparately = false,
+            taxIsIncludedInTaxableAmount = true,
+            startDate = LocalDate.of(2026, 1, 1),
+        )
+
+        val taxRateEntity = taxRateMapper.toEntity(taxRateInsertDto, orgTaxTypeCategoryId)
+
+        assertEquals(orgTaxTypeCategoryId, taxRateEntity.orgTaxTypeCategoryId)
     }
 }

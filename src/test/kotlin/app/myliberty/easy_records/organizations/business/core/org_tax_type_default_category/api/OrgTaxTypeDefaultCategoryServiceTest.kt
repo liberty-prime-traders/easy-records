@@ -1,6 +1,7 @@
 package app.myliberty.easy_records.organizations.business.core.org_tax_type_default_category.api
 
 import app.myliberty.easy_records.organizations.business.core.lock.api.OrgEntityAdvisoryLock
+import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeActiveGuard
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeDto
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeFetcher
 import app.myliberty.easy_records.organizations.business.core.org_tax_type_category.api.OrgTaxTypeCategoryFetcher
@@ -24,6 +25,7 @@ import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -38,10 +40,12 @@ class OrgTaxTypeDefaultCategoryServiceTest {
     private val orgTaxTypeDefaultCategoryFetcher = mock(OrgTaxTypeDefaultCategoryFetcher::class.java)
     private val orgTaxTypeDefaultCategoryValidator = mock(OrgTaxTypeDefaultCategoryValidator::class.java)
     private val orgEntityAdvisoryLock = mock(OrgEntityAdvisoryLock::class.java)
+    private val orgJurisdictionTaxTypeActiveGuard = mock(OrgJurisdictionTaxTypeActiveGuard::class.java)
 
     private val orgTaxTypeDefaultCategoryService = OrgTaxTypeDefaultCategoryService(
         orgTaxTypeDefaultCategoryRepository,
         orgJurisdictionTaxTypeFetcher,
+        orgJurisdictionTaxTypeActiveGuard,
         orgTaxTypeCategoryFetcher,
         orgTaxTypeDefaultCategoryFetcher,
         orgTaxTypeDefaultCategoryValidator,
@@ -86,6 +90,20 @@ class OrgTaxTypeDefaultCategoryServiceTest {
     }
 
     @Test
+    fun `an unresolvable category leaves the open row untouched`() {
+        val openRow = defaultRow(standardCategoryId, today.minusDays(30))
+        stubChange(history = listOf(openRow))
+        `when`(orgTaxTypeCategoryFetcher.requireOpenCategoryId(orgJurisdictionTaxTypeId, TaxCategory.REDUCED))
+            .thenThrow(IllegalStateException("no open row"))
+
+        assertThrows(IllegalStateException::class.java) {
+            orgTaxTypeDefaultCategoryService.changeDefault(changeDto(TaxCategory.REDUCED, today.plusDays(10)))
+        }
+
+        assertNull(openRow.endDate)
+    }
+
+    @Test
     fun `a first default can be set on a tax type that has none`() {
         stubChange(history = emptyList())
 
@@ -127,7 +145,8 @@ class OrgTaxTypeDefaultCategoryServiceTest {
                 taxCategoryLabel = TaxCategory.REDUCED.label,
                 status = DefaultCategoryStatus.FUTURE,
                 startDate = today.plusDays(5),
-                endDate = null
+                endDate = null,
+                rateIsMissing = false
             )
         )
         `when`(orgTaxTypeDefaultCategoryFetcher.toResponseDtos(anyNonNull<List<OrgTaxTypeDefaultCategoryEntity>>())).thenReturn(responses)
@@ -160,6 +179,19 @@ class OrgTaxTypeDefaultCategoryServiceTest {
     }
 
     @Test
+    fun `a change on an inactive tax type is refused before the lock is taken and nothing is saved`() {
+        doThrow(LibertyGenericException("This tax is not active."))
+            .`when`(orgJurisdictionTaxTypeActiveGuard).requireActive(orgJurisdictionTaxTypeId)
+
+        assertThrows(LibertyGenericException::class.java) {
+            orgTaxTypeDefaultCategoryService.changeDefault(changeDto(TaxCategory.REDUCED, today.plusDays(1)))
+        }
+
+        verifyNoInteractions(orgEntityAdvisoryLock, orgTaxTypeDefaultCategoryValidator)
+        verifyNothingSaved()
+    }
+
+    @Test
     fun `the change is validated after the lock is taken`() {
         val history = listOf(defaultRow(standardCategoryId, today.minusDays(30)))
         stubChange(history = history)
@@ -184,7 +216,8 @@ class OrgTaxTypeDefaultCategoryServiceTest {
             taxCategoryLabel = TaxCategory.STANDARD.label,
             status = DefaultCategoryStatus.CURRENT,
             startDate = earlierRow.startDate,
-            endDate = null
+            endDate = null,
+            rateIsMissing = false
         )
         `when`(orgTaxTypeDefaultCategoryFetcher.toResponseDtos(listOf(earlierRow))).thenReturn(listOf(reopenedRowResponse))
 
@@ -245,6 +278,21 @@ class OrgTaxTypeDefaultCategoryServiceTest {
             orgTaxTypeDefaultCategoryService.deleteFutureDefault(currentRow.id!!)
         }
 
+        verify(orgTaxTypeDefaultCategoryRepository, never()).delete(anyNonNull<OrgTaxTypeDefaultCategoryEntity>())
+    }
+
+    @Test
+    fun `a delete on an inactive tax type is refused before the lock is taken and removes nothing`() {
+        val currentRow = defaultRow(standardCategoryId, today.plusDays(30))
+        stubDelete(currentRow)
+        doThrow(LibertyGenericException("This tax is not active."))
+            .`when`(orgJurisdictionTaxTypeActiveGuard).requireActive(orgJurisdictionTaxTypeId)
+
+        assertThrows(LibertyGenericException::class.java) {
+            orgTaxTypeDefaultCategoryService.deleteFutureDefault(currentRow.id!!)
+        }
+
+        verifyNoInteractions(orgEntityAdvisoryLock, orgTaxTypeDefaultCategoryValidator)
         verify(orgTaxTypeDefaultCategoryRepository, never()).delete(anyNonNull<OrgTaxTypeDefaultCategoryEntity>())
     }
 

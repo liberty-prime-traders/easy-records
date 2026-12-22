@@ -13,7 +13,8 @@ interface OrgTaxTypeDefaultCategoryMapper {
     fun toResponseDto(
         orgTaxTypeDefaultCategoryEntity: OrgTaxTypeDefaultCategoryEntity,
         taxCategory: TaxCategory,
-        today: LocalDate
+        today: LocalDate,
+        rateIsMissing: Boolean
     ): OrgTaxTypeDefaultCategoryResponseDto = OrgTaxTypeDefaultCategoryResponseDto(
         id = requireNotNull(orgTaxTypeDefaultCategoryEntity.id),
         orgJurisdictionTaxTypeId = orgTaxTypeDefaultCategoryEntity.orgJurisdictionTaxTypeId,
@@ -21,6 +22,7 @@ interface OrgTaxTypeDefaultCategoryMapper {
         taxCategoryLabel = taxCategory.label,
         status = DefaultCategoryStatus.of(orgTaxTypeDefaultCategoryEntity.startDate, orgTaxTypeDefaultCategoryEntity.endDate, today),
         startDate = orgTaxTypeDefaultCategoryEntity.startDate,
-        endDate = orgTaxTypeDefaultCategoryEntity.endDate
+        endDate = orgTaxTypeDefaultCategoryEntity.endDate,
+        rateIsMissing = rateIsMissing
     )
 }

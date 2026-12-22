@@ -4,8 +4,7 @@ import app.myliberty.easy_records.platform.business.tax_type.api.TaxCategory
 import java.time.LocalDate
 import java.util.UUID
 
-// Each product folder implements this for its own items. An item with no category of its own on that date is left out of
-// the result, and an id the folder does not own is ignored.
+// An id the folder does not own is ignored, and an item with no category of its own on the date is left out.
 interface ItemTaxCategoryLookup {
 
     val itemNoun: String

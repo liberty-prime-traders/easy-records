@@ -5,6 +5,9 @@ import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_t
 import app.myliberty.easy_records.organizations.business.core.org_tax_type_category.OrgTaxTypeCategoryEntity
 import app.myliberty.easy_records.organizations.business.core.org_tax_type_category.OrgTaxTypeCategoryRepository
 import app.myliberty.easy_records.organizations.business.core.org_tax_type_default_category.api.OrgTaxTypeDefaultCategoryFetcher
+import app.myliberty.easy_records.organizations.business.core.tax_rate.api.ActiveTaxRateDto
+import app.myliberty.easy_records.organizations.business.core.tax_rate.api.RateCoverageRequirement
+import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateFetcher
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.JurisdictionTaxTypeFetcher
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCategory
 import app.myliberty.easy_records.support.WithDefaultOrganizationSession
@@ -21,7 +24,9 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -33,6 +38,7 @@ class OrgTaxTypeCategoryServiceTest {
     private val orgJurisdictionTaxTypeFetcher = mock(OrgJurisdictionTaxTypeFetcher::class.java)
     private val jurisdictionTaxTypeFetcher = mock(JurisdictionTaxTypeFetcher::class.java)
     private val taxCategoryReferences = mock(TaxCategoryReferences::class.java)
+    private val taxRateFetcher = mock(TaxRateFetcher::class.java)
 
     private val orgTaxTypeDefaultCategoryFetcher = mock(OrgTaxTypeDefaultCategoryFetcher::class.java)
 
@@ -41,7 +47,8 @@ class OrgTaxTypeCategoryServiceTest {
         orgJurisdictionTaxTypeFetcher,
         jurisdictionTaxTypeFetcher,
         taxCategoryReferences,
-        orgTaxTypeDefaultCategoryFetcher
+        orgTaxTypeDefaultCategoryFetcher,
+        taxRateFetcher
     )
 
     private val jurisdictionTaxTypeId = UUID.randomUUID()
@@ -253,6 +260,108 @@ class OrgTaxTypeCategoryServiceTest {
 
         assertEquals(true, listedCategories.getValue(openRow.id!!).currentDefault)
         assertEquals(false, listedCategories.getValue(closedRow.id!!).currentDefault)
+    }
+
+    @Test
+    fun `the listing offers a rate carrying category only while it has a current or future rate`() {
+        val standardRow = categoryRow(TaxCategory.STANDARD)
+        standardRow.id = UUID.randomUUID()
+        val reducedRow = categoryRow(TaxCategory.REDUCED)
+        reducedRow.id = UUID.randomUUID()
+        val exemptRow = categoryRow(TaxCategory.EXEMPT)
+        exemptRow.id = UUID.randomUUID()
+        `when`(orgTaxTypeCategoryRepository.findAll()).thenReturn(listOf(standardRow, reducedRow, exemptRow))
+        `when`(taxRateFetcher.findOrgTaxTypeCategoryIdsWithCurrentOrFutureRate(today))
+            .thenReturn(setOf(standardRow.id!!))
+
+        val listedCategories = orgTaxTypeCategoryService.getAll().associateBy { it.id }
+
+        assertEquals(true, listedCategories.getValue(standardRow.id!!).offered)
+        assertEquals(false, listedCategories.getValue(reducedRow.id!!).offered)
+        assertEquals(true, listedCategories.getValue(exemptRow.id!!).offered)
+    }
+
+    @Test
+    fun `an ended category is never offered, even with a future rate`() {
+        val endedRow = categoryRow(TaxCategory.STANDARD, endDate = today.minusDays(1))
+        endedRow.id = UUID.randomUUID()
+        `when`(orgTaxTypeCategoryRepository.findAll()).thenReturn(listOf(endedRow))
+        `when`(taxRateFetcher.findOrgTaxTypeCategoryIdsWithCurrentOrFutureRate(today)).thenReturn(setOf(endedRow.id!!))
+
+        assertEquals(false, orgTaxTypeCategoryService.getAll().single().offered)
+    }
+
+    @Test
+    fun `the listing shows the rate in force today for each category`() {
+        val row = categoryRow(TaxCategory.STANDARD)
+        row.id = UUID.randomUUID()
+        `when`(orgTaxTypeCategoryRepository.findAll()).thenReturn(listOf(row))
+        `when`(taxRateFetcher.findActiveRatesByOrgTaxTypeCategoryId(today)).thenReturn(
+            mapOf(
+                row.id!! to ActiveTaxRateDto(
+                    ratePercentage = BigDecimal("16.00"),
+                    rateFlatAmount = null,
+                    taxIsBilledToCustomerSeparately = true,
+                    taxIsIncludedInTaxableAmount = false
+                )
+            )
+        )
+
+        val listedCategory = orgTaxTypeCategoryService.getAll().single()
+
+        assertEquals(BigDecimal("16.00"), listedCategory.currentRatePercentage)
+        assertNull(listedCategory.currentRateFlatAmount)
+    }
+
+    @Test
+    fun `the listing shows a flat rate amount when the rate in force is a flat one`() {
+        val row = categoryRow(TaxCategory.STANDARD)
+        row.id = UUID.randomUUID()
+        `when`(orgTaxTypeCategoryRepository.findAll()).thenReturn(listOf(row))
+        `when`(taxRateFetcher.findActiveRatesByOrgTaxTypeCategoryId(today)).thenReturn(
+            mapOf(
+                row.id!! to ActiveTaxRateDto(
+                    ratePercentage = null,
+                    rateFlatAmount = BigDecimal("5.00"),
+                    taxIsBilledToCustomerSeparately = false,
+                    taxIsIncludedInTaxableAmount = false
+                )
+            )
+        )
+
+        val listedCategory = orgTaxTypeCategoryService.getAll().single()
+
+        assertEquals(BigDecimal("5.00"), listedCategory.currentRateFlatAmount)
+        assertNull(listedCategory.currentRatePercentage)
+    }
+
+    @Test
+    fun `a category that carries a rate is covered when its rates leave no day open from the date on`() {
+        val standardRow = categoryRow(TaxCategory.STANDARD)
+        standardRow.id = UUID.randomUUID()
+        stubExistingRows(standardRow)
+        val fromDate = today.plusYears(2)
+        val requirement = RateCoverageRequirement(standardRow.id!!, fromDate)
+        `when`(taxRateFetcher.findFirstUncoveredDates(listOf(requirement)))
+            .thenReturn(mapOf(requirement to fromDate.plusDays(30)))
+
+        assertEquals(
+            fromDate.plusDays(30),
+            orgTaxTypeCategoryService.findFirstDayWithoutRate(orgJurisdictionTaxTypeId, TaxCategory.STANDARD, fromDate)
+        )
+    }
+
+    @Test
+    fun `a category that carries no rate never lacks one`() {
+        val zeroRatedRow = categoryRow(TaxCategory.ZERO_RATED)
+        zeroRatedRow.id = UUID.randomUUID()
+        stubExistingRows(zeroRatedRow)
+
+        assertNull(
+            orgTaxTypeCategoryService
+                .findFirstDayWithoutRate(orgJurisdictionTaxTypeId, TaxCategory.ZERO_RATED, today.plusYears(2))
+        )
+        verifyNoInteractions(taxRateFetcher)
     }
 
     private fun stubOrgTaxType() {

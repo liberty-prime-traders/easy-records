@@ -1,7 +1,8 @@
 package app.myliberty.easy_records.organizations.business.core.org_tax_type_category.api
 
-// DEFAULT: the org tax type's default category. OVERRIDE: an item that picks its own category instead of the default.
-enum class TaxCategoryReferenceKind {
-    DEFAULT,
-    OVERRIDE
+// OVERRIDE has no fixed noun: each product folder names its own items.
+enum class TaxCategoryReferenceKind(val fixedNoun: String?) {
+    DEFAULT("default"),
+    OVERRIDE(null),
+    RATE("tax rate")
 }

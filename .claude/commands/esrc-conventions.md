@@ -65,26 +65,8 @@ Apply these rules to every file touched in this session.
 
 ## User-facing wording
 
-Our users run small businesses: a cashier, a shop owner, a stock clerk. Every message, label, hint and screen text is
-written for them, in the words they use at the till, not the words we use in the code.
-
-- Say what happened and what to do next, in everyday terms. "This change has not taken effect yet, so you can still
-  delete it" is good. "Only a default that has not started yet can be deleted" and "Constraint violation on
-  org_tax_type_default_category" are not: the first still talks in our terms (default, started).
-- Tell a short story with real dates, not a rule. Say what the user did and when, where we are today, and what happens
-  next: "On 3 March you scheduled Zero rated to become the default tax category from 10 March. Today is 5 March, so it
-  takes effect in 5 days. If you delete this, Standard stays the default." Use the actual names and dates, and say how
-  long is left ("in 5 days", "tomorrow") instead of leaving the user to count. Refusals follow the same pattern: "This
-  change took effect on 10 March, so it can no longer be deleted."
-- Reuse the words already on the screen for the same thing ("default tax category", not "the tax category products
-  start with"). Pick verbs that match the button: "Delete" removes, and "cancel" reads as closing the panel.
-- Keep software words out of anything the user reads: ids, enum names and codes, table, row, record, entity, payload,
-  null, endpoint, cache, sync, timeline. Use the thing they know: product, sale, supplier, receipt, tax, price, stock.
-- Name the things the user acted on (the product, the tax, the supplier), not the field or the id.
-- Explain consequences before a destructive action: why it is offered and what happens afterwards.
-- Short sentences, no blame, no "invalid" or "illegal". Tell them what is needed ("Choose a payable account"), not
-  what they got wrong.
-- A message that reads like a log line or an exception is rewritten in the same change that touches it.
+Every message, label, description, info-icon and screen text follows `esrc-wording`. Read it before writing or
+touching any user-facing string.
 
 ## YAML
 

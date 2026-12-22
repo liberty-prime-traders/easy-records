@@ -85,3 +85,45 @@ Feature: Tax categories of a registered tax type
     Then the response status should be 400
     And the response error message should be "This tax type applies to the whole transaction, so it has no default tax category"
     And Org_Tax_Type_Default_Category table should have no records in database
+
+  Scenario: Standard and Reduced are offered only while they have a current or future rate
+    Given a jurisdiction type named "Country" exists
+    And a jurisdiction named "Kenya" exists
+    And a tax type named "VAT" exists
+    And the tax type "VAT" applies in the jurisdiction "Kenya"
+    And a payable tax account named "VAT Payable" exists
+    And a recoverable tax account named "VAT Recoverable" exists
+    And the organization has registered "Kenya - VAT" with payable "VAT Payable" and recoverable "VAT Recoverable"
+    When I GET from /secured/org-tax-type-categories/all
+    Then the response status should be 200
+    And response contains details:
+      """json
+      [
+        {"taxCategory": "STANDARD", "offered": false, "currentRatePercentage": null},
+        {"taxCategory": "REDUCED", "offered": false, "currentRatePercentage": null},
+        {"taxCategory": "ZERO_RATED", "offered": true, "currentRatePercentage": null},
+        {"taxCategory": "EXEMPT", "offered": true, "currentRatePercentage": null}
+      ]
+      """
+    Given the tax rate "Standard" is created with payload:
+      """json
+      {
+        "orgJurisdictionTaxTypeId": "{{orgTaxType:Kenya - VAT}}",
+        "name": "Standard",
+        "ratePercentage": 16,
+        "taxIsBilledToCustomerSeparately": false,
+        "taxIsIncludedInTaxableAmount": false,
+        "startDate": "2020-01-01"
+      }
+      """
+    When I GET from /secured/org-tax-type-categories/all
+    Then the response status should be 200
+    And response contains details:
+      """json
+      [
+        {"taxCategory": "STANDARD", "offered": true, "currentRatePercentage": 16},
+        {"taxCategory": "REDUCED", "offered": false, "currentRatePercentage": null},
+        {"taxCategory": "ZERO_RATED", "offered": true, "currentRatePercentage": null},
+        {"taxCategory": "EXEMPT", "offered": true, "currentRatePercentage": null}
+      ]
+      """
