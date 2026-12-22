@@ -1,8 +1,7 @@
 package app.myliberty.easy_records.organizations.rest.endpoints.retail
 
-import app.myliberty.easy_records.locations.business.retail.sale_activity_backfill.api.SaleActivityBackfillOutcome
-import app.myliberty.easy_records.locations.business.retail.sale_activity_backfill.api.SaleActivityBackfiller
 import app.myliberty.easy_records.organizations.business.core.org_profile.api.OrgProfileService
+import app.myliberty.easy_records.organizations.business.core.org_tax_type_default_category.api.OrgTaxTypeDefaultCategoryBackfillService
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
@@ -18,7 +17,7 @@ import app.myliberty.easy_records.util.annotations.CoreEndpoint
 @PreAuthorize("@esrPermissions.isOrganizationAdmin()")
 class AdminDataEndpoint(
     private val orgProfileService: OrgProfileService,
-    private val saleActivityBackfiller: SaleActivityBackfiller,
+    private val orgTaxTypeDefaultCategoryBackfillService: OrgTaxTypeDefaultCategoryBackfillService,
 ) {
 
     @PostMapping("seed-defaults")
@@ -27,10 +26,7 @@ class AdminDataEndpoint(
         return ResponseEntity(HttpStatus.OK)
     }
 
-    @PostMapping("sale-activity/backfill")
+    @PostMapping("org-tax-type-default-category/backfill")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun backfillSaleActivity() = saleActivityBackfiller.startBackfillAllLocations()
-
-    @PostMapping("sale-activity/backfill/preview")
-    fun previewSaleActivityBackfill(): SaleActivityBackfillOutcome = saleActivityBackfiller.previewAllLocations()
+    fun backfillOrgTaxTypeDefaultCategory() = orgTaxTypeDefaultCategoryBackfillService.backfillMissingDefaults()
 }

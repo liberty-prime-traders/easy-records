@@ -36,7 +36,7 @@ class SaleCostRestatementHandlerForKafka(
                 sourceContext = sourceContext(),
                 timestamp = Instant.now(),
                 correlationId = null,
-                stockRevisionId = stockRevision.id!!,
+                stockRevisionId = stockRevision.requiredId(),
                 stockRevisionReferenceNumber = stockRevision.requiredReference(),
                 oldCostTotal = Money.of(oldCostTotal),
                 newCostTotal = Money.of(newCostTotal),

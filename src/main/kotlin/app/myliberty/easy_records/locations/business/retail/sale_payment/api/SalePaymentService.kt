@@ -101,17 +101,21 @@ class SalePaymentService(
         val paymentsBySaleId = payments.groupBy { it.saleId }
         val saleContextBySaleId = saleDataFetcher.lockAndGetSaleContexts(paymentsBySaleId.keys.toList())
         val alreadyVoidedPaymentIds = salePaymentVoidRepository
-            .findBySalePaymentIdIn(payments.map { it.id!! })
+            .findBySalePaymentIdIn(payments.map { it.requiredId() })
             .map { it.salePaymentId }
             .toSet()
         payments.forEach {
-            SalePaymentValidator.guardNotAlreadyVoided(it.id!! in alreadyVoidedPaymentIds, it.requiredReference())
+            SalePaymentValidator.guardNotAlreadyVoided(
+                it.requiredId() in alreadyVoidedPaymentIds, it.requiredReference()
+            )
         }
         saleContextBySaleId.values.forEach { SalePaymentValidator.guardSaleNotVoided(it.status) }
 
         val paidBySaleId = salePaymentFetcher.calculatePaidAmounts(saleContextBySaleId.keys.toList())
         val voidEntityByPaymentId = salePaymentVoidRepository
-            .saveAll(payments.map { SalePaymentVoidEntity(it.id!!, reasonBySalePaymentId.getValue(it.id!!)) })
+            .saveAll(
+                payments.map { SalePaymentVoidEntity(it.requiredId(), reasonBySalePaymentId.getValue(it.requiredId())) }
+            )
             .associateBy { it.salePaymentId }
         val paymentMethodNamesById = paymentMethodDataFetcher.getNamesById()
         val paymentStatusBySaleId = saleContextBySaleId.mapValues { (saleId, saleContext) ->
@@ -126,12 +130,12 @@ class SalePaymentService(
             val salePayments = paymentsBySaleId.getValue(saleId)
             salePaymentVoidHandlerForKafka.publish(
                 saleContext.contactId,
-                salePayments.map { VoidedSalePayment(it, voidEntityByPaymentId.getValue(it.id!!)) },
+                salePayments.map { VoidedSalePayment(it, voidEntityByPaymentId.getValue(it.requiredId())) },
             )
             salePayments.map {
                 SalePaymentMapper.toResponseDto(
                     it,
-                    reasonBySalePaymentId.getValue(it.id!!),
+                    reasonBySalePaymentId.getValue(it.requiredId()),
                     paymentMethodNamesById,
                     paymentStatusBySaleId.getValue(saleId),
                     updatedSaleVersionBySaleId.getValue(saleId),

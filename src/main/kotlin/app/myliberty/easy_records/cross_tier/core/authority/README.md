@@ -308,7 +308,7 @@ underneath only validates the request's *shape* — `requireExactTier`
 `@PreAuthorize` promise) and `requireTierContext` (org/location tier
 needs its header already resolved) — never a caller-authority check.
 This is a general rule, not specific to this endpoint: see
-`.claude/instructions.md`'s "Authorization" section — if a single
+the Authorization section of `esrc-conventions` — if a single
 method would need a dynamic, data-dependent authorization check,
 split it into multiple routes instead of writing the check in code.
 An earlier version of this endpoint did exactly that (one route for

@@ -41,8 +41,8 @@ class DraftSalePersister(
         saleEntity.status = SaleStatus.DRAFT
         saleRepository.save(saleEntity)
 
-        stockReserver.clearBySale(saleEntity.id!!)
-        val retainedSaleAdjustments = saleAdjustmentSyncer.deleteRemoved(saleEntity.id!!, saleSaveRequest)
+        stockReserver.clearBySale(saleEntity.requiredId())
+        val retainedSaleAdjustments = saleAdjustmentSyncer.deleteRemoved(saleEntity.requiredId(), saleSaveRequest)
         val lineSyncResult = SaleLineSync.sync(saleEntity, saleSaveRequest, saleLineRepository)
         if (lineSyncResult.persistedSaleLines.isNotEmpty()) {
             val storageQuantitiesByLocationProductId = lineSyncResult.persistedSaleLines
@@ -50,14 +50,14 @@ class DraftSalePersister(
             val productSummariesByLocationProductId = locationProductDataFetcher
                 .findSummaryByIds(storageQuantitiesByLocationProductId.keys)
             saleValidator.guardSufficientStockForSale(
-                saleEntity.id!!,
+                saleEntity.requiredId(),
                 storageQuantitiesByLocationProductId,
                 productSummariesByLocationProductId,
             )
             val newStockReservations = lineSyncResult.persistedSaleLines.map { saleLine ->
                 NewStockReservation(
-                    saleId = saleEntity.id!!,
-                    saleLineId = saleLine.id!!,
+                    saleId = saleEntity.requiredId(),
+                    saleLineId = saleLine.requiredId(),
                     locationProductId = saleLine.locationProductId,
                     storageQuantityReserved = saleLine.storageQuantity().toStorageQuantity(),
                 )
@@ -73,7 +73,7 @@ class DraftSalePersister(
         )
 
         return SaleSaveResult(
-            saleId = saleEntity.id!!,
+            saleId = saleEntity.requiredId(),
             saleReferenceNumber = saleEntity.requiredReference(),
             newVersion = saleEntity.version,
             saleStatus = saleEntity.status,

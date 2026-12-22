@@ -3,6 +3,7 @@ package app.myliberty.easy_records.cucumber.support.database
 import app.myliberty.easy_records.configuration.datasource.DataSourceBeanNames
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.cucumber.support.context.InjectContext
+import app.myliberty.easy_records.cucumber.support.TestUserRegistry
 import app.myliberty.easy_records.cucumber.support.context.PersistentKey
 import app.myliberty.easy_records.organizations.business.core.location.LocationCache
 import app.myliberty.easy_records.platform.business.organization.OrganizationCache
@@ -34,7 +35,17 @@ class SchemaScopedRunner(
     return when {
       ".organizations." in packageName -> inOrganization(organizationTransactionManager, withLocation = false, block)
       ".locations." in packageName -> inOrganization(locationTransactionManager, withLocation = true, block)
-      else -> TransactionTemplate(platformTransactionManager).execute { block() }!!
+      else -> inPlatform(block)
+    }
+  }
+
+  // Platform tables require created_by_id and no request is running to supply the auditor.
+  private fun <T> inPlatform(block: () -> T): T {
+    SessionContextProvider.initSystemUser(checkNotNull(TestUserRegistry.platformAdminUserId))
+    try {
+      return TransactionTemplate(platformTransactionManager).execute { block() }!!
+    } finally {
+      SessionContextProvider.clear()
     }
   }
 

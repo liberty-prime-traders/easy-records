@@ -37,7 +37,7 @@ class StockTransferOrderDataFetcher(
             .map { it.toDomainDto() }
 
     private fun StockTransferOrderEntity.toDomainDto() = StockTransferOrderDomainDto(
-        id = id!!,
+        id = requiredId(),
         referenceNumber = requiredReference(),
         sourceLocationId = sourceLocationId,
         destinationLocationId = destinationLocationId,

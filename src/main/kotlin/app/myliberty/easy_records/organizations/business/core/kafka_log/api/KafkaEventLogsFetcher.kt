@@ -12,7 +12,7 @@ class KafkaEventLogsFetcher(private val eventProcessingLogRepository: EventProce
     fun getEventsForSourceId(sourceId: UUID): List<KafkaEventLogDto> {
         return eventProcessingLogRepository.findBySourceDocumentId(sourceId).map {
             KafkaEventLogDto(
-                id = it.id!!,
+                id = it.requiredId(),
                 sourceDocumentId = it.sourceDocumentId,
                 referenceNumber = it.requiredReference(),
                 processor = it.consumerGroup,

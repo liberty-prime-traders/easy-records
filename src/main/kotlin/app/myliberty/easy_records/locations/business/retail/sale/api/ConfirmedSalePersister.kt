@@ -56,10 +56,10 @@ class ConfirmedSalePersister(
         saleEntity.notes = saleSaveRequest.notes
         saleRepository.save(saleEntity)
 
-        stockReserver.clearBySale(saleEntity.id!!)
-        val retainedSaleAdjustments = saleAdjustmentSyncer.deleteRemoved(saleEntity.id!!, saleSaveRequest)
+        stockReserver.clearBySale(saleEntity.requiredId())
+        val retainedSaleAdjustments = saleAdjustmentSyncer.deleteRemoved(saleEntity.requiredId(), saleSaveRequest)
         val lineSyncResult = SaleLineSync.sync(saleEntity, saleSaveRequest, saleLineRepository)
-        guardStockAvailability(saleEntity.id!!, lineSyncResult.persistedSaleLines)
+        guardStockAvailability(saleEntity.requiredId(), lineSyncResult.persistedSaleLines)
 
         saleEntity.status = SaleStatus.CONFIRMED
         val saleUpdateResult = saleSaveFinalizer.finalize(
@@ -74,7 +74,7 @@ class ConfirmedSalePersister(
         saleConfirmedHandlerForKafka.publish(saleEntity)
 
         return SaleSaveResult(
-            saleId = saleEntity.id!!,
+            saleId = saleEntity.requiredId(),
             saleReferenceNumber = saleEntity.requiredReference(),
             newVersion = saleEntity.version,
             saleStatus = saleEntity.status,
@@ -100,7 +100,7 @@ class ConfirmedSalePersister(
     ) {
         val saleLineStockRequests = saleLineEntities.map { saleLineEntity ->
             SaleLineStockRequest(
-                saleLineId = saleLineEntity.id!!,
+                saleLineId = saleLineEntity.requiredId(),
                 saleLineReferenceNumber = saleLineEntity.requiredReference(),
                 locationProductId = saleLineEntity.locationProductId,
                 userProvidedQuantity = saleLineEntity.userProvidedQuantity,
@@ -114,11 +114,11 @@ class ConfirmedSalePersister(
             saleEntity.requiredReference()
         ).associateBy { it.saleLineId }
         saleLineEntities.forEach { saleLineEntity ->
-            saleLineEntity.cogsTotal = consumedCostsBySaleLineId.getValue(saleLineEntity.id!!).cost
+            saleLineEntity.cogsTotal = consumedCostsBySaleLineId.getValue(saleLineEntity.requiredId()).cost
         }
         saleLineRepository.saveAll(saleLineEntities)
         saleLineCogsRepository.saveAll(saleLineEntities.map { saleLineEntity ->
-            SaleLineCogsEntity(saleLineId = saleLineEntity.id!!, cogsTotal = saleLineEntity.cogsTotal!!)
+            SaleLineCogsEntity(saleLineId = saleLineEntity.requiredId(), cogsTotal = saleLineEntity.cogsTotal!!)
         })
     }
 

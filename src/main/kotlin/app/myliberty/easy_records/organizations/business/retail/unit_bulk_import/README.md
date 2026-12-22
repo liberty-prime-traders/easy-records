@@ -45,8 +45,8 @@ would mean N full-cache evictions for one import. Instead:
 
 The `ValidatedList` suffix on both names is deliberate — it's the
 caller's contract that the list has already been validated, so the method
-body can skip straight to persistence. See `.claude/instructions.md`'s
-Comments section for why this is a naming convention, not a comment above
+body can skip straight to persistence. See the Comments section of
+`esrc-conventions` for why this is a naming convention, not a comment above
 the method.
 
 ## Unit values: pre-generated ids, topological order, one `saveAll`

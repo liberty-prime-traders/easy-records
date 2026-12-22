@@ -40,7 +40,7 @@ class OpeningStockRevisionHandlerForKafka(
                 sourceContext = sourceContext(),
                 timestamp = Instant.now(),
                 correlationId = null,
-                stockRevisionId = stockRevision.id!!,
+                stockRevisionId = stockRevision.requiredId(),
                 stockRevisionReferenceNumber = stockRevision.requiredReference(),
                 openingStockReferenceNumber = stockRevision.sourceReferenceNumber,
                 revisedTotalCost = Money.of(revisedTotalCost),

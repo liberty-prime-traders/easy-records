@@ -59,7 +59,9 @@ class OrgExpenseStore(
                 )
             }
         )
-        orgExpensePaymentStateRepository.saveAll(orgExpenseEntitys.map { OrgExpensePaymentStateEntity(expenseId = it.id!!) })
+        orgExpensePaymentStateRepository.saveAll(
+            orgExpenseEntitys.map { OrgExpensePaymentStateEntity(expenseId = it.requiredId()) }
+        )
         return orgExpenseEntitys
     }
 

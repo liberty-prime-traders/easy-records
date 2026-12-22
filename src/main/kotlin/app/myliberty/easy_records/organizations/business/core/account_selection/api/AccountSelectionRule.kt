@@ -25,17 +25,15 @@ enum class AccountSelectionRule(val accountDescription: String) {
 
     TAX_PAYABLE("Payable tax account") {
         override fun typeAndPlacementRejectionReason(candidate: AccountSelectionCandidate): String? = when {
-            candidate.accountIsSystemMaintained -> systemParentRejectionReason(candidate, SystemAccount.TAX_PAYABLE)
-            !candidate.isLiability() -> "Org-defined payable tax account must be of type Liability"
-            else -> null
+            !candidate.accountIsSystemMaintained && !candidate.isLiability() -> "Org-defined payable tax account must be of type Liability"
+            else -> systemParentRejectionReason(candidate, SystemAccount.TAX_PAYABLE)
         }
     },
 
     TAX_RECOVERABLE("Recoverable tax account") {
         override fun typeAndPlacementRejectionReason(candidate: AccountSelectionCandidate): String? = when {
-            candidate.accountIsSystemMaintained -> systemParentRejectionReason(candidate, SystemAccount.TAX_RECOVERABLE)
-            !candidate.isAsset() -> "Org-defined recoverable tax account must be of type Asset"
-            else -> null
+            !candidate.accountIsSystemMaintained && !candidate.isAsset() -> "Org-defined recoverable tax account must be of type Asset"
+            else -> systemParentRejectionReason(candidate, SystemAccount.TAX_RECOVERABLE)
         }
     },
 

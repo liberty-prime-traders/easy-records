@@ -34,7 +34,7 @@ class StockAdjustmentDataFetcher(
 
         val currentCursor = pageRows.lastOrNull()
             ?.let { stockAdjustment ->
-                KeysetSearchCursor(stockAdjustment.requiredCreatedOn(), stockAdjustment.id!!).encode()
+                KeysetSearchCursor(stockAdjustment.requiredCreatedOn(), stockAdjustment.requiredId()).encode()
             }
             ?: previousCursor
 
@@ -63,7 +63,9 @@ class StockAdjustmentDataFetcher(
 
     private fun buildResponses(stockAdjustments: List<StockAdjustmentEntity>): List<StockAdjustmentResponseDto> {
         val activeTotalCostByStockAdjustmentId = stockAdjustmentCostRepository
-            .findByStockAdjustmentIdInAndStatus(stockAdjustments.map { it.id!! }, StockAdjustmentCostStatus.ACTIVE)
+            .findByStockAdjustmentIdInAndStatus(
+                stockAdjustments.map { it.requiredId() }, StockAdjustmentCostStatus.ACTIVE
+            )
             .associate { it.stockAdjustmentId to it.totalCost }
         val labelsByLocationProductId = locationProductDataFetcher
             .findSummaryByIds(stockAdjustments.map { stockAdjustment -> stockAdjustment.locationProductId }.toSet())
@@ -72,7 +74,7 @@ class StockAdjustmentDataFetcher(
             buildResponse(
                 stockAdjustment,
                 labelsByLocationProductId.getValue(stockAdjustment.locationProductId),
-                activeTotalCostByStockAdjustmentId.getValue(stockAdjustment.id!!)
+                activeTotalCostByStockAdjustmentId.getValue(stockAdjustment.requiredId())
             )
         }
     }

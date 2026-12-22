@@ -6,5 +6,10 @@ import java.util.UUID
 data class PlatformTaxTypeDto(
     val id: UUID,
     val label: String,
-    val taxRecoveryType: TaxRecoveryType
-) : Serializable
+    val taxRecoveryType: TaxRecoveryType,
+    val taxApplicationLevel: TaxApplicationLevel,
+    val supportedTaxCategories: Set<TaxCategory>
+) : Serializable {
+
+    fun appliesToWholeTransaction(): Boolean = taxApplicationLevel == TaxApplicationLevel.TRANSACTION
+}

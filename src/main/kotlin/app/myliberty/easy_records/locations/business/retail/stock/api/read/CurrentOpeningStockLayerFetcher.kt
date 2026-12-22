@@ -22,7 +22,9 @@ class CurrentOpeningStockLayerFetcher(
             documentReferences, StockItemSource.OPENING_STOCK, StockEntryStatus.REPLACED
         )
         val inboundMovementsByStockEntryId = stockMovementRepository
-            .findByStockEntryIdInAndMovementType(currentStockEntries.map { it.id!! }, MovementType.OPENING_STOCK)
+            .findByStockEntryIdInAndMovementType(
+                currentStockEntries.map { it.requiredId() }, MovementType.OPENING_STOCK
+            )
             .associateBy { it.stockEntryId }
         return currentStockEntries.associate { stockEntry ->
             val documentReference = requireNotNull(stockEntry.documentReference)
@@ -31,7 +33,7 @@ class CurrentOpeningStockLayerFetcher(
                     "Opening stock layer ${stockEntry.requiredReference()} has no inbound movement."
                 )
             documentReference to CurrentOpeningStockLayerDto(
-                stockEntryId = stockEntry.id!!,
+                stockEntryId = stockEntry.requiredId(),
                 documentReference = documentReference,
                 storageBatchSize = stockEntry.storageBatchSize,
                 batchCost = stockEntry.batchCost,

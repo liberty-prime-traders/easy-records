@@ -27,7 +27,4 @@ class ManualJournalEntity(
     @Column(name = "reversal_of_manual_journal_id", updatable = false, unique = true)
     var reversalOfManualJournalId: UUID? = null
 
-) : ImmutableEntity() {
-
-    fun requiredId(): UUID = requireNotNull(id) { "ManualJournalEntity is missing its id" }
-}
+) : ImmutableEntity()

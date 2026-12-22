@@ -22,7 +22,7 @@ class PurchaseUpdater(
     fun updatePaymentStatuses(paymentStatusesByPurchaseId: Map<UUID, PaymentStatus>) {
         val purchases = purchaseRepository.findAllById(paymentStatusesByPurchaseId.keys)
         if (purchases.size != paymentStatusesByPurchaseId.size) throw UpdatingNonExistingRecordException()
-        purchases.forEach { it.paymentStatus = paymentStatusesByPurchaseId.getValue(it.id!!) }
+        purchases.forEach { it.paymentStatus = paymentStatusesByPurchaseId.getValue(it.requiredId()) }
         purchaseRepository.saveAll(purchases)
     }
 

@@ -36,7 +36,7 @@ class PurchaseSearchService(
     val contents = purchaseAssembler.buildResponses(pageRows)
 
     val currentCursor = pageRows.lastOrNull()
-      ?.let { KeysetSearchCursor(it.requiredCreatedOn(), it.id!!).encode() }
+      ?.let { KeysetSearchCursor(it.requiredCreatedOn(), it.requiredId()).encode() }
       ?: pageRequest.previousCursor
 
     return PageResponse(currentCursor = currentCursor, hasMore = hasMore, contents = contents)

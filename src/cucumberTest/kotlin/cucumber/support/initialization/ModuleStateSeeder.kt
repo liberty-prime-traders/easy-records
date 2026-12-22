@@ -40,9 +40,13 @@ class ModuleStateSeeder(
   @TransactionalOnPlatformSchema
   fun deactivateLocationModuleAtEveryLocation(module: Module) {
     runInTestOrganization { organization ->
-      locationService.getAllLocationDtos().forEach { location ->
-        moduleGrantService.deactivateLocationModule(organization.id, location.id, module)
-      }
+      val locationIdsWithModule = moduleGrantRepository.findByOrganizationIdAndRevokedAtIsNull(organization.id)
+        .filter { it.module == module }
+        .mapNotNull { it.locationId }
+        .toSet()
+      locationService.getAllLocationDtos()
+        .filter { it.id in locationIdsWithModule }
+        .forEach { location -> moduleGrantService.deactivateLocationModule(organization.id, location.id, module) }
     }
   }
 

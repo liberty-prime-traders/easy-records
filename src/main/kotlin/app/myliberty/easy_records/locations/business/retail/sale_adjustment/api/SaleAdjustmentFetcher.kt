@@ -25,7 +25,7 @@ class SaleAdjustmentFetcher(
         val saleAdjustmentDtosBySaleId = saleAdjustmentRepository.findBySaleIdInOrderByCreatedOnAscIdAsc(saleIds)
             .groupBy({ it.saleId }, { entity ->
                 SaleAdjustmentDto(
-                    id = entity.id!!,
+                    id = entity.requiredId(),
                     saleLineId = entity.saleLineId,
                     adjustmentReasonId = entity.adjustmentReasonId,
                     direction = entity.direction,

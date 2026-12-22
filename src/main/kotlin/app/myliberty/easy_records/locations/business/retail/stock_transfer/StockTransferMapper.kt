@@ -4,7 +4,7 @@ import app.myliberty.easy_records.locations.business.retail.stock.api.updater.St
 
 
 fun StockTransferDispatchEntity.toDomainDto() = StockTransferDispatchDomainDto(
-    id = id!!,
+    id = requiredId(),
     referenceNumber = requiredReference(),
     stockTransferOrderRef = stockTransferOrderRef,
     status = status,
@@ -16,7 +16,7 @@ fun StockTransferDispatchEntity.toDomainDto() = StockTransferDispatchDomainDto(
 )
 
 fun StockTransferDraftLineEntity.toDomainDto() = StockTransferDraftLineDomainDto(
-    id = id!!,
+    id = requiredId(),
     referenceNumber = requiredReference(),
     stockTransferDispatchId = stockTransferDispatchId,
     locationProductId = locationProductId,
@@ -28,7 +28,7 @@ fun StockTransferDraftLineEntity.toDomainDto() = StockTransferDraftLineDomainDto
 )
 
 fun StockTransferDispatchLineEntity.toDomainDto() = StockTransferDispatchLineDomainDto(
-    id = id!!,
+    id = requiredId(),
     referenceNumber = requiredReference(),
     stockTransferDispatchId = stockTransferDispatchId,
     locationProductId = locationProductId,
@@ -43,7 +43,7 @@ fun StockTransferDispatchLineEntity.toDomainDto() = StockTransferDispatchLineDom
 )
 
 fun StockTransferReceiptEntity.toDomainDto() = StockTransferReceiptDomainDto(
-    id = id!!,
+    id = requiredId(),
     referenceNumber = requiredReference(),
     stockTransferOrderRef = stockTransferOrderRef,
     receivedById = receivedById,
@@ -55,7 +55,7 @@ fun StockTransferReceiptEntity.toDomainDto() = StockTransferReceiptDomainDto(
 )
 
 fun StockTransferReceiptLineEntity.toDomainDto() = StockTransferReceiptLineDomainDto(
-    id = id!!,
+    id = requiredId(),
     referenceNumber = requiredReference(),
     stockTransferReceiptId = stockTransferReceiptId,
     stockTransferDispatchLineRef = stockTransferDispatchLineRef,

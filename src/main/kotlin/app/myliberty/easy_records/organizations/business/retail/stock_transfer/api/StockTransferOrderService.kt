@@ -63,7 +63,7 @@ class StockTransferOrderService(
             ?: throw LibertyGenericException("Stock transfer order $referenceNumber not found")
 
     private fun StockTransferOrderEntity.toDomainDto() = StockTransferOrderDomainDto(
-        id = id!!,
+        id = requiredId(),
         referenceNumber = requiredReference(),
         sourceLocationId = sourceLocationId,
         destinationLocationId = destinationLocationId,

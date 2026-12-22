@@ -63,7 +63,7 @@ class StockTransferDispatchService(
     fun dispatch(orderReferenceNumber: String): StockTransferResponse {
         val orderBeforeDispatch = stockTransferOrderLocker.lockThenFetch(orderReferenceNumber)
         val dispatchEntity = stockTransferDraftDispatchFetcher.requireDraftDispatch(orderReferenceNumber)
-        val draftLines = stockTransferDraftLineRepository.findByStockTransferDispatchId(dispatchEntity.id!!)
+        val draftLines = stockTransferDraftLineRepository.findByStockTransferDispatchId(dispatchEntity.requiredId())
         if (draftLines.isEmpty()) throw LibertyGenericException("Cannot dispatch a transfer with no lines")
 
         val locationProductIds = draftLines.map { it.locationProductId }
@@ -85,7 +85,7 @@ class StockTransferDispatchService(
         )
 
         val dispatchLines = StockTransferFifoAllocator.allocateDispatchLines(
-            dispatchId = dispatchEntity.id!!,
+            dispatchId = dispatchEntity.requiredId(),
             draftLines = draftLines,
             fifoEntriesByProduct = fifoEntriesByProduct,
             orgProductIdByLocationProductId = orgProductIdByLocationProductId,
@@ -95,7 +95,7 @@ class StockTransferDispatchService(
             productLabelByLocationProductId = productLabelByLocationProductId
         )
 
-        stockTransferDraftLineRepository.deleteByStockTransferDispatchId(dispatchEntity.id!!)
+        stockTransferDraftLineRepository.deleteByStockTransferDispatchId(dispatchEntity.requiredId())
         stockTransferDispatchLineRepository.saveAll(dispatchLines)
 
         stockTransferStockUpdater.consumeStockForDispatch(toStockRequests(dispatchEntity.requiredReference(), dispatchLines))

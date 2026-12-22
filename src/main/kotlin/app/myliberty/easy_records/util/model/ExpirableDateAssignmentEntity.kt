@@ -15,8 +15,10 @@ abstract class ExpirableDateAssignmentEntity(
 
 ) : HasReferenceEntity() {
 
-    fun isActive(): Boolean {
-        val today = DateTimes.Local.Now.organization()
-        return !startDate.isAfter(today) && (endDate == null || !endDate!!.isBefore(today))
+    fun isActive(): Boolean = isInForceOn(DateTimes.Local.Now.organization())
+
+    fun isInForceOn(date: LocalDate): Boolean {
+        val lastDay = endDate
+        return !startDate.isAfter(date) && (lastDay == null || !lastDay.isBefore(date))
     }
 }

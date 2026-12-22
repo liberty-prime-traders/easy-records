@@ -16,4 +16,5 @@ object LockNamespaces {
     const val FUND_MOVEMENT = "fund_movement"
     const val LOAN = "loan"
     const val MANUAL_JOURNAL = "manual_journal"
+    const val ORG_TAX_TYPE_DEFAULT_CATEGORY = "org_tax_type_default_category"
 }

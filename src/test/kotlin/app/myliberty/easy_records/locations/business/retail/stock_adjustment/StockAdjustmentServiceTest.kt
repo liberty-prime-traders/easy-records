@@ -18,6 +18,7 @@ import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentCreateDto
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentDataFetcher
 import app.myliberty.easy_records.organizations.business.retail.stock_movement_reason.api.StockDirection
+import app.myliberty.easy_records.util.business.lock.LockNamespaces
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.search.StockAdjustmentSearchFetcher
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentService
 import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.FiscalPeriodService
@@ -95,17 +96,19 @@ class StockAdjustmentServiceTest {
     private val stockAdjustmentCostRepository = mock(StockAdjustmentCostRepository::class.java)
     private val productStockBreakdownProvider = mock(ProductStockBreakdownProvider::class.java)
     private val quantityBreakdown = mock(QuantityBreakdown::class.java) { invocation -> "${invocation.arguments[0]} Cartons" }
+    private val locationProductService = mock(LocationProductService::class.java)
+    private val entityAdvisoryLock = mock(EntityAdvisoryLock::class.java)
     private val stockAdjustmentService = StockAdjustmentService(
         stockAdjustmentRepository,
         stockAdjustmentCostRepository,
         productStockBreakdownProvider,
         stockAdjustmentStockUpdater,
         stockAdjustmentHandlerForKafka,
-        mock(LocationProductService::class.java),
+        locationProductService,
         locationProductDataFetcher,
         stockMovementReasonService,
         mock(FiscalPeriodService::class.java),
-        mock(EntityAdvisoryLock::class.java),
+        entityAdvisoryLock,
         referenceNumberGenerator,
         StockAdjustmentDataFetcher(
             stockAdjustmentCostRepository,
@@ -155,6 +158,25 @@ class StockAdjustmentServiceTest {
         assertEquals(BigDecimal("3"), response.userProvidedQuantity)
         assertEquals("STADJ000001", publishedStockAdjustments.single().referenceNumber)
         assertEquals(emptyList<Pair<MovementType, UUID?>>(), guardedReasons)
+    }
+
+    @Test
+    fun `an adjustment locks the product and requires it to be active before stock moves`() {
+        stockAdjustmentService.adjust(createDto(StockAdjustmentCategory.FREE_GOODS, "3", unitCost = "10.50", note = "Bonus cartons on PO-12"))
+
+        verify(entityAdvisoryLock).acquire(LockNamespaces.PRODUCT, setOf(locationProductId))
+        verify(locationProductService).guardAllActive(listOf(locationProductId))
+    }
+
+    @Test
+    fun `the note and the reason are kept on the saved adjustment`() {
+        stockAdjustmentService.adjust(
+            createDto(StockAdjustmentCategory.OTHER, "1", direction = StockDirection.DECREASE, stockMovementReasonId = stockMovementReasonId)
+        )
+
+        assertEquals(stockMovementReasonId, publishedStockAdjustments.single().stockMovementReasonId)
+        stockAdjustmentService.adjust(createDto(StockAdjustmentCategory.FREE_GOODS, "3", unitCost = "10.50", note = "Bonus cartons on PO-12"))
+        assertEquals("Bonus cartons on PO-12", publishedStockAdjustments.last().note)
     }
 
     @Test

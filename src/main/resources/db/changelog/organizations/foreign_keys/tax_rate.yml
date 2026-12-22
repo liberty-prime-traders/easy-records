@@ -19,3 +19,24 @@ databaseChangeLog:
         - dropForeignKeyConstraint:
             baseTableName: tax_rate
             constraintName: tax_rate_org_jurisdiction_tax_type_id_fk
+
+  - changeSet:
+      id: add-fk-tax-rate-org-tax-type-category-id
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - foreignKeyConstraintExists:
+                foreignKeyName: tax_rate_org_tax_type_category_id_fk
+      changes:
+        - addForeignKeyConstraint:
+            baseTableName: tax_rate
+            baseColumnNames: org_tax_type_category_id
+            referencedTableName: org_tax_type_category
+            referencedColumnNames: id
+            constraintName: tax_rate_org_tax_type_category_id_fk
+      rollback:
+        - dropForeignKeyConstraint:
+            baseTableName: tax_rate
+            constraintName: tax_rate_org_tax_type_category_id_fk

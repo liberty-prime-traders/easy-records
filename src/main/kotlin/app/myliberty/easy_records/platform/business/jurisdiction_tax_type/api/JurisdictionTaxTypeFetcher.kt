@@ -5,6 +5,7 @@ import app.myliberty.easy_records.platform.business.jurisdiction.api.Jurisdictio
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.JurisdictionTaxTypeCache
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxCalculationMethod
 import app.myliberty.easy_records.platform.business.tax_type.api.PlatformTaxTypeDto
+import app.myliberty.easy_records.platform.business.tax_type.api.TaxCategory
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxApplicationLevel
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxTypeDto
 import app.myliberty.easy_records.platform.business.tax_type.api.TaxTypeFetcher
@@ -27,6 +28,9 @@ class JurisdictionTaxTypeFetcher(
     fun getTaxApplicationLevel(jurisdictionTaxTypeId: UUID): TaxApplicationLevel {
         return getTaxType(jurisdictionTaxTypeId).taxApplicationLevel
     }
+
+    fun getSupportedTaxCategories(jurisdictionTaxTypeId: UUID): Set<TaxCategory> =
+        getTaxType(jurisdictionTaxTypeId).supportedTaxCategories()
 
     fun getTaxType(jurisdictionTaxTypeId: UUID): TaxTypeDto {
         val link = getLink(jurisdictionTaxTypeId)
@@ -64,7 +68,13 @@ class JurisdictionTaxTypeFetcher(
         return jurisdictionTaxTypeCache.getAll().mapNotNull { link ->
             val jurisdiction = jurisdictionIndex[link.jurisdictionId] ?: return@mapNotNull null
             val taxType = taxTypeIndex[link.taxTypeId] ?: return@mapNotNull null
-            link.id to PlatformTaxTypeDto(taxType.id, "${jurisdiction.name} - ${taxType.name}", taxType.taxRecoveryType)
+            link.id to PlatformTaxTypeDto(
+                taxType.id,
+                "${jurisdiction.name} - ${taxType.name}",
+                taxType.taxRecoveryType,
+                taxType.taxApplicationLevel,
+                taxType.supportedTaxCategories()
+            )
         }.toMap()
     }
 
