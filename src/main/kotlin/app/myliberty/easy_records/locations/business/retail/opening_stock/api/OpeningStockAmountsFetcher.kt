@@ -40,7 +40,9 @@ class OpeningStockAmountsFetcher(
             openingStocks.map { it.requiredReference() }
         )
         return openingStocks.associate {
-            it.locationProductId to OpeningStockWithLayer(it.id!!, currentLayers.getValue(it.requiredReference()))
+            it.locationProductId to OpeningStockWithLayer(
+                it.requiredId(), currentLayers.getValue(it.requiredReference())
+            )
         }
     }
 }

@@ -34,7 +34,7 @@ class PurchaseService(
     locationProductService.guardAllActive(purchaseCreateDto.linesToAdd.map { it.locationProductId })
     val purchase = PurchaseMapper.toDraftEntity(purchaseCreateDto).also { purchaseRepository.save(it) }
     val lines = PurchaseMapper.toLineEntities(
-      purchase.id!!,
+      purchase.requiredId(),
       purchaseCreateDto.linesToAdd,
       resolveStorageUnitsPerUserProvidedUnit(purchaseCreateDto.linesToAdd)
     )
@@ -52,7 +52,7 @@ class PurchaseService(
     val purchase = purchaseDataFetcher.lockAndGetPurchase(purchaseUpdateDto.id)
     PurchaseValidator.guardIsDraft(purchase)
     PurchaseMapper.applyDraftUpdate(purchase, purchaseUpdateDto)
-    val lineUpdates = purchaseLinesResolver.detanglePurchaseLines(purchase.id!!, purchaseUpdateDto)
+    val lineUpdates = purchaseLinesResolver.detanglePurchaseLines(purchase.requiredId(), purchaseUpdateDto)
     PurchaseValidator.guardNoDuplicateProducts(lineUpdates.resultingLines)
     purchaseRepository.save(purchase)
     persistLineUpdates(lineUpdates)
@@ -67,7 +67,7 @@ class PurchaseService(
     locationProductService.guardAllActive(purchaseCreateDto.linesToAdd.map { it.locationProductId })
     val purchase = PurchaseMapper.toOrderEntity(purchaseCreateDto).also { purchaseRepository.save(it) }
     val lines = PurchaseMapper.toLineEntities(
-      purchase.id!!,
+      purchase.requiredId(),
       purchaseCreateDto.linesToAdd,
       resolveStorageUnitsPerUserProvidedUnit(purchaseCreateDto.linesToAdd)
     )
@@ -80,7 +80,7 @@ class PurchaseService(
     val purchase = purchaseDataFetcher.lockAndGetPurchase(purchaseUpdateDto.id)
     PurchaseValidator.guardIsDraft(purchase)
     PurchaseMapper.convertDraftToOrder(purchase, purchaseUpdateDto)
-    val lineUpdates = purchaseLinesResolver.detanglePurchaseLines(purchase.id!!, purchaseUpdateDto)
+    val lineUpdates = purchaseLinesResolver.detanglePurchaseLines(purchase.requiredId(), purchaseUpdateDto)
     PurchaseValidator.guardHasLines(lineUpdates.resultingLines)
     PurchaseValidator.guardNoDuplicateProducts(lineUpdates.resultingLines)
     PurchaseValidator.guardPositiveUnitCosts(lineUpdates.resultingLines.map { it.unitCost })

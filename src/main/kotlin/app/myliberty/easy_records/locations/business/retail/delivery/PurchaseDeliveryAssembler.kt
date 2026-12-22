@@ -18,7 +18,7 @@ class PurchaseDeliveryAssembler(
     productSummaries: Map<UUID, LocationProductSummaryDto>
   ): List<PurchaseDeliveryResponseDto> {
     if (deliveries.isEmpty()) return emptyList()
-    val deliveryIds = deliveries.map { it.id!! }
+    val deliveryIds = deliveries.map { it.requiredId() }
     val allDeliveryLines = purchaseDeliveryLineRepository.findByPurchaseDeliveryIdIn(deliveryIds)
     val deliveryLinesByDeliveryId = allDeliveryLines.groupBy { it.purchaseDeliveryId }
     return deliveries.map { delivery ->
@@ -34,7 +34,7 @@ class PurchaseDeliveryAssembler(
     productSummaries: Map<UUID, LocationProductSummaryDto>
   ): PurchaseDeliveryResponseDto {
     return PurchaseDeliveryResponseDto(
-      id = delivery.id!!,
+      id = delivery.requiredId(),
       referenceNumber = delivery.requiredReference(),
       purchaseId = delivery.purchaseId,
       status = delivery.status,
@@ -44,7 +44,7 @@ class PurchaseDeliveryAssembler(
         val purchaseLine = purchaseLineById[dl.purchaseLineId]!!
         val product = productSummaries[purchaseLine.locationProductId]!!
         PurchaseDeliveryLineResponseDto(
-          id = dl.id!!,
+          id = dl.requiredId(),
           referenceNumber = dl.requiredReference(),
           userProvidedQuantityDelivered = dl.userProvidedQuantityDelivered,
           unitId = dl.unitId,

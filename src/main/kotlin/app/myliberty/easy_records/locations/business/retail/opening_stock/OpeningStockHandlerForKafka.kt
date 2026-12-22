@@ -38,7 +38,7 @@ class OpeningStockHandlerForKafka(
                 ),
                 timestamp = Instant.now(),
                 correlationId = null,
-                openingStockId = requireNotNull(openingStock.id),
+                openingStockId = openingStock.requiredId(),
                 ledgerSourceReferenceNumber = openingStock.requiredReference(),
                 locationProductId = openingStock.locationProductId,
                 totalCost = Money.of(openingStock.totalCost),

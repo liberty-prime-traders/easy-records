@@ -91,16 +91,16 @@ abstract class JpaExpenseStore(
 
     override fun loadForExpenses(expenseIds: Collection<UUID>): ExpenseAggregate {
         val expenseEntities = expenseRepository.findAllById(expenseIds)
-        val missingExpenseIds = expenseIds.toSet() - expenseEntities.map { it.id!! }.toSet()
+        val missingExpenseIds = expenseIds.toSet() - expenseEntities.map { it.requiredId() }.toSet()
         if (missingExpenseIds.isNotEmpty()) throw LibertyGenericException("Expense $missingExpenseIds not found")
         return assemble(expenseBatchRepository.findAllById(expenseEntities.map { it.batchId }.toSet()), expenseEntities)
     }
 
     private fun assemble(batchEntities: List<ExpenseBatchBase>, expenseEntities: List<ExpenseBase>): ExpenseAggregate {
-        val expenseIds = expenseEntities.map { it.id!! }
+        val expenseIds = expenseEntities.map { it.requiredId() }
         val paymentEntities = if (expenseIds.isEmpty()) emptyList() else expensePaymentRepository.findByExpenseIdIn(expenseIds)
         val paymentVoidEntities = if (paymentEntities.isEmpty()) emptyList() else
-            expensePaymentVoidRepository.findByExpensePaymentIdIn(paymentEntities.map { it.id!! })
+            expensePaymentVoidRepository.findByExpensePaymentIdIn(paymentEntities.map { it.requiredId() })
         val expenseVoidEntities = if (expenseIds.isEmpty()) emptyList() else expenseVoidRepository.findByExpenseIdIn(expenseIds)
         val paymentStateEntities = if (expenseIds.isEmpty()) emptyList() else expensePaymentStateRepository.findByExpenseIdIn(expenseIds)
         return ExpenseAggregate(

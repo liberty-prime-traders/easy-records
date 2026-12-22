@@ -25,7 +25,7 @@ class SupplierPaymentDataFetcher(
         val payments = supplierPaymentRepository.findByPurchaseId(purchaseId)
         if (payments.isEmpty()) return emptyList()
         val voidsByPaymentId = supplierPaymentVoidRepository
-            .findBySupplierPaymentIdIn(payments.map { it.id!! })
+            .findBySupplierPaymentIdIn(payments.map { it.requiredId() })
             .associateBy { it.supplierPaymentId }
         return assembler.buildResponses(payments, voidsByPaymentId)
     }

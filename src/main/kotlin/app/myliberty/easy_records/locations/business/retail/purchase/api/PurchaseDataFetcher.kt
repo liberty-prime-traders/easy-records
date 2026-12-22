@@ -34,7 +34,7 @@ class PurchaseDataFetcher(
 
     companion object {
       fun from(purchaseEntity: PurchaseEntity) = PurchaseInfo(
-        purchaseEntity.id!!,
+        purchaseEntity.requiredId(),
         purchaseEntity.requiredReference(),
         purchaseEntity.supplierId,
         purchaseEntity.purchaseStatus,
@@ -70,7 +70,7 @@ class PurchaseDataFetcher(
 
   fun findPurchaseInfoByIds(purchaseIds: Set<UUID>): Map<UUID, PurchaseInfo> {
     return purchaseRepository.findAllById(purchaseIds)
-      .associateBy({ it.id!! }, { PurchaseInfo.from(it) })
+      .associateBy({ it.requiredId() }, { PurchaseInfo.from(it) })
   }
 
   @TransactionalOnLocationSchema(propagation = Propagation.MANDATORY)

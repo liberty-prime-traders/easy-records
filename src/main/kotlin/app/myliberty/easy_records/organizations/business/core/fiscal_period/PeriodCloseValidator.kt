@@ -16,7 +16,7 @@ class PeriodCloseValidator(
     fun assertCanClose(period: FiscalPeriodEntity) {
         if (period.isClosed) throw LibertyGenericException("Period '${period.name}' is already closed")
         if (!isClosable(period.endDate)) throw LibertyGenericException("Period '${period.name}' has not ended yet and cannot be closed")
-        if (period.yearEnd && hasOpenSiblings(period.id!!, period.endDate)) {
+        if (period.yearEnd && hasOpenSiblings(period.requiredId(), period.endDate)) {
             throw LibertyGenericException("All periods in the fiscal year must be closed before closing '${period.name}'")
         }
     }

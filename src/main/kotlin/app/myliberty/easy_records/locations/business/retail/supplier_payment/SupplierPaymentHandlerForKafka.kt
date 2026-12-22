@@ -40,7 +40,7 @@ class SupplierPaymentHandlerForKafka(
                 ),
                 timestamp = Instant.now(),
                 correlationId = null,
-                paymentId = payment.id!!,
+                paymentId = payment.requiredId(),
                 supplierId = supplierId,
                 paymentMethodAccountCode = payment.paymentMethodAccountCode,
                 amount = PositiveMoney.of(payment.amount),

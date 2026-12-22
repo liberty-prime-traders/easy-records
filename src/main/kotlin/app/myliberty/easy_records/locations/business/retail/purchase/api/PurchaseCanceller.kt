@@ -46,7 +46,7 @@ class PurchaseCanceller(
     }
 
     private fun cancelLines(existingLines: List<PurchaseLineEntity>, cancels: List<PurchaseCancelLinesDto>) {
-        val linesById = existingLines.associateBy { it.id!! }
+        val linesById = existingLines.associateBy { it.requiredId() }
         val cancelledLines = cancels.mapNotNull { cancel -> linesById[cancel.purchaseLineId]?.let { it to cancel } }
         val storageUnitsPerUserProvidedUnitByLocationProductId = locationProductDataFetcher.getStorageUnitsPerUserProvidedUnit(
             cancelledLines

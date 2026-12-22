@@ -11,7 +11,6 @@ import app.myliberty.easy_records.util.model.TableName
 import app.myliberty.easy_records.util.model.TableNames
 import java.math.BigDecimal
 import java.time.LocalDate
-import java.util.UUID
 
 @Entity
 @Table(name = TableNames.CONTACT_OPENING_SETTLEMENT)
@@ -37,7 +36,4 @@ class ContactOpeningSettlementEntity(
     @Column(name = "note", updatable = false)
     var note: String?
 
-) : ImmutableEntity() {
-
-    fun requiredId(): UUID = requireNotNull(id) { "ContactOpeningSettlementEntity is missing its id" }
-}
+) : ImmutableEntity()

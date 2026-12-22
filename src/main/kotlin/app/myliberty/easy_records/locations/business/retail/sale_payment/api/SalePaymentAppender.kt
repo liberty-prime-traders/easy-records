@@ -32,7 +32,7 @@ class SalePaymentAppender(
             .mapIndexed { paymentIndex, salePaymentSaveRequest ->
                 val savedSalePayment = writeResult.savedSalePayments[paymentIndex]
                 salePaymentSaveRequest.clientKey to PersistedSalePayment(
-                    id = savedSalePayment.id!!,
+                    id = savedSalePayment.requiredId(),
                     paymentDate = savedSalePayment.paymentDate,
                 )
             }.toMap()

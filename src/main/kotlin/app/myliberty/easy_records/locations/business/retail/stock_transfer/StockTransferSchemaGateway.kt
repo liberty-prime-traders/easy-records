@@ -34,7 +34,7 @@ class StockTransferSchemaGateway(
     fun readDispatchAndLines(orderReferenceNumber: String): DispatchWithLines {
         val dispatch = stockTransferDispatchRepository.findByStockTransferOrderRef(orderReferenceNumber)
             ?: throw LibertyGenericException("Dispatch not found for order $orderReferenceNumber")
-        val lines = stockTransferDispatchLineRepository.findByStockTransferDispatchId(dispatch.id!!)
+        val lines = stockTransferDispatchLineRepository.findByStockTransferDispatchId(dispatch.requiredId())
         return DispatchWithLines(dispatch, lines)
     }
 
@@ -42,11 +42,11 @@ class StockTransferSchemaGateway(
     fun readReceiptSnapshot(orderReferenceNumber: String): ReceiptSnapshot? {
         val receipt = stockTransferReceiptRepository.findByStockTransferOrderRef(orderReferenceNumber) ?: return null
         val confirmedDispatchLineReferenceNumbers = stockTransferReceiptLineRepository
-            .findByStockTransferReceiptId(receipt.id!!)
+            .findByStockTransferReceiptId(receipt.requiredId())
             .map { it.stockTransferDispatchLineRef }
             .toSet()
         return ReceiptSnapshot(
-            id = receipt.id!!,
+            id = receipt.requiredId(),
             referenceNumber = receipt.requiredReference(),
             status = receipt.status,
             receivedById = receipt.receivedById,
@@ -61,9 +61,9 @@ class StockTransferSchemaGateway(
         val dispatch = stockTransferDispatchRepository.findByStockTransferOrderRef(orderReferenceNumber)
             ?: throw LibertyGenericException("Dispatch not found for order $orderReferenceNumber")
         val lines = if (isDraft) {
-            reconciledTransferLineFetcher.draftLines(dispatch.id!!)
+            reconciledTransferLineFetcher.draftLines(dispatch.requiredId())
         } else {
-            reconciledTransferLineFetcher.dispatchLines(dispatch.id!!, confirmedDispatchLineReferenceNumbers)
+            reconciledTransferLineFetcher.dispatchLines(dispatch.requiredId(), confirmedDispatchLineReferenceNumbers)
         }
         return DispatchWithReconciledLines(dispatch = dispatch.toDomainDto(), lines = lines)
     }
@@ -81,7 +81,7 @@ class StockTransferSchemaGateway(
         val dispatch = stockTransferDispatchRepository.findByStockTransferOrderRef(orderReferenceNumber)
             ?: throw LibertyGenericException("Dispatch not found for order $orderReferenceNumber")
         val dispatchLineReferences = stockTransferDispatchLineRepository
-            .findByStockTransferDispatchId(dispatch.id!!)
+            .findByStockTransferDispatchId(dispatch.requiredId())
             .map { it.requiredReference() }
         stockTransferStockUpdater.restoreStockForLines(dispatch.requiredReference(), dispatchLineReferences)
         dispatch.status = StockTransferStatus.CANCELLED

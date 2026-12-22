@@ -24,7 +24,7 @@ class StockAdjustmentCostRestater(
             .associateBy { it.requiredReference() }
         val activeCostByStockAdjustmentId = stockAdjustmentCostRepository
             .findByStockAdjustmentIdInAndStatus(
-                stockAdjustmentByReferenceNumber.values.map { it.id!! }, StockAdjustmentCostStatus.ACTIVE
+                stockAdjustmentByReferenceNumber.values.map { it.requiredId() }, StockAdjustmentCostStatus.ACTIVE
             )
             .associateBy { it.stockAdjustmentId }
 
@@ -32,7 +32,7 @@ class StockAdjustmentCostRestater(
             val referenceNumber = stockAdjustmentCostChange.adjustmentReferenceNumber
             val stockAdjustment = stockAdjustmentByReferenceNumber[referenceNumber]
                 ?: throw LibertyGenericException("Stock adjustment $referenceNumber not found")
-            val activeCost = activeCostByStockAdjustmentId[stockAdjustment.id!!]
+            val activeCost = activeCostByStockAdjustmentId[stockAdjustment.requiredId()]
                 ?: throw LibertyGenericException("Stock adjustment $referenceNumber has no cost record")
             val restatedTotalCost = activeCost.totalCost - stockAdjustmentCostChange.oldCost + stockAdjustmentCostChange.newCost
             if (restatedTotalCost.signum() < 0) {
@@ -42,7 +42,9 @@ class StockAdjustmentCostRestater(
             activeCost.status = StockAdjustmentCostStatus.REPLACED
             stockAdjustmentCostRepository.saveAndFlush(activeCost)
             stockAdjustmentCostRepository.save(
-                StockAdjustmentCostEntity(stockAdjustmentId = stockAdjustment.id!!, totalCost = restatedTotalCost)
+                StockAdjustmentCostEntity(
+                    stockAdjustmentId = stockAdjustment.requiredId(), totalCost = restatedTotalCost
+                )
             )
         }
     }

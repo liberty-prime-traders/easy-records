@@ -35,7 +35,7 @@ class PurchaseBulkPaymentService(
   fun loadPayable(purchaseBulkPaymentSearchDto: PurchaseBulkPaymentSearchDto): List<PurchaseBulkPaymentResponseDto> {
     val purchaseEntities = payablePurchaseFinder.findPayablePurchases(purchaseBulkPaymentSearchDto)
     if (purchaseEntities.isEmpty()) return emptyList()
-    val purchaseIds = purchaseEntities.map { it.id!! }.toSet()
+    val purchaseIds = purchaseEntities.map { it.requiredId() }.toSet()
     return PurchaseBulkPaymentAssembler.buildResponses(
       purchaseEntities,
       purchasePaymentCeilingService.computeCeilings(purchaseIds),

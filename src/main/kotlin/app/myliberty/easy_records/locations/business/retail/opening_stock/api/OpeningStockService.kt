@@ -121,7 +121,7 @@ class OpeningStockService(
         return openingStocks.map { openingStock ->
             val current = currentByProductId.getValue(openingStock.locationProductId)
             OpeningStockResponseDto(
-                id = openingStock.id!!,
+                id = openingStock.requiredId(),
                 referenceNumber = openingStock.requiredReference(),
                 locationProductId = openingStock.locationProductId,
                 productLabel = labelsByProductId[openingStock.locationProductId]

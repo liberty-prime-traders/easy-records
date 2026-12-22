@@ -16,7 +16,7 @@ object PurchaseBulkPaymentAssembler {
     newSupplierPaymentsByPurchaseId: Map<UUID, SupplierPaymentResponseDto> = emptyMap()
   ): List<PurchaseBulkPaymentResponseDto> =
     purchaseEntities.map { purchaseEntity ->
-      val purchaseId = purchaseEntity.id!!
+      val purchaseId = purchaseEntity.requiredId()
       val ceiling = ceilingsByPurchaseId.getValue(purchaseId)
       val paidTotal = paidTotalsByPurchaseId.getValue(purchaseId)
       val newPayment = newSupplierPaymentsByPurchaseId[purchaseId]

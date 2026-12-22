@@ -38,7 +38,7 @@ class StockTransferReceiptCompletedHandlerForKafka(
             stockTransferSchemaGateway.readDispatchAndLines(order.referenceNumber).dispatch.requiredReference()
         }
         publish(
-            receiptId = receipt.id!!,
+            receiptId = receipt.requiredId(),
             orderReferenceNumber = receipt.stockTransferOrderRef,
             dispatchReferenceNumber = dispatchReferenceNumber,
             receiptReferenceNumber = receipt.requiredReference(),

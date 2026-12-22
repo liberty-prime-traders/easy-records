@@ -28,7 +28,7 @@ class SaleConfirmedHandlerForKafka(
     }
 
     fun publish(sale: SaleEntity) {
-        val cogsTotal = saleDataFetcher.getSaleCogsTotals(listOf(sale.id!!)).getValue(sale.id!!)
+        val cogsTotal = saleDataFetcher.getSaleCogsTotals(listOf(sale.requiredId())).getValue(sale.requiredId())
         eventPublisher.publishEvent(
             SaleConfirmedEvent(
                 eventId = UUID.randomUUID(),
@@ -38,7 +38,7 @@ class SaleConfirmedHandlerForKafka(
                 ),
                 timestamp = Instant.now(),
                 correlationId = null,
-                sourceDocumentId = sale.id!!,
+                sourceDocumentId = sale.requiredId(),
                 contactId = sale.contactId,
                 saleReferenceNumber = sale.requiredReference(),
                 taxableAmount = Money.of(sale.taxableAmount()),

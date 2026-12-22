@@ -37,7 +37,7 @@ class SaleVoidHandlerForKafka(
     }
 
     fun publishVoids(voidedSales: List<VoidedSale>) {
-        val cogsTotalBySaleId = saleDataFetcher.getSaleCogsTotals(voidedSales.map { it.sale.id!! })
+        val cogsTotalBySaleId = saleDataFetcher.getSaleCogsTotals(voidedSales.map { it.sale.requiredId() })
         voidedSales.forEach { voidedSale ->
             val sale = voidedSale.sale
             eventPublisher.publishEvent(
@@ -49,7 +49,7 @@ class SaleVoidHandlerForKafka(
                     ),
                     timestamp = Instant.now(),
                     correlationId = null,
-                    sourceDocumentId = sale.id!!,
+                    sourceDocumentId = sale.requiredId(),
                     contactId = sale.contactId,
                     saleReferenceNumber = sale.requiredReference(),
                     taxableAmount = Money.of(sale.taxableAmount()),
@@ -57,7 +57,7 @@ class SaleVoidHandlerForKafka(
                     discountTotal = Money.of(sale.discountTotal()),
                     dateSold = DateTimes.Local.atOrganizationZone(sale.dateSold!!),
                     dateVoided = voidedSale.voidDate,
-                    cogsTotal = Money.of(cogsTotalBySaleId.getValue(sale.id!!))
+                    cogsTotal = Money.of(cogsTotalBySaleId.getValue(sale.requiredId()))
                 )
             )
         }

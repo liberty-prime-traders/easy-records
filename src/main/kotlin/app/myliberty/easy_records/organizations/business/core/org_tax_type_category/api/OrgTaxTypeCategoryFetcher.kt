@@ -14,7 +14,8 @@ class OrgTaxTypeCategoryFetcher(
 ) {
 
     fun getTaxCategoryByIds(orgTaxTypeCategoryIds: Collection<UUID>): Map<UUID, TaxCategory> =
-        orgTaxTypeCategoryRepository.findAllById(orgTaxTypeCategoryIds.toSet()).associate { requireNotNull(it.id) to it.taxCategory }
+        orgTaxTypeCategoryRepository.findAllById(orgTaxTypeCategoryIds.toSet())
+            .associate { it.requiredId() to it.taxCategory }
 
     fun requireOpenCategoryId(orgJurisdictionTaxTypeId: UUID, taxCategory: TaxCategory): UUID =
         orgTaxTypeCategoryRepository.findOpenCategoryId(orgJurisdictionTaxTypeId, taxCategory)

@@ -33,7 +33,7 @@ class SaleActivityLog(
             .singleOrNull()
 
     private fun SaleActivityEntity.toEntry(saleActivityLabels: SaleActivityLabels) = SaleActivityEntry(
-        id = id!!,
+        id = requiredId(),
         action = action,
         outcome = outcome,
         failureCode = failureCode,
