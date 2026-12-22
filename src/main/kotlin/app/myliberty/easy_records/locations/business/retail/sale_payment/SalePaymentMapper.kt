@@ -13,7 +13,7 @@ object SalePaymentMapper {
         updatedStatus: PaymentStatus? = null,
         updatedSaleVersion: Long? = null,
     ) = SalePaymentResponseDto(
-        id = payment.id!!,
+        id = payment.requiredId(),
         referenceNumber = payment.requiredReference(),
         saleId = payment.saleId,
         amount = payment.amount,

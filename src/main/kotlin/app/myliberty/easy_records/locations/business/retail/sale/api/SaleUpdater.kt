@@ -49,8 +49,8 @@ class SaleUpdater(
 
     fun updatePaymentStatuses(paymentStatusBySaleId: Map<UUID, PaymentStatus>): Map<UUID, Long> {
         val sales = saleLocker.lockAndGetSales(paymentStatusBySaleId.keys.toList())
-        sales.forEach { it.paymentStatus = paymentStatusBySaleId.getValue(it.id!!) }
-        return saleRepository.saveAllAndFlush(sales).associate { it.id!! to it.version }
+        sales.forEach { it.paymentStatus = paymentStatusBySaleId.getValue(it.requiredId()) }
+        return saleRepository.saveAllAndFlush(sales).associate { it.requiredId() to it.version }
     }
 
     fun updateNotes(id: UUID, notes: String?): Long {
@@ -96,9 +96,11 @@ class SaleUpdater(
         if (sales.isEmpty()) return
         saleValidator.guardCanVoid(sales)
         val (draftSales, confirmedSales) = sales.partition { it.status == SaleStatus.DRAFT }
-        stockReserver.clearBySales(draftSales.map { it.id!! })
+        stockReserver.clearBySales(draftSales.map { it.requiredId() })
         draftSales.forEach { draftSale ->
-            salePaymentIntentService.cancelPendingForSale(draftSale.id!!, SalePaymentIntentCancelReason.SALE_VOIDED)
+            salePaymentIntentService.cancelPendingForSale(
+                draftSale.requiredId(), SalePaymentIntentCancelReason.SALE_VOIDED
+            )
         }
         draftSales.forEach { draftSale ->
             draftSale.status = SaleStatus.DISCARDED
@@ -116,9 +118,9 @@ class SaleUpdater(
 
     private fun voidConfirmedSales(confirmedSales: List<SaleEntity>, reason: String) {
         val saleVoidEntityBySaleId = saleVoidRepository
-            .saveAll(confirmedSales.map { SaleVoidEntity(it.id!!, reason) })
+            .saveAll(confirmedSales.map { SaleVoidEntity(it.requiredId(), reason) })
             .associateBy { it.saleId }
-        val voidedSales = confirmedSales.map { VoidedSale(it, saleVoidEntityBySaleId.getValue(it.id!!)) }
+        val voidedSales = confirmedSales.map { VoidedSale(it, saleVoidEntityBySaleId.getValue(it.requiredId())) }
         voidedSales.map { it.voidDate }.distinct().forEach { saleFiscalPeriodGuard.requireOpenForDate(it) }
         confirmedSales.forEach { sale ->
             saleStockUpdater.restoreStock(sale.requiredReference())

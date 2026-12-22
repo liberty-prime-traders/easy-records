@@ -59,7 +59,9 @@ class LocationExpenseStore(
                 )
             }
         )
-        expensePaymentStateRepository.saveAll(expenseEntitys.map { ExpensePaymentStateEntity(expenseId = it.id!!) })
+        expensePaymentStateRepository.saveAll(
+            expenseEntitys.map { ExpensePaymentStateEntity(expenseId = it.requiredId()) }
+        )
         return expenseEntitys
     }
 

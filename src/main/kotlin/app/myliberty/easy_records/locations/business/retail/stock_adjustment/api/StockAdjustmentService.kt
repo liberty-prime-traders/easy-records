@@ -115,7 +115,7 @@ class StockAdjustmentService(
             ).also { it.referenceNumber = referenceNumber }
         )
         stockAdjustmentCostRepository.save(
-            StockAdjustmentCostEntity(stockAdjustmentId = savedStockAdjustment.id!!, totalCost = totalCost)
+            StockAdjustmentCostEntity(stockAdjustmentId = savedStockAdjustment.requiredId(), totalCost = totalCost)
         )
         stockAdjustmentHandlerForKafka.publish(savedStockAdjustment)
         return stockAdjustmentDataFetcher.buildResponse(savedStockAdjustment, productLabel, totalCost)

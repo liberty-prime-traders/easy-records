@@ -23,7 +23,7 @@ class PurchaseDeliveryDataFetcher(
 
     fun getDeliveryReferenceNumbersById(deliveryIds: List<UUID>): Map<UUID, String> {
         return purchaseDeliveryRepository.findAllById(deliveryIds)
-            .mapNotNull { entity -> entity.referenceNumber?.let { entity.id!! to it } }
+            .mapNotNull { entity -> entity.referenceNumber?.let { entity.requiredId() to it } }
             .toMap()
     }
 
@@ -52,7 +52,7 @@ class PurchaseDeliveryDataFetcher(
 
     fun calculateDeliveredTotals(purchaseIds: Set<UUID>): Map<UUID, BigDecimal> {
         val purchaseIdByDeliveryId = purchaseDeliveryRepository.findByPurchaseIdIn(purchaseIds)
-            .associate { it.id!! to it.purchaseId }
+            .associate { it.requiredId() to it.purchaseId }
         if (purchaseIdByDeliveryId.isEmpty()) return purchaseIds.associateWith { BigDecimal.ZERO }
         val deliveredTotalsByPurchaseId = purchaseDeliveryLineRepository
             .findByPurchaseDeliveryIdInAndStatus(

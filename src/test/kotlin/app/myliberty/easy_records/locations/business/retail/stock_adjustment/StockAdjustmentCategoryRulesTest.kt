@@ -46,4 +46,12 @@ class StockAdjustmentCategoryRulesTest {
         assertEquals(listOf(StockDirection.INCREASE), StockAdjustmentCategoryRules.unitCostDirections(StockAdjustmentCategory.FREE_GOODS))
         assertEquals(emptyList<StockDirection>(), StockAdjustmentCategoryRules.unitCostDirections(StockAdjustmentCategory.INTERNAL_USE))
     }
+
+    @Test
+    fun `a fixed category allows only its direction and other allows both`() {
+        assertEquals(listOf(StockDirection.DECREASE), StockAdjustmentCategoryRules.allowedDirections(StockAdjustmentCategory.INTERNAL_USE))
+        assertEquals(listOf(StockDirection.INCREASE), StockAdjustmentCategoryRules.allowedDirections(StockAdjustmentCategory.OPENING_STOCK))
+        assertEquals(listOf(StockDirection.INCREASE), StockAdjustmentCategoryRules.allowedDirections(StockAdjustmentCategory.FREE_GOODS))
+        assertEquals(StockDirection.entries.toList(), StockAdjustmentCategoryRules.allowedDirections(StockAdjustmentCategory.OTHER))
+    }
 }

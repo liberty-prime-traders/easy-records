@@ -19,7 +19,7 @@ data class StockEntryDto(
 ) {
     companion object {
         fun of(stockEntryEntity: StockEntryEntity) = StockEntryDto(
-            id = stockEntryEntity.id!!,
+            id = stockEntryEntity.requiredId(),
             referenceNumber = stockEntryEntity.requiredReference(),
             locationProductId = stockEntryEntity.locationProductId,
             sourceType = stockEntryEntity.sourceType,

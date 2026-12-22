@@ -57,7 +57,7 @@ object StockInboundLayers {
         balanceAfterMovement: ExactQuantity,
         quantityBreakdown: QuantityBreakdown
     ): StockMovementEntity = StockMovementCreator.create(
-        stockEntryId = stockEntry.id!!,
+        stockEntryId = stockEntry.requiredId(),
         locationProductId = inboundLayerSpec.locationProductId,
         movementType = inboundLayerSpec.movementType,
         storageMoved = inboundLayerSpec.storageQuantity,

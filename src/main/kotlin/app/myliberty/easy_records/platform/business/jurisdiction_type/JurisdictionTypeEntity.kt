@@ -19,6 +19,9 @@ class JurisdictionTypeEntity(
     var name: String,
 
     @Column(name = "description", length = 500)
-    var description: String? = null
+    var description: String? = null,
+
+    @Column(name = "code", length = 20, nullable = false, updatable = false)
+    var code: String
 
 ) : HasReferenceEntity()

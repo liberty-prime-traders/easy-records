@@ -61,8 +61,8 @@ class SaleValidator(
     }
 
     fun guardCanVoid(sales: List<SaleEntity>) {
-        val saleIdsWithActivePayments = salePaymentFetcher.saleIdsWithActivePayments(sales.map { it.id!! })
-        sales.forEach { guardCanVoid(it, it.id!! in saleIdsWithActivePayments) }
+        val saleIdsWithActivePayments = salePaymentFetcher.saleIdsWithActivePayments(sales.map { it.requiredId() })
+        sales.forEach { guardCanVoid(it, it.requiredId() in saleIdsWithActivePayments) }
     }
 
     private fun guardCanVoid(sale: SaleEntity, hasActivePayments: Boolean) {

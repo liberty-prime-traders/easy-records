@@ -15,7 +15,7 @@ object SaleLineSync {
     ) {
         fun toPersistedSaleLines(): List<PersistedSaleLine> = persistedSaleLines.map { saleLineEntity ->
             PersistedSaleLine(
-                id = saleLineEntity.id!!,
+                id = saleLineEntity.requiredId(),
                 locationProductId = saleLineEntity.locationProductId,
                 userProvidedQuantity = saleLineEntity.userProvidedQuantity,
                 lineTotal = saleLineEntity.lineTotal,
@@ -24,8 +24,8 @@ object SaleLineSync {
     }
 
     fun sync(saleEntity: SaleEntity, saleSaveRequest: SaleSaveRequest, saleLineRepository: SaleLineRepository): Result {
-        val saleId = saleEntity.id!!
-        val existingSaleLinesById = saleLineRepository.findBySaleId(saleId).associateBy { it.id!! }
+        val saleId = saleEntity.requiredId()
+        val existingSaleLinesById = saleLineRepository.findBySaleId(saleId).associateBy { it.requiredId() }
         val incomingSaleLineIds = saleSaveRequest.saleLines.mapNotNull { it.existingId }.toHashSet()
         val saleLineIdsToDelete = existingSaleLinesById.keys - incomingSaleLineIds
         if (saleLineIdsToDelete.isNotEmpty()) {
@@ -54,7 +54,8 @@ object SaleLineSync {
         }
         val savedSaleLines = saleLineRepository.saveAll(saleLinesToPersist)
         savedSaleLines.forEachIndexed { saleLineIndex, savedSaleLineEntity ->
-            saleLineIdsByClientKey[saleSaveRequest.saleLines[saleLineIndex].clientKey] = savedSaleLineEntity.id!!
+            saleLineIdsByClientKey[saleSaveRequest.saleLines[saleLineIndex].clientKey] =
+                savedSaleLineEntity.requiredId()
         }
         return Result(saleLineIdsByClientKey, savedSaleLines.toList())
     }

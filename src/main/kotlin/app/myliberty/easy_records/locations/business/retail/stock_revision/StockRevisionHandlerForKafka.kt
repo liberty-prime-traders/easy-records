@@ -49,7 +49,7 @@ class StockRevisionHandlerForKafka(
                 sourceContext = sourceContext(),
                 timestamp = Instant.now(),
                 correlationId = null,
-                stockRevisionId = stockRevision.id!!,
+                stockRevisionId = stockRevision.requiredId(),
                 stockRevisionReferenceNumber = stockRevision.requiredReference(),
                 purchaseReferenceNumber = purchaseInfo.referenceNumber,
                 supplierId = purchaseInfo.supplierId,

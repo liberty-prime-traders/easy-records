@@ -31,7 +31,7 @@ class StockMovementHistoryBuilder(
 
         return movements.map { movement ->
             StockMovementResponse(
-                id = movement.id!!,
+                id = movement.requiredId(),
                 movementType = movement.movementType,
                 locationProductId = movement.locationProductId,
                 documentReference = movement.documentReference,

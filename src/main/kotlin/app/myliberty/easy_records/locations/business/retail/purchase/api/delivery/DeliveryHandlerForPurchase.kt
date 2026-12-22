@@ -38,12 +38,12 @@ class DeliveryHandlerForPurchase(
     }
 
     private fun buildContext(purchase: PurchaseEntity): PurchaseDeliveryContext {
-        val lines = purchaseLineRepository.findByPurchaseId(purchase.id!!)
+        val lines = purchaseLineRepository.findByPurchaseId(purchase.requiredId())
         return PurchaseDeliveryContext(
-            purchaseId = purchase.id!!,
+            purchaseId = purchase.requiredId(),
             purchaseReferenceNumber = purchase.requiredReference(),
             supplierId = purchase.supplierId,
-            purchaseLineById = lines.associateBy { it.id!! }.mapValues {
+            purchaseLineById = lines.associateBy { it.requiredId() }.mapValues {
                 PurchaseMapper.purchaseLineEntityToDto(it.value)
             }
         )
@@ -53,7 +53,7 @@ class DeliveryHandlerForPurchase(
     fun commitDelivery(purchaseId: UUID, deliveryLines: List<DeliveryLineQuantity>): PurchaseResponseDto {
         val purchase = purchaseRepository.getReferenceById(purchaseId)
         val purchaseLines = purchaseLineRepository.findByPurchaseId(purchaseId)
-        val lineById = purchaseLines.associateBy { it.id!! }
+        val lineById = purchaseLines.associateBy { it.requiredId() }
         val toSave = deliveryLines.map { (lineId, storageQuantity) ->
             lineById[lineId]?.also {
                 it.storageQuantityDelivered = (ExactQuantity.ofStorage(it.storageQuantityDelivered) + storageQuantity).toStorageQuantity()

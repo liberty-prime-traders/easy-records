@@ -69,7 +69,7 @@ class StockTransferResponseAssembler(
     ): StockTransferResponse = assemble(
         orderDomainDto = orderDomainDto,
         dispatch = StockTransferDispatchResponseDto(
-            id = dispatchEntity.id!!,
+            id = dispatchEntity.requiredId(),
             referenceNumber = dispatchEntity.requiredReference(),
             status = dispatchEntity.status,
             dispatchedById = dispatchEntity.dispatchedById,
@@ -108,7 +108,7 @@ class StockTransferResponseAssembler(
                 lines = dispatchWithLines.lines
             ),
             receipt = StockTransferReceiptResponseDto(
-                id = receiptEntity.id!!,
+                id = receiptEntity.requiredId(),
                 referenceNumber = receiptEntity.requiredReference(),
                 status = receiptEntity.status,
                 receivedById = receiptEntity.receivedById,

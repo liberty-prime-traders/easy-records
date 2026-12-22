@@ -1,6 +1,7 @@
 package app.myliberty.easy_records.organizations.business.core.tax_rate.api
 
 import app.myliberty.easy_records.organizations.business.core.tax_rate.TaxRateDto
+import app.myliberty.easy_records.util.business.StringUtils
 import java.io.Serializable
 import java.time.LocalDate
 import java.util.Optional
@@ -13,7 +14,7 @@ data class TaxRateUpdateDto(
 ) : Serializable {
 
     fun applyTo(existing: TaxRateDto): TaxRateDto = existing.copy(
-        name = name?.orElse(existing.name) ?: existing.name,
-        endDate = endDate?.orElse(existing.endDate) ?: existing.endDate
+        name = StringUtils.useIfProvided(name, existing.name) ?: existing.name,
+        endDate = if (endDate == null) existing.endDate else endDate.orElse(null)
     )
 }

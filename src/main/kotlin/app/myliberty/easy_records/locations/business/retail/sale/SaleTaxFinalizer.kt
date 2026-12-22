@@ -9,7 +9,7 @@ import app.myliberty.easy_records.organizations.business.core.fiscal_period.api.
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeFetcher
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeStatus
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxAmountCalculator
-import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateService
+import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateFetcher
 import app.myliberty.easy_records.cross_tier.core.module.Module
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.JurisdictionTaxTypeFetcher
 import app.myliberty.easy_records.platform.business.module.api.ModuleResolver
@@ -27,7 +27,7 @@ class SaleTaxFinalizer(
     private val taxEntryService: TaxEntryService,
     private val orgJurisdictionTaxTypeFetcher: OrgJurisdictionTaxTypeFetcher,
     private val jurisdictionTaxTypeFetcher: JurisdictionTaxTypeFetcher,
-    private val taxRateService: TaxRateService,
+    private val taxRateFetcher: TaxRateFetcher,
     private val fiscalPeriodService: FiscalPeriodService,
     private val moduleResolver: ModuleResolver
 ) {
@@ -103,7 +103,7 @@ class SaleTaxFinalizer(
     private fun transactionLevelActiveTaxTypesForCalculation(calculationDate: LocalDate): List<TaxAmountCalculator.ActiveTaxTypeForCalculation> {
         val activeOrgTaxTypes = orgJurisdictionTaxTypeFetcher.getAllDtos()
             .filter { it.status == OrgJurisdictionTaxTypeStatus.ACTIVE }
-        val rates = taxRateService.findActiveRateForDate(calculationDate)
+        val rates = taxRateFetcher.findActiveTransactionRateForDate(calculationDate)
 
         return activeOrgTaxTypes.mapNotNull { orgTaxType ->
             val taxType = jurisdictionTaxTypeFetcher.getTaxType(orgTaxType.jurisdictionTaxTypeId)

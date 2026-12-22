@@ -4,8 +4,8 @@ import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_t
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeResponseDto
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeService
 import app.myliberty.easy_records.organizations.business.core.org_jurisdiction_tax_type.api.OrgJurisdictionTaxTypeUpdateDto
+import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.AvailableTaxTypeData
 import app.myliberty.easy_records.platform.business.jurisdiction_tax_type.api.JurisdictionTaxesTreeBuilder
-import app.myliberty.easy_records.platform.business.tax_type.api.TaxRecoveryType
 import app.myliberty.easy_records.util.ui_models.TreeNodeWithData
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.GetMapping
@@ -31,7 +31,7 @@ class OrgJurisdictionTaxTypeEndpoint(
     fun getAll(): List<OrgJurisdictionTaxTypeResponseDto> = orgJurisdictionTaxTypeService.getAll()
 
     @GetMapping("available")
-    fun getTree(): List<TreeNodeWithData<UUID, TaxRecoveryType>> = jurisdictionTaxesTreeBuilder.getAvailableTaxTypes()
+    fun getTree(): List<TreeNodeWithData<UUID, AvailableTaxTypeData>> = jurisdictionTaxesTreeBuilder.getAvailableTaxTypes()
 
     @PostMapping
     fun createAll(@RequestBody dtos: List<OrgJurisdictionTaxTypeInsertDto>): List<OrgJurisdictionTaxTypeResponseDto> =

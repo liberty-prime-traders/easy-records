@@ -54,7 +54,7 @@ object PurchaseMapper {
     lines.map { toNewLineEntity(purchaseId, it, storageUnitsPerUserProvidedUnitByProductId.getValue(it.locationProductId)) }
 
   fun purchaseLineEntityToDto(purchaseLineEntity: PurchaseLineEntity) = PurchaseLineDto(
-    id = purchaseLineEntity.id!!,
+    id = purchaseLineEntity.requiredId(),
     purchaseId = purchaseLineEntity.purchaseId,
     locationProductId = purchaseLineEntity.locationProductId,
     unitCost = purchaseLineEntity.unitCost,

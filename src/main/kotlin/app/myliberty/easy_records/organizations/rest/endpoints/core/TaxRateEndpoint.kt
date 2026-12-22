@@ -2,6 +2,7 @@ package app.myliberty.easy_records.organizations.rest.endpoints.core
 
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateInsertDto
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateResponseDto
+import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateFetcher
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateService
 import app.myliberty.easy_records.organizations.business.core.tax_rate.api.TaxRateUpdateDto
 import org.springframework.web.bind.annotation.GetMapping
@@ -16,16 +17,19 @@ import app.myliberty.easy_records.cross_tier.core.module.Module
 @RequiresModule(Module.TAXES)
 @RestController
 @RequestMapping("secured/tax-rates")
-class TaxRateEndpoint(private val taxRateService: TaxRateService) {
+class TaxRateEndpoint(
+    private val taxRateService: TaxRateService,
+    private val taxRateFetcher: TaxRateFetcher
+) {
 
     @GetMapping
-    fun getAll(): Collection<TaxRateResponseDto> = taxRateService.getAll()
+    fun getAll(): Collection<TaxRateResponseDto> = taxRateFetcher.getAll()
 
     @PostMapping
-    fun create(@RequestBody dto: TaxRateInsertDto): TaxRateResponseDto =
-        taxRateService.create(dto)
+    fun create(@RequestBody taxRateInsertDto: TaxRateInsertDto): TaxRateResponseDto =
+        taxRateService.create(taxRateInsertDto)
 
     @PutMapping
-    fun update(@RequestBody dto: TaxRateUpdateDto): TaxRateResponseDto =
-        taxRateService.update(dto)
+    fun update(@RequestBody taxRateUpdateDto: TaxRateUpdateDto): TaxRateResponseDto =
+        taxRateService.update(taxRateUpdateDto)
 }

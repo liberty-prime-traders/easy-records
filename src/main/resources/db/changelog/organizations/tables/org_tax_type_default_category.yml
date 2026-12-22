@@ -1,0 +1,69 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-org-tax-type-default-category-table
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: org_tax_type_default_category
+      changes:
+        - createTable:
+            tableName: org_tax_type_default_category
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  defaultValueComputed: ${uuid_function}
+                  constraints:
+                    primaryKey: true
+
+              - column:
+                  name: org_jurisdiction_tax_type_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: txdct_org_jurisdiction_tax_type_id_notnull
+
+              - column:
+                  name: org_tax_type_category_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: org_tax_type_default_category_org_tax_type_category_id_notnull
+
+              - column:
+                  name: start_date
+                  type: date
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: org_tax_type_default_category_start_date_notnull
+
+              - column:
+                  name: end_date
+                  type: date
+
+              - column:
+                  name: created_by_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: org_tax_type_default_category_created_by_id_notnull
+
+              - column:
+                  name: created_on
+                  type: timestamptz
+                  defaultValueDate: ${now}
+
+              - column:
+                  name: reference_number
+                  type: varchar(30)
+                  constraints:
+                    unique: true
+                    uniqueConstraintName: uq_org_tax_type_default_category_reference_number
+                    nullable: false
+                    notNullConstraintName: org_tax_type_default_category_reference_number_notnull
+      rollback:
+        - dropTable:
+            tableName: org_tax_type_default_category

@@ -27,10 +27,10 @@ class SalePaymentVoidHandlerForKafka(
     override fun reissue(sourceDocumentId: UUID) {
         val payments = salePaymentRepository.findBySaleId(sourceDocumentId)
         if (payments.isEmpty()) return
-        val voidsByPaymentId = salePaymentVoidRepository.findBySalePaymentIdIn(payments.map { it.id!! })
+        val voidsByPaymentId = salePaymentVoidRepository.findBySalePaymentIdIn(payments.map { it.requiredId() })
             .associateBy { it.salePaymentId }
         val voidedSalePayments = payments.mapNotNull { payment ->
-            voidsByPaymentId[payment.id!!]?.let { VoidedSalePayment(payment, it) }
+            voidsByPaymentId[payment.requiredId()]?.let { VoidedSalePayment(payment, it) }
         }
         publish(saleDataFetcher.getSaleContactId(sourceDocumentId), voidedSalePayments)
     }

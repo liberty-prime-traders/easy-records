@@ -5,7 +5,7 @@ import app.myliberty.easy_records.locations.business.retail.sale_payment_intent.
 object SalePaymentIntentMapper {
 
     fun toSnapshot(salePaymentIntentEntity: SalePaymentIntentEntity) = SalePaymentIntentSnapshot(
-        id = salePaymentIntentEntity.id!!,
+        id = salePaymentIntentEntity.requiredId(),
         referenceNumber = salePaymentIntentEntity.requiredReference(),
         saleId = salePaymentIntentEntity.saleId,
         sessionRef = salePaymentIntentEntity.sessionRef,

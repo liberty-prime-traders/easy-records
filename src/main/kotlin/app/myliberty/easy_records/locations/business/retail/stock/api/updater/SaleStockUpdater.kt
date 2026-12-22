@@ -81,7 +81,7 @@ class SaleStockUpdater(
         if (netStockDraws.isEmpty()) return
         val netStockDrawsByLocationProductId = netStockDraws.groupBy { it.locationProductId }
         val stockEntriesById = stockEntryRepository.findAllById(netStockDraws.map { it.stockEntryId }.distinct())
-            .associateBy { it.id!! }
+            .associateBy { it.requiredId() }
         val runningBalancesByLocationProductId = stockBalanceFetcher.getLatestBalances(
             netStockDrawsByLocationProductId.keys.toList()
         ).toMutableMap()

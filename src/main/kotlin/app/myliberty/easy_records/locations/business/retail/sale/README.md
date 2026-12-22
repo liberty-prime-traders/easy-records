@@ -461,8 +461,11 @@ committed.
    `OrgJurisdictionTaxType` rows (status = ACTIVE, `TaxApplicationLevel.TRANSACTION`,
    `TaxTrigger.SALE`) and the active `TaxRate` for the sale's own `dateSold`
    (`DateTimes.Local.atOrganizationZone(saleEntity.dateSold)`) — the same
-   date `ConfirmedSalePersister.confirm` already opened the fiscal period
-   for. A sale can be backdated (`dateSold` in the past is allowed; only
+   date the finalizer opens the fiscal period for (`requireOpenForDate`).
+   An organization without the Taxes module is finalized with no tax types, so
+   `taxTotal` is 0 and no entries are written; a tax type with no rate in force
+   on `dateSold` is skipped. Status carries no dates, so a tax type counts when it is ACTIVE at the moment
+   of confirm, whatever `dateSold` is. A sale can be backdated (`dateSold` in the past is allowed; only
    the future is rejected — see §4), so resolving against `dateSold` rather
    than today is what keeps a sale entered after the fact taxed at the rate
    and posted to the fiscal period that were actually in effect on the day
@@ -479,7 +482,8 @@ committed.
    / `sale.taxBilled` in the same transaction.
 2. **Void** (`SaleTaxFinalizer.finalizeTaxForVoids`): copies the persisted
    `SALE` rows, negates `taxableAmount` / `resolvedTaxableBase` / `taxAmount`,
-   and writes them back as `sourceType = SALE_VOID` — it never recomputes.
+   and writes them back as `sourceType = SALE_VOID` — it never recomputes. A sale with no `SALE`
+   entries writes nothing and leaves `taxTotal` as it is.
    Unlike confirm, this resolves the fiscal period from the void date (when
    the reversal is discovered/recorded), not the original sale date —
    reversals post to the period they happen in.
@@ -634,7 +638,7 @@ calls `saleUpdater.updatePaymentStatus` itself with the returned status.
 
 General project rules (Insert flow, `Optional<T>?` partial-update
 convention, no `@MappingTarget`, entity rules) live in
-`.claude/instructions.md`. Sale-package specifics only:
+`esrc-architecture` and `esrc-db`. Sale-package specifics only:
 
 - Entity helpers in this package: `SaleEntity.receivableTotal()`,
   `SaleEntity.taxableAmount()`, `SaleEntity.displaySubtotal()`,
@@ -672,7 +676,7 @@ reversal across two accounts. `SalePaymentHandlerForKafka.publish` and
 
 General Kafka processor rules (`shouldProcess` idempotency check backed by
 a unique DB constraint on the natural key, re-entrancy, transactional
-boundaries) live in `.claude/instructions.md` under KAFKA. The
+boundaries) live in `esrc-kafka`. The
 sale-package implementation of those rules is:
 
 - Every Kafka publisher in this package also implements
@@ -733,7 +737,7 @@ run** — i.e. as soon as the data it needs is in scope.
 - Clears reservations, syncs lines, guards sufficient stock
   (`guardSufficientStockForSale`, excluding this sale's own now-cleared
   reservations), then runs FIFO consumption.
-- Publishes `SaleConfirmedEvent` → taxes finalize asynchronously.
+- Finalizes tax synchronously (§7), then publishes `SaleConfirmedEvent`.
 
 ### `SaleUpdater.voidSale(SaleVoidCreateDto)`
 - DRAFT → DISCARDED (releases reservations only).

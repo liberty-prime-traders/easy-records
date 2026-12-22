@@ -149,7 +149,7 @@ class SubledgerService(
                 receivable = entryEntity.runningReceivable
             )
             SubledgerEntryResponse(
-                id = requireNotNull(entryEntity.id),
+                id = entryEntity.requiredId(),
                 createdOn = requireNotNull(entryEntity.createdOn),
                 groupReferenceNumber = entryEntity.groupReferenceNumber,
                 sourceType = groupDto.sourceType,

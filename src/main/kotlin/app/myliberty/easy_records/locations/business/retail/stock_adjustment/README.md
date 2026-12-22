@@ -2,7 +2,9 @@
 
 Manual correction of a location product's stock. Every adjustment has a **category** (`StockAdjustmentCategory`,
 declared in `stock/api`) that decides its direction, where its unit cost comes from and which ledger accounts it posts
-to. `stock_adjustment` rows are **append-only** (`ImmutableEntity`); a wrong adjustment is corrected by a further
+to. The direction is a `StockDirection` (`INCREASE` code `INC`, `DECREASE` code `DEC`), the type stock movement reasons
+share; `MovementType.stockAdjustmentFor(direction)` gives the movement type its reason must allow.
+`stock_adjustment` rows are **append-only** (`ImmutableEntity`); a wrong adjustment is corrected by a further
 adjustment, never edited.
 
 Like `opening_stock`, the row exists next to the real ledger (`stock/StockEntryEntity` / `StockMovementEntity`) to carry

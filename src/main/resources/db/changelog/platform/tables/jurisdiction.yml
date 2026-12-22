@@ -20,6 +20,15 @@ databaseChangeLog:
                     primaryKey: true
 
               - column:
+                  name: code
+                  type: varchar(10)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: jurisdiction_code_notnull
+                    unique: true
+                    uniqueConstraintName: uq_jurisdiction_code
+
+              - column:
                   name: name
                   type: nvarchar2(200)
                   constraints:

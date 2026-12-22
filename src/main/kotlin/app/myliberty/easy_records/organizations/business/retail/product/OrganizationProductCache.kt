@@ -43,7 +43,7 @@ class OrganizationProductCache(
         val saved = organizationProductRepository.saveAll(entities)
         val groupNameById = organizationProductRepository.findProductGroupNamesByIdIn(saved.map { checkNotNull(it.id) })
             .associate { it.id to it.productGroupName }
-        saved.forEach { it.productGroupName = groupNameById.getValue(it.id!!) }
+        saved.forEach { it.productGroupName = groupNameById.getValue(it.requiredId()) }
         return saved
     }
 

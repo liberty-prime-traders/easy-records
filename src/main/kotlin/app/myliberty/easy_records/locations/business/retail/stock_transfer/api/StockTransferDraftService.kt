@@ -31,7 +31,7 @@ class StockTransferDraftService(
         requestedLineChanges: StockTransferLineRequestDto
     ): StockTransferResponse {
         val dispatch = stockTransferDraftDispatchFetcher.requireDraftDispatch(orderReferenceNumber)
-        val existingLines = stockTransferDraftLineRepository.findByStockTransferDispatchId(dispatch.id!!)
+        val existingLines = stockTransferDraftLineRepository.findByStockTransferDispatchId(dispatch.requiredId())
         val existingLinesByReferenceNumber = existingLines.associateBy { it.requiredReference() }
         guardLinesExist(
             requestedLineChanges.updates.map { it.lineRef } + requestedLineChanges.removals,
@@ -51,7 +51,7 @@ class StockTransferDraftService(
 
         val newDraftLines = lineRequestDto.additions.map { addition ->
             StockTransferDraftLineEntity(
-                stockTransferDispatchId = dispatch.id!!,
+                stockTransferDispatchId = dispatch.requiredId(),
                 locationProductId = addition.locationProductId,
                 userProvidedQuantity = addition.quantityDispatched.toBigDecimal(),
                 unitId = locationProductBaseUnitIds.getValue(addition.locationProductId),
@@ -132,7 +132,7 @@ class StockTransferDraftService(
         dispatch: StockTransferDispatchEntity
     ): StockTransferResponse {
         val order = stockTransferOrderDataFetcher.getByReferenceNumber(orderReferenceNumber)
-        val draftLines = reconciledTransferLineFetcher.draftLines(dispatch.id!!)
+        val draftLines = reconciledTransferLineFetcher.draftLines(dispatch.requiredId())
         return stockTransferResponseAssembler.buildDispatchOnly(order, dispatch, draftLines)
     }
 

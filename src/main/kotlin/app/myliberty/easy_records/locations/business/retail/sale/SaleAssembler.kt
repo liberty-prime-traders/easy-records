@@ -17,18 +17,18 @@ class SaleAssembler(
 ) {
 
     fun buildSummaries(saleEntities: List<SaleEntity>): List<SaleSummary> {
-        val saleIds = saleEntities.map { it.id!! }
+        val saleIds = saleEntities.map { it.requiredId() }
         val contactNameMap = nameResolution.organizationContacts(saleEntities.map { it.contactId })
         val paidAmountBySaleId = salePaymentFetcher.calculatePaidAmounts(saleIds)
         return saleEntities.map { saleEntity ->
-            val totalPaid = paidAmountBySaleId[saleEntity.id!!] ?: BigDecimal.ZERO
+            val totalPaid = paidAmountBySaleId[saleEntity.requiredId()] ?: BigDecimal.ZERO
             buildSummary(saleEntity, contactNameMap, totalPaid)
         }
     }
 
     fun buildSummary(saleEntity: SaleEntity): SaleSummary {
         val contactNameMap = nameResolution.organizationContacts(listOf(saleEntity.contactId))
-        val totalPaid = salePaymentFetcher.calculatePaidAmount(saleEntity.id!!)
+        val totalPaid = salePaymentFetcher.calculatePaidAmount(saleEntity.requiredId())
         return buildSummary(saleEntity, contactNameMap, totalPaid)
     }
 
@@ -38,7 +38,7 @@ class SaleAssembler(
         totalPaid: BigDecimal
     ): SaleSummary {
         return SaleSummary(
-            id = saleEntity.id!!,
+            id = saleEntity.requiredId(),
             referenceNumber = saleEntity.requiredReference(),
             contactName = contactNameMap.getValue(saleEntity.contactId),
             soldBy = userQualifier.getUserFullName(saleEntity.soldById),

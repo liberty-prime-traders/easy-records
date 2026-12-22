@@ -25,7 +25,7 @@ class PurchaseLinesResolver(
 
     fun detanglePurchaseLines(purchaseId: UUID, purchaseUpdateDto: PurchaseUpdateDto): LineUpdateResult {
         val existingLines = purchaseLineRepository.findByPurchaseIdIn(listOf(purchaseId))
-        val existingLinesById = existingLines.associateBy { it.id!! }
+        val existingLinesById = existingLines.associateBy { it.requiredId() }
 
         val toCreate = computeAdditions(purchaseId, purchaseUpdateDto.linesToAdd)
         val linesToUpdateAndKeep = purchaseUpdateDto.linesToUpdate.filter { it.id !in purchaseUpdateDto.linesToRemove }

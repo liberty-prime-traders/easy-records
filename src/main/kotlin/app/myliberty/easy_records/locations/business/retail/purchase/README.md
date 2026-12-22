@@ -573,7 +573,7 @@ stock.
 
 ## 10. Mapping & DTO Conventions
 
-These rules mirror the project-wide convention in `CLAUDE.md`/`instructions.md`,
+These rules mirror the project-wide convention in `CLAUDE.md` and `esrc-architecture`,
 called out here because the purchase package is a common reference point.
 
 ### Entities vs DTOs
