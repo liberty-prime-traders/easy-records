@@ -15,6 +15,8 @@ import app.myliberty.easy_records.cross_tier.core.expense.request.SaleExpenseBat
 import app.myliberty.easy_records.cross_tier.core.expense.request.StandaloneExpenseBatchRequest
 import app.myliberty.easy_records.cross_tier.core.expense.request.WageExpenseBatchRequest
 import app.myliberty.easy_records.cross_tier.core.expense.response.ExpenseSummaryResponse
+import app.myliberty.easy_records.locations.business.core.expense.ExpenseBatchRepository
+import app.myliberty.easy_records.locations.business.core.expense.ExpenseRepository
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDataFetcher
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleDataFetcher
@@ -33,7 +35,9 @@ class ExpenseService(
     locationExpenseTier: LocationExpenseTier,
     private val expenseTypeService: ExpenseTypeService,
     private val purchaseDataFetcher: PurchaseDataFetcher,
-    private val saleDataFetcher: SaleDataFetcher
+    private val saleDataFetcher: SaleDataFetcher,
+    private val expenseBatchRepository: ExpenseBatchRepository,
+    private val expenseRepository: ExpenseRepository
 ) : ExpenseReissuer {
 
     private val tierExpenseOperations = expenseOperationsFactory.operationsFor(locationExpenseTier)
@@ -97,6 +101,11 @@ class ExpenseService(
         )
     }
 
+    fun createForSourceDocument(
+        sourceDocument: SourceDocument,
+        expenseSubmission: ExpenseSubmission
+    ): List<ExpenseSummaryResponse> = expenseOperations.createForSourceDocument(sourceDocument, expenseSubmission)
+
     fun recordPayments(expensePaymentCreateRequests: List<ExpensePaymentCreateRequest>): List<ExpenseSummaryResponse> =
         expensePaymentOperations.recordPayments(expensePaymentCreateRequests)
 
@@ -113,6 +122,13 @@ class ExpenseService(
     @TransactionalOnLocationSchema(readOnly = true)
     fun getBySource(sourceType: ExpenseSourceType, sourceReference: String): List<ExpenseSummaryResponse> =
         expenseReadOperations.getBySource(sourceType, sourceReference)
+
+    @TransactionalOnLocationSchema(readOnly = true)
+    fun getExpenseIdsBySource(sourceType: ExpenseSourceType, sourceReference: String): List<UUID> {
+        val expenseBatch = expenseBatchRepository.findBySourceTypeAndSourceReference(sourceType, sourceReference)
+            ?: return emptyList()
+        return expenseRepository.findByBatchId(requireNotNull(expenseBatch.id)).map { expense -> requireNotNull(expense.id) }
+    }
 
     @TransactionalOnLocationSchema(readOnly = true)
     override fun reissueRecorded(expenseId: UUID) = expenseReissueOperations.reissueRecorded(expenseId)

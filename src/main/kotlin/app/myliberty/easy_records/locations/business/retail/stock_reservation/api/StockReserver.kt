@@ -10,6 +10,8 @@ class StockReserver(
     private val stockReservationRepository: StockReservationRepository,
 ) {
 
+    fun hasReservations(): Boolean = stockReservationRepository.count() > 0
+
     fun loadReservationBreakdown(locationProductIds: Collection<UUID>): Map<UUID, ProductReservations> {
         if (locationProductIds.isEmpty()) return emptyMap()
         return stockReservationRepository.findProductReservations(locationProductIds)

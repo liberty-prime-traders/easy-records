@@ -6,6 +6,8 @@ import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentSearchParameters
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentSearchService
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.api.StockAdjustmentService
+import app.myliberty.easy_records.util.annotations.AllowDuringStockCount
+import app.myliberty.easy_records.util.annotations.FreezeStockWrites
 import app.myliberty.easy_records.util.paging.PageRequest
 import app.myliberty.easy_records.util.paging.PageResponse
 import org.springframework.web.bind.annotation.GetMapping
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController
 import app.myliberty.easy_records.util.annotations.RequiresModule
 import app.myliberty.easy_records.cross_tier.core.module.Module
 
+@FreezeStockWrites
 @RequiresModule(Module.INVENTORY_MANAGEMENT)
 @RestController
 @RequestMapping("secured/stock-adjustments")
@@ -33,6 +36,7 @@ class StockAdjustmentEndpoint(
         stockAdjustmentService.getCategoryDescriptors()
 
     @PostMapping("search")
+    @AllowDuringStockCount
     fun search(
         @RequestBody pageRequest: PageRequest<StockAdjustmentSearchParameters, String>
     ): PageResponse<StockAdjustmentResponseDto, String> =

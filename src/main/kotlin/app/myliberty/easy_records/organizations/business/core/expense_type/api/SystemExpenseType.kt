@@ -56,6 +56,11 @@ enum class SystemExpenseType(
         setOf(ContactType.SERVICE_PROVIDER, ContactType.OTHER),
         setOf(ExpenseSourceType.ADHOC)
     ),
+    COUNT_LABOUR(
+        "CL", "Count labour", SystemAccount.OTHER_OPERATING_EXPENSES,
+        setOf(ContactType.SERVICE_PROVIDER),
+        setOf(ExpenseSourceType.STOCK_COUNT)
+    ),
     OTHER_OPERATING(
         "OTH", "Other operating expense", SystemAccount.OTHER_OPERATING_EXPENSES,
         ContactType.entries.toSet(),

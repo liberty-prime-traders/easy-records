@@ -1,0 +1,84 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-stock-count-line-reason-table
+      author: adongo
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: stock_count_line_reason
+      changes:
+        - createTable:
+            tableName: stock_count_line_reason
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  defaultValueComputed: ${uuid_function}
+                  constraints:
+                    primaryKey: true
+              - column:
+                  name: stock_count_line_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_reason_stock_count_line_id_notnull
+              - column:
+                  name: stock_movement_reason_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_reason_stock_movement_reason_id_notnull
+              - column:
+                  name: user_provided_quantity
+                  type: numeric(19,4)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_reason_user_provided_quantity_notnull
+              - column:
+                  name: unit_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_reason_unit_id_notnull
+              - column:
+                  name: storage_units_per_user_provided_unit
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_reason_storage_units_per_user_provided_unit_notnull
+              - column:
+                  name: storage_quantity
+                  type: numeric(28,4)
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_reason_storage_quantity_notnull
+              - column:
+                  name: created_by_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    notNullConstraintName: stock_count_line_reason_created_by_id_notnull
+              - column:
+                  name: created_on
+                  type: timestamptz
+                  defaultValueDate: ${now}
+        - sql:
+            sql: |
+              ALTER TABLE stock_count_line_reason
+              ADD CONSTRAINT ck_stock_count_line_reason_user_provided_quantity_positive
+              CHECK (user_provided_quantity > 0)
+        - sql:
+            sql: |
+              ALTER TABLE stock_count_line_reason
+              ADD CONSTRAINT ck_stock_count_line_reason_storage_units_per_user_provided_unit_positive
+              CHECK (storage_units_per_user_provided_unit >= 1)
+        - sql:
+            sql: |
+              ALTER TABLE stock_count_line_reason
+              ADD CONSTRAINT ck_stock_count_line_reason_storage_quantity_positive
+              CHECK (storage_quantity > 0)
+      rollback:
+        - dropTable:
+            tableName: stock_count_line_reason

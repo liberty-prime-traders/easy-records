@@ -9,6 +9,7 @@ import app.myliberty.easy_records.locations.business.retail.stock_transfer.api.S
 import app.myliberty.easy_records.locations.business.retail.stock_transfer.api.StockTransferService
 import app.myliberty.easy_records.organizations.business.retail.stock_transfer.api.StockTransferSummaryDto
 import app.myliberty.easy_records.organizations.business.retail.stock_transfer.api.StockTransferSummaryService
+import app.myliberty.easy_records.util.annotations.FreezeStockWrites
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController
 import app.myliberty.easy_records.util.annotations.RequiresModule
 import app.myliberty.easy_records.cross_tier.core.module.Module
 
+@FreezeStockWrites
 @RequiresModule(Module.INVENTORY_MANAGEMENT)
 @RestController
 @RequestMapping("secured/stock-transfers")

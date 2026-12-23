@@ -15,6 +15,8 @@ import app.myliberty.easy_records.cross_tier.core.expense.request.PurchaseExpens
 import app.myliberty.easy_records.cross_tier.core.expense.request.PurchaseExpenseRowRequest
 import app.myliberty.easy_records.cross_tier.core.expense.request.RequiredPayeeExpenseRowRequest
 import app.myliberty.easy_records.cross_tier.core.expense.request.SaleExpenseBatchRequest
+import app.myliberty.easy_records.locations.business.core.expense.ExpenseBatchRepository
+import app.myliberty.easy_records.locations.business.core.expense.ExpenseRepository
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDataFetcher
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
 import app.myliberty.easy_records.locations.business.retail.sale.api.SaleDataFetcher
@@ -45,7 +47,8 @@ class ExpenseServiceTest {
     }
 
     private val expenseService = ExpenseService(
-        expenseOperationsFactory, locationExpenseTier, mock(ExpenseTypeService::class.java), purchaseDataFetcher, saleDataFetcher
+        expenseOperationsFactory, locationExpenseTier, mock(ExpenseTypeService::class.java), purchaseDataFetcher, saleDataFetcher,
+        mock(ExpenseBatchRepository::class.java), mock(ExpenseRepository::class.java)
     )
 
     private val expenseDate = LocalDate.of(2026, 3, 10)

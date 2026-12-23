@@ -4,17 +4,21 @@ import app.myliberty.easy_records.configuration.datasource.TransactionalOnLocati
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.StockAdjustmentCostRepository
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.StockAdjustmentEntity
+import app.myliberty.easy_records.locations.business.retail.stock_adjustment.StockAdjustmentRepository
 import app.myliberty.easy_records.locations.business.retail.stock_adjustment.search.StockAdjustmentSearchFetcher
 import app.myliberty.easy_records.util.business.mappers.UserQualifier
+import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import app.myliberty.easy_records.util.paging.PageResponse
 import app.myliberty.easy_records.util.queries.KeysetSearchCursor
 import org.springframework.stereotype.Service
 import java.math.BigDecimal
+import java.util.UUID
 
 @Service
 @TransactionalOnLocationSchema(readOnly = true)
 class StockAdjustmentDataFetcher(
     private val stockAdjustmentCostRepository: StockAdjustmentCostRepository,
+    private val stockAdjustmentRepository: StockAdjustmentRepository,
     private val stockAdjustmentSearchFetcher: StockAdjustmentSearchFetcher,
     private val locationProductDataFetcher: LocationProductDataFetcher,
     private val userQualifier: UserQualifier
@@ -40,6 +44,10 @@ class StockAdjustmentDataFetcher(
 
         return PageResponse(currentCursor = currentCursor, hasMore = hasMore, contents = buildResponses(pageRows))
     }
+
+    fun getIdByReference(referenceNumber: String): UUID =
+        stockAdjustmentRepository.findByReferenceNumber(referenceNumber)?.id
+            ?: throw LibertyGenericException("Stock adjustment $referenceNumber not found")
 
     fun buildResponse(
         stockAdjustmentEntity: StockAdjustmentEntity,

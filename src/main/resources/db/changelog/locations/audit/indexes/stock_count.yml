@@ -1,0 +1,26 @@
+﻿databaseChangeLog:
+  - changeSet:
+      id: create-indexes-stock-count-audit
+      author: adongo
+      labels: 2.0.0
+      changes:
+        - sql:
+            sql: create index idx_stock_count_aud_rev on stock_count_aud (rev)
+        - sql:
+            sql: create index idx_stock_count_aud_id_rev on stock_count_aud (id, rev)
+        - sql:
+            sql: create index idx_stock_count_line_aud_rev on stock_count_line_aud (rev)
+        - sql:
+            sql: create index idx_stock_count_line_aud_id_rev on stock_count_line_aud (id, rev)
+        - sql:
+            sql: create index idx_stock_count_line_review_aud_rev on stock_count_line_review_aud (rev)
+        - sql:
+            sql: create index idx_stock_count_line_review_aud_id_rev on stock_count_line_review_aud (id, rev)
+        - sql:
+            sql: create index idx_stock_count_line_reason_aud_rev on stock_count_line_reason_aud (rev)
+        - sql:
+            sql: create index idx_stock_count_line_reason_aud_id_rev on stock_count_line_reason_aud (id, rev)
+        - sql:
+            sql: create index idx_stock_count_line_surplus_cost_aud_rev on stock_count_line_surplus_cost_aud (rev)
+        - sql:
+            sql: create index idx_stock_count_line_surplus_cost_aud_reason_id_rev on stock_count_line_surplus_cost_aud (stock_count_line_reason_id, rev)

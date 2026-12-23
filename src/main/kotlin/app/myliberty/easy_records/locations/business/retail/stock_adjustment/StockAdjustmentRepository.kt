@@ -7,5 +7,7 @@ import java.util.UUID
 @Repository
 interface StockAdjustmentRepository : JpaRepository<StockAdjustmentEntity, UUID> {
 
+    fun findByReferenceNumber(referenceNumber: String): StockAdjustmentEntity?
+
     fun findByReferenceNumberIn(referenceNumbers: Collection<String>): List<StockAdjustmentEntity>
 }

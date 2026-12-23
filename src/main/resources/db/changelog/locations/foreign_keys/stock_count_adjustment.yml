@@ -1,0 +1,34 @@
+databaseChangeLog:
+  - changeSet:
+      id: add-foreign-keys-stock-count-adjustment
+      author: adongo
+      labels: 2.0.0
+      changes:
+        - addForeignKeyConstraint:
+            baseTableName: stock_count_adjustment
+            baseColumnNames: stock_count_line_id
+            referencedTableName: stock_count_line
+            referencedColumnNames: id
+            constraintName: fk_stock_count_adjustment_stock_count_line_id
+        - addForeignKeyConstraint:
+            baseTableName: stock_count_adjustment
+            baseColumnNames: stock_count_line_reason_id
+            referencedTableName: stock_count_line_reason
+            referencedColumnNames: id
+            constraintName: fk_stock_count_adjustment_stock_count_line_reason_id
+        - addForeignKeyConstraint:
+            baseTableName: stock_count_adjustment
+            baseColumnNames: stock_adjustment_id
+            referencedTableName: stock_adjustment
+            referencedColumnNames: id
+            constraintName: fk_stock_count_adjustment_stock_adjustment_id
+      rollback:
+        - dropForeignKeyConstraint:
+            baseTableName: stock_count_adjustment
+            constraintName: fk_stock_count_adjustment_stock_adjustment_id
+        - dropForeignKeyConstraint:
+            baseTableName: stock_count_adjustment
+            constraintName: fk_stock_count_adjustment_stock_count_line_reason_id
+        - dropForeignKeyConstraint:
+            baseTableName: stock_count_adjustment
+            constraintName: fk_stock_count_adjustment_stock_count_line_id

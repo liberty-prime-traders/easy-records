@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - changeSet:
+      id: add-stock-count-started-by-audit
+      author: adongo
+      labels: 2.0.0
+      changes:
+        - addColumn:
+            tableName: stock_count_aud
+            columns:
+              - column:
+                  name: started_by_id
+                  type: uuid
+      rollback:
+        - dropColumn:
+            tableName: stock_count_aud
+            columnName: started_by_id

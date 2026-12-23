@@ -1,0 +1,15 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-index-stock-count-adjustment-line
+      author: adongo
+      labels: 2.0.0
+      changes:
+        - sql:
+            sql: create unique index uq_stock_count_adjustment_line_zero on stock_count_adjustment (stock_count_line_id) where stock_count_line_reason_id is null
+        - sql:
+            sql: create unique index uq_stock_count_adjustment_line_reason on stock_count_adjustment (stock_count_line_reason_id) where stock_count_line_reason_id is not null
+      rollback:
+        - sql:
+            sql: drop index if exists uq_stock_count_adjustment_line_reason
+        - sql:
+            sql: drop index if exists uq_stock_count_adjustment_line_zero

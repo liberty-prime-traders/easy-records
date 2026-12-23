@@ -108,6 +108,22 @@ class LocationProductDataFetcher(
                 )
             }
 
+    fun findAllActiveSummaries(): List<LocationProductSummaryDto> =
+        locationProductRepository.findAllLocationProducts()
+            .asSequence()
+            .filter { it.status == ProductStatus.ACTIVE }
+            .map {
+                LocationProductSummaryDto(
+                    id = requireNotNull(it.id),
+                    referenceNumber = it.requiredReference(),
+                    orgProductId = it.orgProductId,
+                    productName = it.productName,
+                    productGroupName = it.productGroupName,
+                    baseUnitId = it.baseUnitId,
+                )
+            }
+            .toList()
+
     fun findInactiveIds(ids: Set<UUID>): Set<UUID> =
         ids.asSequence().chunked(SUMMARY_CHUNK_SIZE)
             .flatMap { locationProductRepository.findIdsByIdInAndStatusNot(it, ProductStatus.ACTIVE) }

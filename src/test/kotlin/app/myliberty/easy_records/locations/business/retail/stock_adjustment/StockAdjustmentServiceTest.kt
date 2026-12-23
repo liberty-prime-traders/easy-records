@@ -112,6 +112,7 @@ class StockAdjustmentServiceTest {
         referenceNumberGenerator,
         StockAdjustmentDataFetcher(
             stockAdjustmentCostRepository,
+            stockAdjustmentRepository,
             mock(StockAdjustmentSearchFetcher::class.java),
             locationProductDataFetcher,
             userQualifier
@@ -177,6 +178,18 @@ class StockAdjustmentServiceTest {
         assertEquals(stockMovementReasonId, publishedStockAdjustments.single().stockMovementReasonId)
         stockAdjustmentService.adjust(createDto(StockAdjustmentCategory.FREE_GOODS, "3", unitCost = "10.50", note = "Bonus cartons on PO-12"))
         assertEquals("Bonus cartons on PO-12", publishedStockAdjustments.last().note)
+    }
+
+    @Test
+    fun `persisted storage unit ratio overrides the current product conversion`() {
+        stockAdjustmentService.adjust(
+            createDto(StockAdjustmentCategory.FREE_GOODS, "3", unitCost = "10.50", note = "Approved stock count variance"),
+            storageUnitsPerUserProvidedUnitOverride = 8L
+        )
+
+        val increaseRequest = increaseRequests.single()
+        assertEquals(0, BigDecimal("24").compareTo(increaseRequest.storageQuantity.toStorageQuantity()))
+        assertEquals(8L, increaseRequest.storageUnitsPerUserProvidedUnit)
     }
 
     @Test

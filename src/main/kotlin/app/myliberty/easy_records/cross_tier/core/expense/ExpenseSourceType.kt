@@ -6,6 +6,7 @@ enum class ExpenseSourceType(override val code: String) : HasCode {
     PURCHASE("PUR"),
     SALE("SAL"),
     STOCK_TRANSFER("TRF"),
+    STOCK_COUNT("SCNT"),
     WAGES("WAG"),
     ADHOC("ADH");
 
@@ -13,6 +14,7 @@ enum class ExpenseSourceType(override val code: String) : HasCode {
         PURCHASE -> "Purchase"
         SALE -> "Sale"
         STOCK_TRANSFER -> "Stock transfer"
+        STOCK_COUNT -> "Stock count"
         WAGES -> "Wages"
         ADHOC -> "Expenses"
     }
