@@ -15,7 +15,7 @@ object PurchaseSessionUiOptionsBuilder {
     val mutable = session.originalPurchaseStatus == PurchaseStatus.DRAFT
     val inactiveProductBlockers = session.lines
       .filter { it.locationProductId in inactiveLocationProductIds }
-      .map { "${it.productPrintLabel} is no longer active" }
+      .map { "${it.productPrintLabel} is no longer active. Remove it or make it active under Products." }
       .distinct()
     return PurchaseSessionUiOptions(
       canAddLines = mutable,
@@ -31,7 +31,7 @@ object PurchaseSessionUiOptionsBuilder {
   }
 
   private fun placeOrderBlockers(session: PurchaseSession): List<String> = listOfNotNull(
-    "Purchase must have at least one line".takeIf { session.lines.isEmpty() },
-    "All line unit costs must be positive".takeIf { session.lines.any { it.unitCost.signum() <= 0 } },
+    PurchaseSessionValidator.ADD_LINE_MESSAGE.takeIf { session.lines.isEmpty() },
+    PurchaseSessionValidator.POSITIVE_COST_MESSAGE.takeIf { session.lines.any { it.unitCost.signum() <= 0 } },
   )
 }

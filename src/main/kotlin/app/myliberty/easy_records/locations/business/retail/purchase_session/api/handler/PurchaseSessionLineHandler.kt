@@ -25,50 +25,48 @@ class PurchaseSessionLineHandler(
 
   fun applyLineChanges(
     sessionId: UUID,
-    requestedLineChanges: PurchaseSessionLineRequestDto,
+    purchaseSessionLineRequestDto: PurchaseSessionLineRequestDto,
   ): PurchaseSessionResponseDto = purchaseSessionLock.withLock(sessionId) {
     val session = purchaseSessionStore.load(sessionId)
     purchaseSessionValidator.guardLocation(session)
     purchaseSessionValidator.guardMutable(session)
-    val lineChanges = withoutUpdatesToRemovedLines(requestedLineChanges)
-    val foldedScans = purchaseSessionBarcodeLineFolder.fold(session, lineChanges)
-    val replaysProcessedScanBatch =
-      lineChanges.scanBatchId != null && lineChanges.scanBatchId == session.lastProcessedScanBatchId
-    val effectiveLineChanges = if (replaysProcessedScanBatch) {
-      lineChanges.copy(barcodesToAddOrIncrement = emptyList())
+    val lineChanges = withoutUpdatesToRemovedLines(purchaseSessionLineRequestDto)
+    val scanBatchId = lineChanges.scanBatchId
+    val replaysProcessedScanBatch = scanBatchId != null && scanBatchId == session.lastProcessedScanBatchId
+    val foldedScans = if (replaysProcessedScanBatch) {
+      null
     } else {
-      foldedScans.lineRequestDto
+      purchaseSessionBarcodeLineFolder.fold(session, lineChanges)
     }
+    val effectiveLineChanges = foldedScans?.purchaseSessionLineRequestDto
+      ?: lineChanges.copy(barcodesToAddOrIncrement = emptyList())
+    val refusedBarcodes = foldedScans?.refusedBarcodes.orEmpty()
     val sessionWithScanBatch = session.copy(
-      lastProcessedScanBatchId = lineChanges.scanBatchId ?: session.lastProcessedScanBatchId
+      lastProcessedScanBatchId = scanBatchId ?: session.lastProcessedScanBatchId
     )
-    val carriesNoLineChange = effectiveLineChanges.additions.isEmpty() &&
-      effectiveLineChanges.updates.isEmpty() &&
-      effectiveLineChanges.removals.isEmpty()
-    if (lineChanges.barcodesToAddOrIncrement.isNotEmpty() && carriesNoLineChange) {
+    val hasNoAdditions = effectiveLineChanges.additions.isEmpty()
+    val hasNoUpdates = effectiveLineChanges.updates.isEmpty()
+    val hasNoRemovals = effectiveLineChanges.removals.isEmpty()
+    val carriesNoLineChange = hasNoAdditions && hasNoUpdates && hasNoRemovals
+    val lineChangesHaveBarcodes = lineChanges.barcodesToAddOrIncrement.isNotEmpty()
+    if (lineChangesHaveBarcodes && carriesNoLineChange) {
       return@withLock purchaseSessionUpdateFinalizer.finalizeReportingRefusals(
         sessionWithScanBatch,
-        foldedScans.refusedBarcodes,
+        refusedBarcodes,
       )
     }
 
     val linesByKey = session.lines.associateBy { it.identity.key() }
     purchaseSessionValidator.guardUpdatesTargetExistingLines(effectiveLineChanges.updates, linesByKey)
-    purchaseSessionValidator.guardNoDuplicateProductsAfterAdditions(
-      session = session,
-      additions = effectiveLineChanges.additions,
-      removals = effectiveLineChanges.removals,
-    )
     val sessionWithEditedLines = purchaseSessionLineChangeApplier.applyAdditionsAndUpdates(
       session = session,
-      lineRequestDto = effectiveLineChanges,
+      purchaseSessionLineRequestDto = effectiveLineChanges,
       linesByKey = linesByKey,
     )
     val sessionWithoutRemovedLines = purchaseSessionLineChangeApplier.removeLines(
       sessionWithEditedLines,
       effectiveLineChanges.removals,
     )
-    purchaseSessionValidator.guardNoDuplicateProducts(sessionWithoutRemovedLines.lines)
     val updatedSession = sessionWithoutRemovedLines.copy(
       lastProcessedScanBatchId = sessionWithScanBatch.lastProcessedScanBatchId
     )
@@ -100,18 +98,18 @@ class PurchaseSessionLineHandler(
     }
     purchaseSessionUpdateFinalizer.finalizeReportingRefusals(
       updatedSession,
-      foldedScans.refusedBarcodes,
+      refusedBarcodes,
       lineActivities,
     )
   }
 
   // A line edited and then removed before the changes were confirmed is only removed.
   private fun withoutUpdatesToRemovedLines(
-    lineRequestDto: PurchaseSessionLineRequestDto,
+    purchaseSessionLineRequestDto: PurchaseSessionLineRequestDto,
   ): PurchaseSessionLineRequestDto {
-    val removedLineKeys = lineRequestDto.removals.map { it.key() }.toSet()
-    return lineRequestDto.copy(
-      updates = lineRequestDto.updates.filterNot { it.identity.key() in removedLineKeys }
+    val removedLineKeys = purchaseSessionLineRequestDto.removals.map { it.key() }.toSet()
+    return purchaseSessionLineRequestDto.copy(
+      updates = purchaseSessionLineRequestDto.updates.filterNot { it.identity.key() in removedLineKeys }
     )
   }
 }

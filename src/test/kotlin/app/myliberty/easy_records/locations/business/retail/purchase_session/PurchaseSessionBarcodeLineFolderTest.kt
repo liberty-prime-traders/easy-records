@@ -9,7 +9,7 @@ import app.myliberty.easy_records.locations.business.retail.location_product.api
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineAddDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineRequestDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineUpdateDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 import app.myliberty.easy_records.platform.business.module.api.ModuleGuard
 import app.myliberty.easy_records.platform.business.module.api.ModuleNotGrantedException
 import app.myliberty.easy_records.util.business.Money
@@ -53,7 +53,7 @@ class PurchaseSessionBarcodeLineFolderTest {
     refusedBarcodes = emptyList(),
   )
   private val milkLine = purchaseSessionLine(
-    identity = SessionIdentity.persisted(UUID.randomUUID()),
+    identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()),
     locationProductId = milkProductId,
     baseUnitId = milkBaseUnitId,
     quantityOrdered = "2",
@@ -86,14 +86,14 @@ class PurchaseSessionBarcodeLineFolderTest {
 
     val foldedScans = folder.fold(sessionWithMilk, request)
 
-    assertSame(request, foldedScans.lineRequestDto)
+    assertSame(request, foldedScans.purchaseSessionLineRequestDto)
     assertEquals(emptyList<RefusedBarcodeDto>(), foldedScans.refusedBarcodes)
     verifyNoInteractions(moduleGuard, locationProductBarcodeScanner)
   }
 
   @Test
   fun `a product not on the purchase is added as a new line of one in its base unit at its last cost`() {
-    val foldedRequest = folder.fold(emptySession, requestWithBarcodes("  $barcodeValue ")).lineRequestDto
+    val foldedRequest = folder.fold(emptySession, requestWithBarcodes("  $barcodeValue ")).purchaseSessionLineRequestDto
 
     assertEquals(
       listOf(
@@ -111,7 +111,7 @@ class PurchaseSessionBarcodeLineFolderTest {
 
   @Test
   fun `a product already on the purchase gets one more in the line's own unit and cost`() {
-    val foldedRequest = folder.fold(sessionWithMilk, requestWithBarcodes(barcodeValue)).lineRequestDto
+    val foldedRequest = folder.fold(sessionWithMilk, requestWithBarcodes(barcodeValue)).purchaseSessionLineRequestDto
 
     assertEquals(
       listOf(
@@ -134,7 +134,7 @@ class PurchaseSessionBarcodeLineFolderTest {
       milkLine.identity, quantityOf("5"), pieceUnitId, Money.of(BigDecimal("9.50"))
     )
     val otherEdit = PurchaseSessionLineUpdateDto(
-      SessionIdentity.mintFreshIdentity(),
+      PurchaseSessionLineIdentity.mintFreshIdentity(),
       quantityOf("1"),
       pieceUnitId,
       Money.of(BigDecimal("1.00")),
@@ -146,9 +146,10 @@ class PurchaseSessionBarcodeLineFolderTest {
         updates = listOf(otherEdit, pendingEdit),
         barcodesToAddOrIncrement = listOf(barcodeValue),
       ),
-    ).lineRequestDto
+    ).purchaseSessionLineRequestDto
 
-    assertEquals(listOf(otherEdit, pendingEdit.copy(userProvidedQuantityOrdered = quantityOf("6"))), foldedRequest.updates)
+    val expectedUpdates = listOf(otherEdit, pendingEdit.copy(userProvidedQuantityOrdered = quantityOf("6")))
+    assertEquals(expectedUpdates, foldedRequest.updates)
   }
 
   @Test
@@ -166,7 +167,7 @@ class PurchaseSessionBarcodeLineFolderTest {
         additions = listOf(pendingAddition),
         barcodesToAddOrIncrement = listOf(barcodeValue),
       ),
-    ).lineRequestDto
+    ).purchaseSessionLineRequestDto
 
     assertEquals(
       listOf(pendingAddition.copy(userProvidedQuantityOrdered = quantityOf("3"))),
@@ -182,7 +183,7 @@ class PurchaseSessionBarcodeLineFolderTest {
         removals = listOf(milkLine.identity),
         barcodesToAddOrIncrement = listOf(barcodeValue),
       ),
-    ).lineRequestDto
+    ).purchaseSessionLineRequestDto
 
     assertEquals(listOf(milkLine.identity), foldedRequest.removals)
     assertEquals(
@@ -207,7 +208,7 @@ class PurchaseSessionBarcodeLineFolderTest {
 
     val foldedScans = folder.fold(emptySession, requestWithBarcodes(barcodeValue, "5901234123457"))
 
-    assertEquals(1, foldedScans.lineRequestDto.additions.size)
+    assertEquals(1, foldedScans.purchaseSessionLineRequestDto.additions.size)
     assertEquals(listOf(refused), foldedScans.refusedBarcodes)
   }
 
@@ -216,7 +217,7 @@ class PurchaseSessionBarcodeLineFolderTest {
     val foldedRequest = folder.fold(
       emptySession,
       requestWithBarcodes(barcodeValue, " $barcodeValue"),
-    ).lineRequestDto
+    ).purchaseSessionLineRequestDto
 
     assertEquals(1, foldedRequest.additions.size)
     assertEquals(quantityOf("2"), foldedRequest.additions.single().userProvidedQuantityOrdered)
@@ -228,7 +229,7 @@ class PurchaseSessionBarcodeLineFolderTest {
     val foldedRequest = folder.fold(
       sessionWithMilk,
       requestWithBarcodes(barcodeValue, barcodeValue),
-    ).lineRequestDto
+    ).purchaseSessionLineRequestDto
 
     assertEquals(quantityOf("4"), foldedRequest.updates.single().userProvidedQuantityOrdered)
   }

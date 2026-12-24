@@ -10,11 +10,11 @@ data class PurchaseSessionActivity(
 )
 
 fun PurchaseSession.activityContext(): PurchaseActivityContext {
-  val ref = sessionRef
+  val currentSessionRef = sessionRef
     ?: throw IllegalStateException("Purchase session $sessionId has no sessionRef")
   return PurchaseActivityContext(
     sessionId = sessionId,
-    sessionRef = ref,
+    sessionRef = currentSessionRef,
     purchaseId = purchaseId,
   )
 }

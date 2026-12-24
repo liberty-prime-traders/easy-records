@@ -23,8 +23,11 @@ class PurchaseSessionAssembler(
     session: PurchaseSession,
     refusedBarcodes: List<RefusedBarcodeDto> = emptyList(),
   ): PurchaseSessionResponseDto {
-    val inactiveLocationProductIds = locationProductDataFetcher.findInactiveIds(
+    val inactiveProductLocationProductIds = locationProductDataFetcher.findInactiveIds(
       session.lines.map { it.locationProductId }.toSet()
+    )
+    val creatorNamesById = userQualifier.getCreatorFullNames(
+      setOf(session.createdById, session.lastAccessedById)
     )
     return PurchaseSessionResponseDto(
       id = session.sessionId,
@@ -39,9 +42,9 @@ class PurchaseSessionAssembler(
         orderedById = session.header.orderedById,
         orderedBy = session.header.orderedByName,
       ),
-      createdBy = userQualifier.getCreatorFullName(session.createdById),
+      createdBy = creatorNamesById.getValue(session.createdById),
       lastUpdatedAt = session.lastUpdatedAt,
-      lastAccessedBy = userQualifier.getCreatorFullName(session.lastAccessedById),
+      lastAccessedBy = creatorNamesById.getValue(session.lastAccessedById),
       lastAccessedAt = session.lastAccessedAt,
       orderedTotal = session.orderedTotal(),
       lines = session.lines.map { line ->
@@ -57,26 +60,29 @@ class PurchaseSessionAssembler(
           storageUnitsPerUserProvidedUnit = line.storageUnitsPerUserProvidedUnit,
           unitCost = line.unitCost,
           lineTotal = line.lineTotal(),
-          productActive = line.locationProductId !in inactiveLocationProductIds,
+          productActive = line.locationProductId !in inactiveProductLocationProductIds,
         )
       },
       uiOptions = PurchaseSessionUiOptionsBuilder.build(
         session = session,
-        inactiveLocationProductIds = inactiveLocationProductIds,
+        inactiveLocationProductIds = inactiveProductLocationProductIds,
         showActiveUserWarning = showActiveUserWarning(session),
       ),
       refusedBarcodes = refusedBarcodes,
     )
   }
 
-  fun buildSummaries(sessions: List<PurchaseSession>): List<PurchaseSessionSummaryDto> =
-    sessions.map { session ->
+  fun buildSummaries(sessions: List<PurchaseSession>): List<PurchaseSessionSummaryDto> {
+    val creatorNamesById = userQualifier.getCreatorFullNames(
+      sessions.flatMap { session -> listOf(session.createdById, session.lastAccessedById) }.toSet()
+    )
+    return sessions.map { session ->
       PurchaseSessionSummaryDto(
         id = session.sessionId,
-        createdBy = userQualifier.getCreatorFullName(session.createdById),
+        createdBy = creatorNamesById.getValue(session.createdById),
         createdAt = session.createdAt,
         lastUpdatedAt = session.lastUpdatedAt,
-        lastAccessedBy = userQualifier.getCreatorFullName(session.lastAccessedById),
+        lastAccessedBy = creatorNamesById.getValue(session.lastAccessedById),
         lastAccessedAt = session.lastAccessedAt,
         supplierId = session.header.supplierId,
         supplierName = session.header.supplierName,
@@ -84,6 +90,7 @@ class PurchaseSessionAssembler(
         orderedTotal = session.orderedTotal(),
       )
     }
+  }
 
   private fun showActiveUserWarning(session: PurchaseSession): Boolean {
     if (session.lastAccessedById == SessionContextProvider.getUserId()) return false

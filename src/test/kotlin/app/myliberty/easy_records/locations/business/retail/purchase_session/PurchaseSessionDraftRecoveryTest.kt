@@ -1,7 +1,7 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session
 
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityLog
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 import app.myliberty.easy_records.support.WithDefaultLocationSession
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -33,7 +33,7 @@ class PurchaseSessionDraftRecoveryTest {
       purchaseId = savedPurchaseId,
       referenceNumber = "PO-0042",
       lines = listOf(
-        purchaseSessionLine(identity = SessionIdentity.persisted(UUID.randomUUID()))
+        purchaseSessionLine(identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()))
       ),
     )
     `when`(activityLog.draftPurchaseIdOfSession(original.sessionId)).thenReturn(savedPurchaseId)
@@ -58,11 +58,25 @@ class PurchaseSessionDraftRecoveryTest {
   }
 
   @Test
-  fun `a linked session is not checked against activity`() {
+  fun `a linked session remains unchanged during recovery`() {
     val session = purchaseSession(purchaseId = UUID.randomUUID())
 
     assertSame(session, recovery.recoverIfAlreadySaved(session))
-    recovery.guardNotAlreadyOrdered(session)
+  }
+
+  @Test
+  fun `a linked session whose order already committed is refused`() {
+    val session = purchaseSession(purchaseId = UUID.randomUUID())
+    `when`(activityLog.orderedPurchaseIdOfSession(session.sessionId)).thenReturn(UUID.randomUUID())
+
+    val refusal = assertThrows(LibertyGenericException::class.java) {
+      recovery.guardNotAlreadyOrdered(session)
+    }
+
+    assertEquals(
+      "This purchase was already ordered. Refresh the Purchases list to see it.",
+      refusal.message,
+    )
   }
 
   @Test
@@ -76,8 +90,7 @@ class PurchaseSessionDraftRecoveryTest {
     }
 
     assertEquals(
-      "Purchase order from this session was already placed ($orderedPurchaseId). " +
-        "Refresh the purchases grid before trying again.",
+      "This purchase was already ordered. Refresh the Purchases list to see it.",
       refusal.message,
     )
   }

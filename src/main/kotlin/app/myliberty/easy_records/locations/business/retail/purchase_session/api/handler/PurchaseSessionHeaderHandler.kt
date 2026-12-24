@@ -24,44 +24,47 @@ class PurchaseSessionHeaderHandler(
   private val userQualifier: UserQualifier,
 ) {
 
-  fun update(sessionId: UUID, headerUpdateDto: PurchaseSessionHeaderUpdateDto): PurchaseSessionResponseDto =
+  fun update(
+    sessionId: UUID,
+    purchaseSessionHeaderUpdateDto: PurchaseSessionHeaderUpdateDto,
+  ): PurchaseSessionResponseDto =
     purchaseSessionLock.withLock(sessionId) {
       val session = purchaseSessionStore.load(sessionId)
       purchaseSessionValidator.guardLocation(session)
       purchaseSessionValidator.guardMutable(session)
       purchaseSessionUpdateFinalizer.finalize(
-        session.copy(header = applyTo(session.header, headerUpdateDto)),
+        session.copy(header = applyTo(session.header, purchaseSessionHeaderUpdateDto)),
         PurchaseSessionActivity(PurchaseActivityAction.HEADER_UPDATED),
       )
     }
 
   private fun applyTo(
     header: PurchaseSessionHeader,
-    headerUpdateDto: PurchaseSessionHeaderUpdateDto,
+    purchaseSessionHeaderUpdateDto: PurchaseSessionHeaderUpdateDto,
   ): PurchaseSessionHeader {
-    val supplierId = headerUpdateDto.supplierId ?: header.supplierId
-    val supplierName = headerUpdateDto.supplierId
+    val requestedSupplierId = purchaseSessionHeaderUpdateDto.supplierId
+    val supplierId = requestedSupplierId ?: header.supplierId
+    val supplierName = requestedSupplierId
       ?.let { changedSupplierId -> contactService.requireActiveSupplier(changedSupplierId).identity.displayName }
       ?: header.supplierName
-    val orderedById = if (headerUpdateDto.orderedById != null) {
-      headerUpdateDto.orderedById.orElse(null)
+    val changedOrderedById = purchaseSessionHeaderUpdateDto.orderedById
+    val orderedById = if (changedOrderedById != null) {
+      changedOrderedById.orElse(null)
     } else {
       header.orderedById
     }
-    val orderedByName = if (headerUpdateDto.orderedById != null) {
+    val orderedByName = if (changedOrderedById != null) {
       userQualifier.getUserFullName(orderedById)
     } else {
       header.orderedByName
     }
+    val changedNotes = purchaseSessionHeaderUpdateDto.notes
+    val changedDateOrdered = purchaseSessionHeaderUpdateDto.dateOrdered
     return header.copy(
       supplierId = supplierId,
       supplierName = supplierName,
-      notes = if (headerUpdateDto.notes != null) headerUpdateDto.notes.orElse(null) else header.notes,
-      dateOrdered = if (headerUpdateDto.dateOrdered != null) {
-        headerUpdateDto.dateOrdered.orElse(null)
-      } else {
-        header.dateOrdered
-      },
+      notes = if (changedNotes != null) changedNotes.orElse(null) else header.notes,
+      dateOrdered = if (changedDateOrdered != null) changedDateOrdered.orElse(null) else header.dateOrdered,
       orderedById = orderedById,
       orderedByName = orderedByName,
     )

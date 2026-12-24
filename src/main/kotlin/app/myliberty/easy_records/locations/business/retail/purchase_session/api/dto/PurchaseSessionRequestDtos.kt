@@ -1,8 +1,9 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto
 
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailure
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailureCode
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 import app.myliberty.easy_records.util.business.Money
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
 import java.time.OffsetDateTime
 import java.util.Optional
@@ -17,8 +18,9 @@ data class PurchaseSessionStartDto(
   init {
     val providedSources = listOfNotNull(supplierId, purchaseId, copyFromPurchaseId)
     if (providedSources.size != 1) {
-      throw LibertyGenericException(
-        "Provide exactly one of supplierId, purchaseId or copyFromPurchaseId when starting a purchase session"
+      throw PurchaseFailure(
+        PurchaseFailureCode.Request.INVALID_START,
+        "Choose a supplier or a purchase to start from."
       )
     }
   }
@@ -39,7 +41,7 @@ data class PurchaseSessionLineAddDto(
 )
 
 data class PurchaseSessionLineUpdateDto(
-  val identity: SessionIdentity,
+  val identity: PurchaseSessionLineIdentity,
   val userProvidedQuantityOrdered: PositiveUserProvidedQuantity,
   val unitId: UUID,
   val unitCost: Money,
@@ -48,7 +50,7 @@ data class PurchaseSessionLineUpdateDto(
 data class PurchaseSessionLineRequestDto(
   val additions: List<PurchaseSessionLineAddDto> = emptyList(),
   val updates: List<PurchaseSessionLineUpdateDto> = emptyList(),
-  val removals: List<SessionIdentity> = emptyList(),
+  val removals: List<PurchaseSessionLineIdentity> = emptyList(),
   val barcodesToAddOrIncrement: List<String> = emptyList(),
   val scanBatchId: UUID? = null,
 )

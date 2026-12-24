@@ -4,7 +4,6 @@ import java.util.UUID
 
 interface PurchaseSessionLock {
 
-  // Held from before the request's transaction opens until after the session is written to the store, so a
-  // second request on the same session never loads a state that the first one has committed but not yet stored.
+  // Held until after the session store write so another request never loads committed state that is not stored yet.
   fun <RESULT> withLock(sessionId: UUID, action: () -> RESULT): RESULT
 }

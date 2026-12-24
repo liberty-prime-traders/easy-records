@@ -2,7 +2,7 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session
 
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseDraftSignature
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -14,7 +14,7 @@ import java.util.UUID
 class PurchaseSessionSaveResultApplierTest {
 
   private val purchaseId = UUID.randomUUID()
-  private val transientLine = purchaseSessionLine(identity = SessionIdentity.mintFreshIdentity())
+  private val transientLine = purchaseSessionLine(identity = PurchaseSessionLineIdentity.mintFreshIdentity())
 
   @Test
   fun `a saved draft response turns transient lines into saved lines and links the purchase`() {
@@ -50,7 +50,7 @@ class PurchaseSessionSaveResultApplierTest {
     assertEquals("Ordered By", applied.header.orderedByName)
     assertTrue(applied.removedLineIds.isEmpty())
     val savedLine = applied.lines.single()
-    assertEquals(SessionIdentity.persisted(savedLineId), savedLine.identity)
+    assertEquals(PurchaseSessionLineIdentity.persisted(savedLineId), savedLine.identity)
     assertEquals(responseLine.locationProduct.id, savedLine.locationProductId)
     assertEquals(responseLine.locationProduct.label, savedLine.productLabel)
     assertEquals(responseLine.locationProduct.printLabel, savedLine.productPrintLabel)

@@ -10,7 +10,7 @@ import app.myliberty.easy_records.locations.business.retail.purchase_session.api
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionHeader
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLine
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 import app.myliberty.easy_records.util.enums.PaymentStatus
 import java.math.BigDecimal
 import java.time.OffsetDateTime
@@ -71,7 +71,7 @@ internal fun purchaseSessionHeader(
 )
 
 internal fun purchaseSessionLine(
-  identity: SessionIdentity = SessionIdentity.mintFreshIdentity(),
+  identity: PurchaseSessionLineIdentity = PurchaseSessionLineIdentity.mintFreshIdentity(),
   referenceNumber: String? = null,
   locationProductId: UUID = UUID.randomUUID(),
   productLabel: String = "P-1 - Drinks - Milk",

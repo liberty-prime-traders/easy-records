@@ -2,7 +2,7 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session.ap
 
 import app.myliberty.easy_records.locations.business.retail.location_product.api.RefusedBarcodeDto
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 import java.math.BigDecimal
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -45,7 +45,7 @@ data class PurchaseSessionUiOptions(
 )
 
 data class PurchaseSessionLineResponseDto(
-  val identity: SessionIdentity,
+  val identity: PurchaseSessionLineIdentity,
   val referenceNumber: String?,
   val locationProductId: UUID,
   val productLabel: String,

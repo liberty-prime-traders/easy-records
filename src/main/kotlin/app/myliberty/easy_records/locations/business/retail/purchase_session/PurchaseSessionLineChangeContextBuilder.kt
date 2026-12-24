@@ -31,10 +31,11 @@ class PurchaseSessionLineChangeContextBuilder(
     if (additionProductIds.isNotEmpty()) {
       locationProductService.guardAllActive(additionProductIds)
     }
-    val productSummariesById = additionProductIds
-      .takeIf { it.isNotEmpty() }
-      ?.let { locationProductDataFetcher.findSummaryByIds(it) }
-      ?: emptyMap()
+    val productSummariesById = if (additionProductIds.isEmpty()) {
+      emptyMap()
+    } else {
+      locationProductDataFetcher.findSummaryByIds(additionProductIds)
+    }
 
     val additionUnitRequests = additions.map { addition ->
       val baseUnitId = productSummariesById.getValue(addition.locationProductId).baseUnitId

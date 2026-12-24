@@ -20,6 +20,14 @@ class UserQualifier(private val sysUserService: SysUserService) {
         return findUser(createdById)?.fullName ?: DELETED_USER_LABEL
     }
 
+    fun getCreatorFullNames(createdByIds: Set<UUID>): Map<UUID, String> {
+        if (createdByIds.isEmpty()) return emptyMap()
+        val usersById = sysUserService.getUsersById()
+        return createdByIds.associateWith { createdById ->
+            usersById[createdById]?.fullName ?: DELETED_USER_LABEL
+        }
+    }
+
     private fun findUser(userId: UUID) = sysUserService.getUsersById()[userId]
 
     companion object {

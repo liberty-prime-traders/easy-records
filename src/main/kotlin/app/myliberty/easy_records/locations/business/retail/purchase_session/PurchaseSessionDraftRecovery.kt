@@ -1,15 +1,11 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session
 
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityLog
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailure
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailureCode
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.springframework.stereotype.Component
 
-/**
- * The session store is updated after the database commit, so a store failure can leave
- * a session that never learned its draft exists. Retrying would create a second draft;
- * this rebuilds the session from the draft the first save created instead.
- */
 @Component
 class PurchaseSessionDraftRecovery(
   private val purchaseActivityLog: PurchaseActivityLog,
@@ -28,11 +24,11 @@ class PurchaseSessionDraftRecovery(
   }
 
   fun guardNotAlreadyOrdered(session: PurchaseSession) {
-    if (session.purchaseId != null) return
-    val orderedPurchaseId = purchaseActivityLog.orderedPurchaseIdOfSession(session.sessionId) ?: return
-    throw LibertyGenericException(
-      "Purchase order from this session was already placed ($orderedPurchaseId). " +
-        "Refresh the purchases grid before trying again."
+    val orderedPurchaseId = purchaseActivityLog.orderedPurchaseIdOfSession(session.sessionId)
+    if (orderedPurchaseId == null) return
+    throw PurchaseFailure(
+      PurchaseFailureCode.Purchase.ALREADY_ORDERED,
+      "This purchase was already ordered. Refresh the Purchases list to see it."
     )
   }
 }

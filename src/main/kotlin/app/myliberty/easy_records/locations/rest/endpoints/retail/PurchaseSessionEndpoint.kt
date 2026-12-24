@@ -42,8 +42,8 @@ class PurchaseSessionEndpoint(
 
   @RecordsPurchaseActivity(PurchaseActivityAction.PURCHASE_STARTED)
   @PostMapping
-  fun start(@RequestBody sessionStartDto: PurchaseSessionStartDto): PurchaseSessionResponseDto =
-    purchaseSessionHandler.start(sessionStartDto)
+  fun start(@RequestBody purchaseSessionStartDto: PurchaseSessionStartDto): PurchaseSessionResponseDto =
+    purchaseSessionHandler.start(purchaseSessionStartDto)
 
   @GetMapping("unsaved")
   fun listOpenSessions(
@@ -57,24 +57,27 @@ class PurchaseSessionEndpoint(
     purchaseSessionHandler.acquireSession(sessionId)
 
   @GetMapping("{sessionId}/activity")
-  fun activity(@PathVariable sessionId: UUID): List<PurchaseActivityEntry> =
-    purchaseSessionActivityReader.activityFor(sessionId)
+  fun activity(
+    @PathVariable sessionId: UUID,
+    @RequestParam(defaultValue = "200") limit: Int,
+  ): List<PurchaseActivityEntry> =
+    purchaseSessionActivityReader.activityFor(sessionId, limit)
 
   @RecordsPurchaseActivity(PurchaseActivityAction.HEADER_UPDATED)
   @PutMapping("{sessionId}/header")
   fun updateHeader(
     @PathVariable sessionId: UUID,
-    @RequestBody headerUpdateDto: PurchaseSessionHeaderUpdateDto,
+    @RequestBody purchaseSessionHeaderUpdateDto: PurchaseSessionHeaderUpdateDto,
   ): PurchaseSessionResponseDto =
-    purchaseSessionHeaderHandler.update(sessionId, headerUpdateDto)
+    purchaseSessionHeaderHandler.update(sessionId, purchaseSessionHeaderUpdateDto)
 
   @RecordsPurchaseActivity(PurchaseActivityAction.LINE_UPDATED)
   @PutMapping("{sessionId}/lines")
   fun applyLineChanges(
     @PathVariable sessionId: UUID,
-    @RequestBody lineRequestDto: PurchaseSessionLineRequestDto,
+    @RequestBody purchaseSessionLineRequestDto: PurchaseSessionLineRequestDto,
   ): PurchaseSessionResponseDto =
-    purchaseSessionLineHandler.applyLineChanges(sessionId, lineRequestDto)
+    purchaseSessionLineHandler.applyLineChanges(sessionId, purchaseSessionLineRequestDto)
 
   @RecordsPurchaseActivity(PurchaseActivityAction.DRAFT_SAVED)
   @PostMapping("{sessionId}/draft")

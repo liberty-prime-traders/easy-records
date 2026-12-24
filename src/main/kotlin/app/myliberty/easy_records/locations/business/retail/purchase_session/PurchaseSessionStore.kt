@@ -15,5 +15,5 @@ interface PurchaseSessionStore {
 
   fun findOpenSessionForPurchase(purchaseId: UUID): PurchaseSession?
 
-  fun listOpenSessions(): List<PurchaseSession>
+  fun listOpenSessions(locationId: UUID, createdById: UUID? = null): List<PurchaseSession>
 }

@@ -14,9 +14,12 @@ class PurchaseSessionActivityReader(
   private val purchaseActivityLog: PurchaseActivityLog,
 ) {
 
-  fun activityFor(sessionId: UUID): List<PurchaseActivityEntry> {
+  fun activityFor(
+    sessionId: UUID,
+    limit: Int = PurchaseActivityLog.DEFAULT_LIMIT,
+  ): List<PurchaseActivityEntry> {
     val session = purchaseSessionStore.load(sessionId)
     purchaseSessionValidator.guardLocation(session)
-    return purchaseActivityLog.entriesFor(sessionId, session.purchaseId)
+    return purchaseActivityLog.entriesFor(sessionId, session.purchaseId, limit)
   }
 }

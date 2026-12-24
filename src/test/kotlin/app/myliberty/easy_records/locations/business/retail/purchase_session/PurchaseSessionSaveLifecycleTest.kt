@@ -3,8 +3,11 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
-import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftSnapshotDto
+import app.myliberty.easy_records.locations.business.retail.purchase.PurchaseEntity
+import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDataFetcher
+import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftLineStateDto
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftSnapshotFetcher
+import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftStateDto
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityLog
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityRecorder
@@ -12,7 +15,7 @@ import app.myliberty.easy_records.locations.business.retail.purchase_session.api
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit.PurchaseSessionDraftSaver
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit.PurchaseSessionOrderPlacer
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseDraftSignature
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 import app.myliberty.easy_records.support.WithDefaultLocationSession
 import app.myliberty.easy_records.util.business.mappers.UserQualifier
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
@@ -67,7 +70,8 @@ class PurchaseSessionSaveLifecycleTest {
   }
   private val userQualifier = mock(UserQualifier::class.java) { invocation ->
     when (invocation.method.name) {
-      "getCreatorFullName" -> "Test User"
+      "getCreatorFullNames" -> invocation.getArgument<Set<UUID>>(0)
+        .associateWith { "Test User" }
       else -> null
     }
   }
@@ -83,17 +87,25 @@ class PurchaseSessionSaveLifecycleTest {
     purchaseSessionValidator,
     purchaseActivityRecorder,
   )
-  private var draftSnapshot: PurchaseDraftSnapshotDto? = null
+  private var draftState: PurchaseDraftStateDto? = null
   private val purchaseDraftSnapshotFetcher = mock(PurchaseDraftSnapshotFetcher::class.java) { invocation ->
     when (invocation.method.name) {
-      "getDraftSnapshot" -> draftSnapshot
+      "getDraftState" -> draftState
       else -> null
     }
   }
   private val purchaseDraftDriftGuard = PurchaseDraftDriftGuard(purchaseDraftSnapshotFetcher)
+  private val purchaseDataFetcher = mock(PurchaseDataFetcher::class.java) { invocation ->
+    when (invocation.method.name) {
+      "lockAndGetPurchase" -> mock(PurchaseEntity::class.java)
+      else -> null
+    }
+  }
   private val purchaseSessionCommitter = PurchaseSessionCommitter(
     purchaseSessionPersister,
     purchaseActivityRecorder,
+    purchaseDataFetcher,
+    purchaseDraftDriftGuard,
   )
   private val purchaseSessionDraftRecovery = PurchaseSessionDraftRecovery(
     mock(PurchaseActivityLog::class.java),
@@ -105,7 +117,6 @@ class PurchaseSessionSaveLifecycleTest {
     purchaseSessionValidator,
     purchaseSessionUpdateFinalizer,
     purchaseSessionLock,
-    purchaseDraftDriftGuard,
     purchaseSessionDraftRecovery,
     purchaseActivityRecorder,
   )
@@ -115,7 +126,6 @@ class PurchaseSessionSaveLifecycleTest {
     purchaseSessionValidator,
     purchaseSessionAssembler,
     purchaseSessionLock,
-    purchaseDraftDriftGuard,
     purchaseSessionDraftRecovery,
     purchaseActivityRecorder,
   )
@@ -151,7 +161,7 @@ class PurchaseSessionSaveLifecycleTest {
   @Test
   fun `placing an order removes the session from the store and returns the order status`() {
     val purchaseId = UUID.randomUUID()
-    val savedLine = purchaseSessionLine(identity = SessionIdentity.persisted(UUID.randomUUID()))
+    val savedLine = purchaseSessionLine(identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()))
     val session = purchaseSession(
       locationId = SessionContextProvider.getLocationId(),
       purchaseId = purchaseId,
@@ -186,7 +196,7 @@ class PurchaseSessionSaveLifecycleTest {
       orderPlacer.placeOrder(session.sessionId)
     }
 
-    assertEquals("An order must have at least one item.", refusal.message)
+    assertEquals("Add at least one product before placing the order.", refusal.message)
     assertEquals(0, persisterCalls)
     assertNotNull(purchaseSessionStore.loadOrNull(session.sessionId))
   }
@@ -228,7 +238,7 @@ class PurchaseSessionSaveLifecycleTest {
   fun `placing an order with an inactive product is refused before the purchase service is called`() {
     val inactiveProductId = UUID.randomUUID()
     val savedLine = purchaseSessionLine(
-      identity = SessionIdentity.persisted(UUID.randomUUID()),
+      identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()),
       locationProductId = inactiveProductId,
     )
     val session = purchaseSession(
@@ -251,7 +261,7 @@ class PurchaseSessionSaveLifecycleTest {
   @Test
   fun `saving a linked session whose draft changed outside it is refused before the purchase service is called`() {
     val purchaseId = UUID.randomUUID()
-    val line = purchaseSessionLine(identity = SessionIdentity.persisted(UUID.randomUUID()))
+    val line = purchaseSessionLine(identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()))
     val session = purchaseSession(
       locationId = SessionContextProvider.getLocationId(),
       purchaseId = purchaseId,
@@ -259,16 +269,19 @@ class PurchaseSessionSaveLifecycleTest {
     )
     val signedSession = session.copy(purchaseSignature = PurchaseDraftSignature.of(session))
     purchaseSessionStore.save(signedSession)
-    draftSnapshot = purchaseDraftSnapshot(
-      purchaseId = purchaseId,
+    draftState = PurchaseDraftStateDto(
+      supplierId = signedSession.header.supplierId,
+      purchaseStatus = PurchaseStatus.DRAFT,
       notes = "Someone else changed this",
+      dateOrdered = signedSession.header.dateOrdered,
+      orderedById = signedSession.header.orderedById,
       lines = listOf(
-        purchaseDraftLineSnapshot(
+        PurchaseDraftLineStateDto(
           id = line.identity.id!!,
           locationProductId = line.locationProductId,
-          quantityOrdered = line.userProvidedQuantityOrdered.toPlainString(),
+          userProvidedQuantityOrdered = line.userProvidedQuantityOrdered,
           unitId = line.unitId,
-          unitCost = line.unitCost.toPlainString(),
+          unitCost = line.unitCost,
         )
       ),
     )
@@ -278,7 +291,7 @@ class PurchaseSessionSaveLifecycleTest {
     }
 
     assertEquals(
-      "Purchase $purchaseId was changed outside this session. Refresh the page and reopen the purchase before saving.",
+      "This purchase was changed elsewhere. Refresh the page and reopen it from the Purchases list.",
       refusal.message,
     )
     assertEquals(0, persisterCalls)

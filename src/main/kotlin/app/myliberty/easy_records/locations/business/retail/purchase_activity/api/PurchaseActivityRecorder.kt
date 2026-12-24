@@ -9,55 +9,53 @@ import java.util.UUID
 
 @Service
 class PurchaseActivityRecorder(
-    private val purchaseActivityRepository: PurchaseActivityRepository,
+  private val purchaseActivityRepository: PurchaseActivityRepository,
 ) {
 
-    @TransactionalOnLocationSchema
-    fun allocateSessionRef(): Long = purchaseActivityRepository.nextSessionRef()
+  @TransactionalOnLocationSchema
+  fun allocateSessionRef(): Long = purchaseActivityRepository.nextSessionRef()
 
-    @TransactionalOnLocationSchema
-    fun recordSucceeded(
-        context: PurchaseActivityContext,
-        action: PurchaseActivityAction,
-        details: Map<String, Any?>? = null,
-    ) {
-        purchaseActivityRepository.save(
-            PurchaseActivityEntity(
-                purchaseId = context.purchaseId,
-                sessionId = context.sessionId,
-                sessionRef = context.sessionRef,
-                action = action,
-                outcome = PurchaseActivityOutcome.SUCCEEDED,
-                failureCode = null,
-                failureMessage = null,
-                details = details,
-            )
-        )
+  @TransactionalOnLocationSchema
+  fun recordSucceeded(
+    context: PurchaseActivityContext,
+    action: PurchaseActivityAction,
+    details: Map<String, Any?>? = null,
+  ) {
+    context.purchaseId?.let { purchaseId ->
+      purchaseActivityRepository.attachPurchaseToSessionRows(purchaseId, context.sessionId)
     }
+    purchaseActivityRepository.save(
+      PurchaseActivityEntity(
+        purchaseId = context.purchaseId,
+        sessionId = context.sessionId,
+        sessionRef = context.sessionRef,
+        action = action,
+        outcome = PurchaseActivityOutcome.SUCCEEDED,
+        failureCode = null,
+        failureMessage = null,
+        details = details,
+      )
+    )
+  }
 
-    @TransactionalOnLocationSchema(propagation = Propagation.REQUIRES_NEW)
-    fun recordFailed(
-        context: PurchaseActivityContext,
-        action: PurchaseActivityAction,
-        failureCode: String,
-        failureMessage: String,
-    ) {
-        purchaseActivityRepository.save(
-            PurchaseActivityEntity(
-                purchaseId = context.purchaseId,
-                sessionId = context.sessionId,
-                sessionRef = context.sessionRef,
-                action = action,
-                outcome = PurchaseActivityOutcome.FAILED,
-                failureCode = failureCode,
-                failureMessage = failureMessage,
-                details = null,
-            )
-        )
-    }
-
-    @TransactionalOnLocationSchema
-    fun attachPurchaseToSession(sessionId: UUID, purchaseId: UUID) {
-        purchaseActivityRepository.attachPurchaseToSessionRows(purchaseId, sessionId)
-    }
+  @TransactionalOnLocationSchema(propagation = Propagation.REQUIRES_NEW)
+  fun recordFailed(
+    context: PurchaseActivityContext,
+    action: PurchaseActivityAction,
+    failureCode: String,
+    failureMessage: String,
+  ) {
+    purchaseActivityRepository.save(
+      PurchaseActivityEntity(
+        purchaseId = context.purchaseId,
+        sessionId = context.sessionId,
+        sessionRef = context.sessionRef,
+        action = action,
+        outcome = PurchaseActivityOutcome.FAILED,
+        failureCode = failureCode,
+        failureMessage = failureMessage,
+        details = null,
+      )
+    )
+  }
 }

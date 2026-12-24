@@ -4,10 +4,6 @@ import java.math.BigDecimal
 import java.time.OffsetDateTime
 import java.util.UUID
 
-/**
- * The header and lines of a purchase at the moment a purchase session is opened.
- * The session stores a copy and only writes back through [PurchaseService].
- */
 data class PurchaseDraftSnapshotDto(
   val id: UUID,
   val referenceNumber: String,

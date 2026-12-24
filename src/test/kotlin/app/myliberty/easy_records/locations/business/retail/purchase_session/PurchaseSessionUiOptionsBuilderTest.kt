@@ -33,11 +33,14 @@ class PurchaseSessionUiOptionsBuilderTest {
     assertTrue(options.canPlaceOrder)
     assertTrue(options.canCopyPurchase)
     assertTrue(options.showActiveUserWarning)
-    assertEquals(listOf("P-1 - Milk is no longer active"), options.saveDraftBlockers)
+    assertEquals(
+      listOf("P-1 - Milk is no longer active. Remove it or make it active under Products."),
+      options.saveDraftBlockers,
+    )
     assertEquals(
       listOf(
-        "All line unit costs must be positive",
-        "P-1 - Milk is no longer active",
+        "Enter a cost greater than zero for every line before placing the order.",
+        "P-1 - Milk is no longer active. Remove it or make it active under Products.",
       ),
       options.placeOrderBlockers,
     )
@@ -50,7 +53,10 @@ class PurchaseSessionUiOptionsBuilderTest {
     val options = PurchaseSessionUiOptionsBuilder.build(session, emptySet(), false)
 
     assertFalse(options.canCopyPurchase)
-    assertEquals(listOf("Purchase must have at least one line"), options.placeOrderBlockers)
+    assertEquals(
+      listOf("Add at least one product before placing the order."),
+      options.placeOrderBlockers,
+    )
     assertTrue(options.saveDraftBlockers.isEmpty())
   }
 

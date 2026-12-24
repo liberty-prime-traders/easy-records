@@ -5,10 +5,11 @@ import app.myliberty.easy_records.locations.business.retail.purchase.api.Purchas
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseLineUpdateDto
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseService
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseUpdateDto
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailure
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailureCode
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLine
 import app.myliberty.easy_records.util.business.Money
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
 import org.springframework.stereotype.Component
 import java.util.Optional
@@ -35,8 +36,10 @@ class PurchaseSessionPersister(
   private fun toCreateDto(session: PurchaseSession): PurchaseCreateDto {
     val persistedLine = session.lines.firstOrNull { it.identity.isPersisted() }
     if (persistedLine != null) {
-      throw LibertyGenericException(
-        "Purchase session ${session.sessionId} has a saved line but no purchase; reopen the purchase before saving"
+      throw PurchaseFailure(
+        PurchaseFailureCode.Line.MISSING_SAVED_LINE,
+        "This unsaved purchase has a saved line but no purchase. " +
+          "Refresh the page and reopen the draft."
       )
     }
     return PurchaseCreateDto(
@@ -50,7 +53,10 @@ class PurchaseSessionPersister(
 
   private fun toUpdateDto(session: PurchaseSession): PurchaseUpdateDto = PurchaseUpdateDto(
     id = session.purchaseId
-      ?: throw LibertyGenericException("Purchase session ${session.sessionId} is not linked to a purchase"),
+      ?: throw PurchaseFailure(
+        PurchaseFailureCode.Purchase.NOT_LINKED,
+        "This unsaved purchase is not linked to a purchase. Save it as a draft or start a new purchase."
+      ),
     supplierId = session.header.supplierId,
     notes = Optional.ofNullable(session.header.notes),
     dateOrdered = Optional.ofNullable(session.header.dateOrdered),
@@ -69,7 +75,10 @@ class PurchaseSessionPersister(
 
   private fun toLineUpdateDto(line: PurchaseSessionLine) = PurchaseLineUpdateDto(
     id = line.identity.id
-      ?: throw LibertyGenericException("A purchase line update needs a saved line id"),
+      ?: throw PurchaseFailure(
+        PurchaseFailureCode.Line.MISSING_LINE_ID,
+        "A saved line is missing its purchase line reference. Refresh the page and try again."
+      ),
     userProvidedQuantityOrdered = PositiveUserProvidedQuantity.of(line.userProvidedQuantityOrdered),
     unitId = line.unitId,
     unitCost = Money.of(line.unitCost),

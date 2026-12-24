@@ -1,14 +1,13 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session
 
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailure
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailureCode
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.slf4j.LoggerFactory
 import org.springframework.context.annotation.Profile
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.stereotype.Component
-import org.springframework.transaction.support.TransactionSynchronization
-import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Duration
 import java.util.UUID
 
@@ -22,36 +21,43 @@ class PurchaseSessionRedisStore(
   private val log = LoggerFactory.getLogger(javaClass)
 
   override fun save(session: PurchaseSession) {
-    val key = sessionKey(session.sessionId)
-    val json = objectMapper.writeValueAsString(session)
-    val ttl = Duration.ofSeconds(TTL_SECONDS)
     val sessionIdText = session.sessionId.toString()
-    runAfterCommit(failureBlocksCaller = true) {
-      redisTemplate.opsForValue().set(key, json, ttl)
-      session.purchaseId?.let { purchaseId ->
-        redisTemplate.opsForValue().set(byPurchaseKey(purchaseId), sessionIdText, ttl)
-      }
-      redisTemplate.opsForSet().add(OPEN_INDEX_KEY, sessionIdText)
-      redisTemplate.expire(OPEN_INDEX_KEY, ttl)
+    val expiry = Duration.ofSeconds(TTL_SECONDS)
+    redisTemplate.opsForValue().set(sessionKey(session.sessionId), objectMapper.writeValueAsString(session), expiry)
+    session.purchaseId?.let { purchaseId ->
+      redisTemplate.opsForValue().set(byPurchaseKey(purchaseId), sessionIdText, expiry)
     }
+    val locationIndexKey = locationIndexKey(session.locationId)
+    redisTemplate.opsForSet().add(locationIndexKey, sessionIdText)
+    redisTemplate.expire(locationIndexKey, expiry)
+    val userIndexKey = userIndexKey(session.locationId, session.createdById)
+    redisTemplate.opsForSet().add(userIndexKey, sessionIdText)
+    redisTemplate.expire(userIndexKey, expiry)
   }
 
   override fun load(sessionId: UUID): PurchaseSession =
-    loadOrNull(sessionId) ?: throw LibertyGenericException(
-      "Purchase session $sessionId not found or expired"
+    loadOrNull(sessionId) ?: throw PurchaseFailure(
+      PurchaseFailureCode.Session.NOT_FOUND,
+      "This unsaved purchase expired or was already completed. Start a new one."
     )
 
   override fun loadOrNull(sessionId: UUID): PurchaseSession? {
-    val json = redisTemplate.opsForValue().get(sessionKey(sessionId)) ?: return null
-    return objectMapper.readValue(json, PurchaseSession::class.java)
+    val sessionJson = redisTemplate.opsForValue().get(sessionKey(sessionId)) ?: return null
+    return objectMapper.readValue(sessionJson, PurchaseSession::class.java)
   }
 
   override fun delete(sessionId: UUID) {
-    val existing = loadOrNull(sessionId)
-    runAfterCommit(failureBlocksCaller = false) {
+    try {
+      val existing = loadOrNull(sessionId)
       redisTemplate.delete(sessionKey(sessionId))
-      redisTemplate.opsForSet().remove(OPEN_INDEX_KEY, sessionId.toString())
-      existing?.purchaseId?.let { purchaseId -> redisTemplate.delete(byPurchaseKey(purchaseId)) }
+      if (existing != null) {
+        val sessionIdText = sessionId.toString()
+        redisTemplate.opsForSet().remove(locationIndexKey(existing.locationId), sessionIdText)
+        redisTemplate.opsForSet().remove(userIndexKey(existing.locationId, existing.createdById), sessionIdText)
+        existing.purchaseId?.let { purchaseId -> redisTemplate.delete(byPurchaseKey(purchaseId)) }
+      }
+    } catch (exception: Exception) {
+      log.warn("Could not remove the purchase session from the store", exception)
     }
   }
 
@@ -60,46 +66,48 @@ class PurchaseSessionRedisStore(
     return loadOrNull(UUID.fromString(sessionIdText))
   }
 
-  override fun listOpenSessions(): List<PurchaseSession> {
-    val sessionIds = redisTemplate.opsForSet().members(OPEN_INDEX_KEY) ?: return emptyList()
-    return sessionIds.mapNotNull { sessionId -> loadOrNull(UUID.fromString(sessionId)) }
+  override fun listOpenSessions(locationId: UUID, createdById: UUID?): List<PurchaseSession> {
+    val indexKey = if (createdById == null) {
+      locationIndexKey(locationId)
+    } else {
+      userIndexKey(locationId, createdById)
+    }
+    val sessionIds = redisTemplate.opsForSet().members(indexKey) ?: return emptyList()
+    return sessionIds.mapNotNull { sessionIdText ->
+      val sessionId = runCatching { UUID.fromString(sessionIdText) }.getOrNull()
+      if (sessionId == null) {
+        redisTemplate.opsForSet().remove(indexKey, sessionIdText)
+        return@mapNotNull null
+      }
+      val session = loadOrNull(sessionId)
+      val belongsToIndex = session != null && matchesOpenSessionIndex(session, locationId, createdById)
+      if (!belongsToIndex) {
+        redisTemplate.opsForSet().remove(indexKey, sessionIdText)
+        return@mapNotNull null
+      }
+      session
+    }
   }
 
-  // The database commit is the point of no return, so Redis is written after it: a rolled-back request never
-  // reaches the store. A failed save is then reported with the database changes already committed; a failed
-  // delete is only logged because the session expires by itself.
-  private fun runAfterCommit(failureBlocksCaller: Boolean, redisWrite: () -> Unit) {
-    if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-      redisWrite()
-      return
-    }
-    TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
-      override fun afterCommit() {
-        try {
-          redisWrite()
-        } catch (exception: Exception) {
-          if (!failureBlocksCaller) {
-            log.warn("Could not update the purchase session store after the commit", exception)
-            return
-          }
-          log.error("Could not save the purchase session after the commit", exception)
-          throw LibertyGenericException(
-            "The changes were saved, but the session could not be updated. " +
-              "Refresh the page and reopen the purchase from the purchases grid."
-          )
-        }
-      }
-    })
+  private fun matchesOpenSessionIndex(session: PurchaseSession, locationId: UUID, createdById: UUID?): Boolean {
+    val atLocation = session.locationId == locationId
+    val matchesCreator = createdById == null || session.createdById == createdById
+    return atLocation && matchesCreator
   }
 
   private fun sessionKey(sessionId: UUID) = "$SESSION_PREFIX$sessionId"
 
   private fun byPurchaseKey(purchaseId: UUID) = "$BY_PURCHASE_PREFIX$purchaseId"
 
+  private fun locationIndexKey(locationId: UUID) = "$OPEN_INDEX_PREFIX$locationId"
+
+  private fun userIndexKey(locationId: UUID, createdById: UUID) =
+    "$OPEN_INDEX_PREFIX$locationId:user:$createdById"
+
   companion object {
     const val SESSION_PREFIX = "purchase-session:"
     private const val BY_PURCHASE_PREFIX = "purchase-session:by-purchase:"
-    private const val OPEN_INDEX_KEY = "purchase-session:open"
+    private const val OPEN_INDEX_PREFIX = "purchase-session:open:"
     private const val TTL_SECONDS = 7200L
   }
 }

@@ -2,13 +2,14 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session
 
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailure
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailureCode
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineAddDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineUpdateDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLine
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 import app.myliberty.easy_records.util.business.Decimals
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.springframework.stereotype.Component
 import java.util.UUID
 
@@ -17,7 +18,6 @@ class PurchaseSessionValidator(
   private val locationProductService: LocationProductService,
 ) {
 
-  /** Structural validation that runs on every mutation, before the session is stored. */
   fun validate(session: PurchaseSession) {
     guardNoDuplicateProducts(session.lines)
     session.lines.forEach { line ->
@@ -35,19 +35,19 @@ class PurchaseSessionValidator(
   }
 
   fun guardMutable(session: PurchaseSession) {
-    if (!session.mutable()) {
-      throw LibertyGenericException(
-        "Purchase session ${session.sessionId} belongs to a ${session.originalPurchaseStatus} purchase and cannot be changed"
-      )
-    }
+    if (session.mutable()) return
+    throw PurchaseFailure(
+      PurchaseFailureCode.Session.NOT_MUTABLE,
+      "This purchase can no longer be changed. Copy it from the Purchases list to start a new one."
+    )
   }
 
   fun guardLocation(session: PurchaseSession) {
-    if (session.locationId != SessionContextProvider.getLocationId()) {
-      throw LibertyGenericException(
-        "Purchase session ${session.sessionId} belongs to another location"
-      )
-    }
+    if (session.locationId == SessionContextProvider.getLocationId()) return
+    throw PurchaseFailure(
+      PurchaseFailureCode.Session.LOCATION_MISMATCH,
+      "This unsaved purchase belongs to another location. Open Purchases for that location."
+    )
   }
 
   fun validatedForSave(session: PurchaseSession): PurchaseSession {
@@ -72,42 +72,32 @@ class PurchaseSessionValidator(
     linesByKey: Map<UUID, PurchaseSessionLine>,
   ) {
     val unknownUpdateKeys = updates.map { it.identity.key() }.filterNot { linesByKey.containsKey(it) }
-    if (unknownUpdateKeys.isNotEmpty()) {
-      throw LibertyGenericException("Attempted to update a line that is not in the purchase session")
-    }
-  }
-
-  fun guardNoDuplicateProductsAfterAdditions(
-    session: PurchaseSession,
-    additions: List<PurchaseSessionLineAddDto>,
-    removals: List<SessionIdentity>,
-  ) {
-    val removedLineKeys = removals.map { it.key() }.toSet()
-    val keptProductIds = session.lines
-      .filterNot { it.identity.key() in removedLineKeys }
-      .map { it.locationProductId }
-    val resultingProductIds = keptProductIds + additions.map { it.locationProductId }
-    if (resultingProductIds.size != resultingProductIds.toSet().size) {
-      throw LibertyGenericException("A purchase cannot have more than one line for the same product.")
-    }
+    if (unknownUpdateKeys.isEmpty()) return
+    throw PurchaseFailure(
+      PurchaseFailureCode.Line.UPDATE_NOT_FOUND,
+      "A line changed before the purchase was updated. Refresh the page and try again."
+    )
   }
 
   fun guardNoDuplicateProducts(lines: List<PurchaseSessionLine>) {
     val productIds = lines.map { it.locationProductId }
-    if (productIds.size != productIds.toSet().size) {
-      throw LibertyGenericException("A purchase cannot have more than one line for the same product.")
-    }
+    if (productIds.size == productIds.toSet().size) return
+    throw PurchaseFailure(PurchaseFailureCode.Line.DUPLICATE_PRODUCT, DUPLICATE_PRODUCT_MESSAGE)
   }
 
   fun guardHasLines(lines: List<PurchaseSessionLine>) {
-    if (lines.isEmpty()) {
-      throw LibertyGenericException("An order must have at least one item.")
-    }
+    if (lines.isNotEmpty()) return
+    throw PurchaseFailure(PurchaseFailureCode.Line.NO_LINES, ADD_LINE_MESSAGE)
   }
 
   fun guardPositiveUnitCosts(lines: List<PurchaseSessionLine>) {
-    if (lines.any { it.unitCost.signum() <= 0 }) {
-      throw LibertyGenericException("Line unit cost must be positive.")
-    }
+    if (lines.none { it.unitCost.signum() <= 0 }) return
+    throw PurchaseFailure(PurchaseFailureCode.Line.COST_NOT_POSITIVE, POSITIVE_COST_MESSAGE)
+  }
+
+  companion object {
+    const val ADD_LINE_MESSAGE = "Add at least one product before placing the order."
+    const val POSITIVE_COST_MESSAGE = "Enter a cost greater than zero for every line before placing the order."
+    const val DUPLICATE_PRODUCT_MESSAGE = "A purchase can have only one line for each product."
   }
 }

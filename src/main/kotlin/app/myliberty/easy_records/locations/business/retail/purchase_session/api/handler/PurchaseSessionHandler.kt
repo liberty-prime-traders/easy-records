@@ -30,20 +30,19 @@ class PurchaseSessionHandler(
   private val purchaseActivityRecorder: PurchaseActivityRecorder,
 ) {
 
-  fun start(sessionStartDto: PurchaseSessionStartDto): PurchaseSessionResponseDto {
-    sessionStartDto.copyFromPurchaseId?.let { sourcePurchaseId ->
+  fun start(purchaseSessionStartDto: PurchaseSessionStartDto): PurchaseSessionResponseDto {
+    purchaseSessionStartDto.copyFromPurchaseId?.let { sourcePurchaseId ->
       return purchaseSessionUpdateFinalizer.finalize(
         purchaseSessionCopier.copyFromPurchase(UUID.randomUUID(), sourcePurchaseId),
         PurchaseSessionActivity(PurchaseActivityAction.PURCHASE_COPIED),
       )
     }
-    val purchaseId = sessionStartDto.purchaseId
+    val purchaseId = purchaseSessionStartDto.purchaseId
     if (purchaseId != null) {
       return purchaseSessionLock.withLock(purchaseId) {
         val existingSession = purchaseSessionStore.findOpenSessionForPurchase(purchaseId)
         if (existingSession != null) {
-          // Passive short-circuit, like the sale session: don't bump lastAccessed so
-          // the caller gets the active-user warning while another user is editing.
+          // Passive short-circuit like the sale session: keep lastAccessed unchanged for the active-user warning.
           purchaseSessionValidator.guardLocation(existingSession)
           return@withLock purchaseSessionAssembler.buildResponse(existingSession)
         }
@@ -53,7 +52,8 @@ class PurchaseSessionHandler(
         )
       }
     }
-    val supplierId = sessionStartDto.supplierId!!
+    val supplierId = purchaseSessionStartDto.supplierId
+      ?: throw IllegalStateException("A purchase session start needs a supplier")
     return purchaseSessionUpdateFinalizer.finalize(
       purchaseSessionLoader.newSession(UUID.randomUUID(), supplierId),
       PurchaseSessionActivity(PurchaseActivityAction.PURCHASE_STARTED),
@@ -65,24 +65,19 @@ class PurchaseSessionHandler(
   fun getSessionsForUnsavedPurchases(mineOnly: Boolean): List<PurchaseSessionSummaryDto> {
     val userId = SessionContextProvider.getUserId()
     val locationId = SessionContextProvider.getLocationId()
-    return purchaseSessionStore.listOpenSessions()
-      .filter { session ->
-        session.locationId == locationId &&
-          session.purchaseId == null &&
-          (!mineOnly || session.createdById == userId)
-      }
-      .let { sessions -> purchaseSessionAssembler.buildSummaries(sessions) }
+    val openSessions = purchaseSessionStore.listOpenSessions(
+      locationId = locationId,
+      createdById = if (mineOnly) userId else null,
+    )
+    val unsavedSessions = openSessions.filter { it.purchaseId == null }
+    return purchaseSessionAssembler.buildSummaries(unsavedSessions)
   }
 
   fun abandon(sessionId: UUID) {
     purchaseSessionLock.withLock(sessionId) {
       val session = purchaseSessionStore.loadOrNull(sessionId) ?: return@withLock
       purchaseSessionValidator.guardLocation(session)
-      val sessionWithRef = if (session.sessionRef != null) {
-        session
-      } else {
-        session.copy(sessionRef = purchaseActivityRecorder.allocateSessionRef())
-      }
+      val sessionWithRef = session.withSessionRef(purchaseActivityRecorder::allocateSessionRef)
       purchaseActivityRecorder.recordSucceeded(
         sessionWithRef.activityContext(),
         PurchaseActivityAction.SESSION_ABANDONED,
@@ -95,11 +90,7 @@ class PurchaseSessionHandler(
     purchaseSessionLock.withLock(sessionId) {
       val session = purchaseSessionStore.load(sessionId)
       purchaseSessionValidator.guardLocation(session)
-      val sessionWithRef = if (session.sessionRef != null) {
-        session
-      } else {
-        session.copy(sessionRef = purchaseActivityRecorder.allocateSessionRef())
-      }
+      val sessionWithRef = session.withSessionRef(purchaseActivityRecorder::allocateSessionRef)
       val visitedSession = sessionWithRef.markVisited(SessionContextProvider.getUserId())
       purchaseActivityRecorder.recordSucceeded(
         visitedSession.activityContext(),

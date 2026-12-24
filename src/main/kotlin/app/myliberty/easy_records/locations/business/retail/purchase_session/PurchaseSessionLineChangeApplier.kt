@@ -1,11 +1,12 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session
 
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailure
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailureCode
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineRequestDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLine
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 import app.myliberty.easy_records.util.business.Money
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.springframework.stereotype.Component
 import java.util.UUID
 
@@ -16,18 +17,18 @@ class PurchaseSessionLineChangeApplier(
 
   fun applyAdditionsAndUpdates(
     session: PurchaseSession,
-    lineRequestDto: PurchaseSessionLineRequestDto,
+    purchaseSessionLineRequestDto: PurchaseSessionLineRequestDto,
     linesByKey: Map<UUID, PurchaseSessionLine>,
   ): PurchaseSession {
     val context = purchaseSessionLineChangeContextBuilder.buildContext(
-      additions = lineRequestDto.additions,
-      updates = lineRequestDto.updates,
+      additions = purchaseSessionLineRequestDto.additions,
+      updates = purchaseSessionLineRequestDto.updates,
       linesByKey = linesByKey,
     )
-    val newLines = lineRequestDto.additions.map { addition ->
+    val newLines = purchaseSessionLineRequestDto.additions.map { addition ->
       val productSummary = context.productSummariesById.getValue(addition.locationProductId)
       PurchaseSessionLine(
-        identity = SessionIdentity.mintFreshIdentity(),
+        identity = PurchaseSessionLineIdentity.mintFreshIdentity(),
         referenceNumber = null,
         locationProductId = addition.locationProductId,
         productLabel = productSummary.label,
@@ -40,27 +41,36 @@ class PurchaseSessionLineChangeApplier(
         unitCost = (addition.unitCost ?: Money.ZERO).toBigDecimal(),
       )
     }
-    val updatesByLineKey = lineRequestDto.updates.associateBy { it.identity.key() }
+    val updatesByLineKey = purchaseSessionLineRequestDto.updates.associateBy { it.identity.key() }
     val updatedLines = session.lines.map { existingLine ->
       val update = updatesByLineKey[existingLine.identity.key()] ?: return@map existingLine
+      val existingLineKey = existingLine.identity.key()
+      val newStorageUnitsPerUserProvidedUnit =
+        context.newStorageUnitsPerUserProvidedUnitByLineKey[existingLineKey]
       existingLine.copy(
         userProvidedQuantityOrdered = update.userProvidedQuantityOrdered.toBigDecimal(),
         unitId = update.unitId,
-        storageUnitsPerUserProvidedUnit = context.newStorageUnitsPerUserProvidedUnitByLineKey[existingLine.identity.key()]
-          ?: existingLine.storageUnitsPerUserProvidedUnit,
+        storageUnitsPerUserProvidedUnit =
+          newStorageUnitsPerUserProvidedUnit ?: existingLine.storageUnitsPerUserProvidedUnit,
         unitCost = update.unitCost.toBigDecimal(),
       )
     }
     return session.copy(lines = updatedLines + newLines)
   }
 
-  fun removeLines(session: PurchaseSession, removals: List<SessionIdentity>): PurchaseSession {
-    val removedLineKeys = removals.map { it.key() }.distinct()
+  fun removeLines(
+    session: PurchaseSession,
+    removedLineIdentities: List<PurchaseSessionLineIdentity>,
+  ): PurchaseSession {
+    val removedLineKeys = removedLineIdentities.map { it.key() }.distinct()
     if (removedLineKeys.isEmpty()) return session
     val lineKeys = session.lines.map { it.identity.key() }.toSet()
     val unknownRemovedLineKeys = removedLineKeys.filterNot { lineKeys.contains(it) }
     if (unknownRemovedLineKeys.isNotEmpty()) {
-      throw LibertyGenericException("Attempted to remove a line that is not in the purchase session")
+      throw PurchaseFailure(
+        PurchaseFailureCode.Line.REMOVE_NOT_FOUND,
+        "A product you removed is no longer in this purchase. Refresh the page and try again."
+      )
     }
     val removedPersistedLineIds = session.lines
       .filter { it.identity.key() in removedLineKeys }

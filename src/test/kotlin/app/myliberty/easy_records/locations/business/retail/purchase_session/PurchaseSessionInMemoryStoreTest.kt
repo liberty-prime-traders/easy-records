@@ -22,7 +22,10 @@ class PurchaseSessionInMemoryStoreTest {
       purchaseSessionStore.load(unknownSessionId)
     }
 
-    assertEquals("Purchase session $unknownSessionId not found or expired", refusal.message)
+    assertEquals(
+      "This unsaved purchase expired or was already completed. Start a new one.",
+      refusal.message,
+    )
     assertNull(purchaseSessionStore.loadOrNull(unknownSessionId))
   }
 
@@ -34,7 +37,7 @@ class PurchaseSessionInMemoryStoreTest {
 
     assertEquals(session, purchaseSessionStore.load(session.sessionId))
     assertEquals(session, purchaseSessionStore.findOpenSessionForPurchase(purchaseId))
-    assertEquals(listOf(session), purchaseSessionStore.listOpenSessions())
+    assertEquals(listOf(session), purchaseSessionStore.listOpenSessions(session.locationId))
   }
 
   @Test
@@ -43,7 +46,20 @@ class PurchaseSessionInMemoryStoreTest {
     purchaseSessionStore.save(session)
 
     assertNull(purchaseSessionStore.findOpenSessionForPurchase(UUID.randomUUID()))
-    assertEquals(listOf(session), purchaseSessionStore.listOpenSessions())
+    assertEquals(listOf(session), purchaseSessionStore.listOpenSessions(session.locationId))
+  }
+
+  @Test
+  fun `open sessions are filtered by location and creator`() {
+    val session = purchaseSession()
+    purchaseSessionStore.save(session)
+
+    assertEquals(
+      listOf(session),
+      purchaseSessionStore.listOpenSessions(session.locationId, session.createdById),
+    )
+    assertTrue(purchaseSessionStore.listOpenSessions(UUID.randomUUID()).isEmpty())
+    assertTrue(purchaseSessionStore.listOpenSessions(session.locationId, UUID.randomUUID()).isEmpty())
   }
 
   @Test
@@ -56,14 +72,14 @@ class PurchaseSessionInMemoryStoreTest {
 
     assertNull(purchaseSessionStore.loadOrNull(session.sessionId))
     assertNull(purchaseSessionStore.findOpenSessionForPurchase(purchaseId))
-    assertTrue(purchaseSessionStore.listOpenSessions().isEmpty())
+    assertTrue(purchaseSessionStore.listOpenSessions(session.locationId).isEmpty())
   }
 
   @Test
   fun `deleting a session that was never saved is harmless`() {
     purchaseSessionStore.delete(UUID.randomUUID())
 
-    assertTrue(purchaseSessionStore.listOpenSessions().isEmpty())
+    assertTrue(purchaseSessionStore.listOpenSessions(testLocationId).isEmpty())
   }
 
   @Test
@@ -75,6 +91,6 @@ class PurchaseSessionInMemoryStoreTest {
     purchaseSessionStore.save(session.copy(header = changedHeader))
 
     assertEquals("Changed", purchaseSessionStore.load(session.sessionId).header.notes)
-    assertEquals(1, purchaseSessionStore.listOpenSessions().size)
+    assertEquals(1, purchaseSessionStore.listOpenSessions(session.locationId).size)
   }
 }

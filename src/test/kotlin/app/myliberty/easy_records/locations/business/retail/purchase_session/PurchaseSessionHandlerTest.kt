@@ -7,7 +7,7 @@ import app.myliberty.easy_records.locations.business.retail.purchase.api.Purchas
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityRecorder
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionStartDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.handler.PurchaseSessionHandler
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 import app.myliberty.easy_records.support.WithDefaultLocationSession
 import app.myliberty.easy_records.util.business.DateTimes
 import app.myliberty.easy_records.util.business.mappers.UserQualifier
@@ -38,7 +38,8 @@ class PurchaseSessionHandlerTest {
   }
   private val userQualifier = mock(UserQualifier::class.java) { invocation ->
     when (invocation.method.name) {
-      "getCreatorFullName" -> "User ${invocation.arguments.first()}"
+      "getCreatorFullNames" -> invocation.getArgument<Set<UUID>>(0)
+        .associateWith { userId -> "User $userId" }
       else -> null
     }
   }
@@ -75,7 +76,7 @@ class PurchaseSessionHandlerTest {
     }
 
     assertEquals(
-      "Purchase session ${session.sessionId} belongs to another location",
+      "This unsaved purchase belongs to another location. Open Purchases for that location.",
       refusal.message,
     )
     assertNotNull(store.loadOrNull(session.sessionId))
@@ -86,7 +87,7 @@ class PurchaseSessionHandlerTest {
     val otherUserId = UUID.randomUUID()
     val orderedById = UUID.randomUUID()
     val purchaseId = UUID.randomUUID()
-    val line = purchaseSessionLine(identity = SessionIdentity.persisted(UUID.randomUUID()))
+    val line = purchaseSessionLine(identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()))
     val session = purchaseSession(
       locationId = SessionContextProvider.getLocationId(),
       purchaseId = purchaseId,

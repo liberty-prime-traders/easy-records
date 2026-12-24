@@ -1,19 +1,11 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session.api.model
 
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftSnapshotDto
+import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftStateDto
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
 import java.math.BigDecimal
 import java.util.UUID
 
-/**
- * The persisted draft state a purchase session was loaded from or last saved to.
- * Compared before saving a linked session so an edit made through the legacy
- * purchase endpoints is refused instead of silently overwritten. Purchases have
- * no @Version column, so the session keeps this signature instead.
- *
- * Values are normalised to survive a Postgres round trip: decimals drop trailing
- * zeros and the order date keeps whole seconds only.
- */
 data class PurchaseDraftSignature(
   val supplierId: UUID,
   val notes: String?,
@@ -51,6 +43,23 @@ data class PurchaseDraftSignature(
       orderedById = snapshot.orderedById,
       purchaseStatus = snapshot.purchaseStatus,
       lines = snapshot.lines.map { line ->
+        PurchaseDraftLineSignature(
+          id = line.id,
+          locationProductId = line.locationProductId,
+          userProvidedQuantityOrdered = line.userProvidedQuantityOrdered.stripTrailingZeros(),
+          unitId = line.unitId,
+          unitCost = line.unitCost.stripTrailingZeros(),
+        )
+      }.sortedBy { it.id },
+    )
+
+    fun of(draftState: PurchaseDraftStateDto): PurchaseDraftSignature = PurchaseDraftSignature(
+      supplierId = draftState.supplierId,
+      notes = draftState.notes,
+      dateOrderedEpochSecond = draftState.dateOrdered?.toInstant()?.epochSecond,
+      orderedById = draftState.orderedById,
+      purchaseStatus = draftState.purchaseStatus,
+      lines = draftState.lines.map { line ->
         PurchaseDraftLineSignature(
           id = line.id,
           locationProductId = line.locationProductId,

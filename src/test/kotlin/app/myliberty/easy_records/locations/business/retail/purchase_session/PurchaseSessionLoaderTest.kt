@@ -46,7 +46,7 @@ class PurchaseSessionLoaderTest {
     }
 
     assertEquals(
-      "Purchase PO-1 is ORDERED; only a draft can be opened in a purchase session",
+      "Purchase PO-1 is no longer a draft. Open it from the Purchases list to view it.",
       refusal.message,
     )
   }

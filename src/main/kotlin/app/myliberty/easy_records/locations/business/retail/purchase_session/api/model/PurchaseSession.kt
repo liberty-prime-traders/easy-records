@@ -27,6 +27,9 @@ data class PurchaseSession(
 
   fun mutable(): Boolean = originalPurchaseStatus == PurchaseStatus.DRAFT
 
+  fun withSessionRef(allocateSessionRef: () -> Long): PurchaseSession =
+    if (sessionRef != null) this else copy(sessionRef = allocateSessionRef())
+
   fun markTouched(userId: UUID): PurchaseSession {
     val now = DateTimes.Offset.Now.organization()
     return copy(lastUpdatedAt = now, lastAccessedById = userId, lastAccessedAt = now)

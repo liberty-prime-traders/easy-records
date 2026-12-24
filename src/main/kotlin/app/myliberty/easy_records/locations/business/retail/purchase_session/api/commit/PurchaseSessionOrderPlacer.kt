@@ -2,7 +2,6 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session.ap
 
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityRecorder
-import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseDraftDriftGuard
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionAssembler
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionDraftRecovery
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionLock
@@ -20,7 +19,6 @@ class PurchaseSessionOrderPlacer(
   private val purchaseSessionValidator: PurchaseSessionValidator,
   private val purchaseSessionAssembler: PurchaseSessionAssembler,
   private val purchaseSessionLock: PurchaseSessionLock,
-  private val purchaseDraftDriftGuard: PurchaseDraftDriftGuard,
   private val purchaseSessionDraftRecovery: PurchaseSessionDraftRecovery,
   private val purchaseActivityRecorder: PurchaseActivityRecorder,
 ) {
@@ -31,13 +29,8 @@ class PurchaseSessionOrderPlacer(
       purchaseSessionValidator.guardLocation(storedSession)
       purchaseSessionDraftRecovery.guardNotAlreadyOrdered(storedSession)
       val recoveredSession = purchaseSessionDraftRecovery.recoverIfAlreadySaved(storedSession)
-      val sessionWithRef = if (recoveredSession.sessionRef != null) {
-        recoveredSession
-      } else {
-        recoveredSession.copy(sessionRef = purchaseActivityRecorder.allocateSessionRef())
-      }
+      val sessionWithRef = recoveredSession.withSessionRef(purchaseActivityRecorder::allocateSessionRef)
       purchaseSessionValidator.guardCanPlaceOrder(sessionWithRef)
-      purchaseDraftDriftGuard.guardUnchanged(sessionWithRef)
       val orderedPurchase = purchaseSessionCommitter.placeOrder(sessionWithRef)
       val orderedSession = PurchaseSessionSaveResultApplier.apply(sessionWithRef, orderedPurchase)
         .markTouched(SessionContextProvider.getUserId())

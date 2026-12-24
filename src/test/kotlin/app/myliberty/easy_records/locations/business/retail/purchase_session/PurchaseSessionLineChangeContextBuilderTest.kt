@@ -6,7 +6,7 @@ import app.myliberty.easy_records.locations.business.retail.location_product.api
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductUnitRequestDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineAddDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineUpdateDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -41,7 +41,7 @@ class PurchaseSessionLineChangeContextBuilderTest {
     baseUnitId = breadBaseUnitId,
   )
   private val milkLine = purchaseSessionLine(
-    identity = SessionIdentity.persisted(UUID.randomUUID()),
+    identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()),
     locationProductId = milkProductId,
     baseUnitId = milkBaseUnitId,
     unitId = crateUnitId,

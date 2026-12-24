@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component
 import java.math.BigDecimal
 
 data class FoldedPurchaseScans(
-  val lineRequestDto: PurchaseSessionLineRequestDto,
+  val purchaseSessionLineRequestDto: PurchaseSessionLineRequestDto,
   val refusedBarcodes: List<RefusedBarcodeDto>,
 )
 
@@ -26,42 +26,52 @@ class PurchaseSessionBarcodeLineFolder(
   private val moduleGuard: ModuleGuard,
 ) {
 
-  fun fold(session: PurchaseSession, lineRequestDto: PurchaseSessionLineRequestDto): FoldedPurchaseScans {
-    if (lineRequestDto.barcodesToAddOrIncrement.isEmpty()) {
-      return FoldedPurchaseScans(lineRequestDto, emptyList())
+  fun fold(
+    session: PurchaseSession,
+    purchaseSessionLineRequestDto: PurchaseSessionLineRequestDto,
+  ): FoldedPurchaseScans {
+    if (purchaseSessionLineRequestDto.barcodesToAddOrIncrement.isEmpty()) {
+      return FoldedPurchaseScans(purchaseSessionLineRequestDto, emptyList())
     }
     moduleGuard.requireGranted(Module.BARCODE_SCANNING)
-    val scannedBarcodeValues = lineRequestDto.barcodesToAddOrIncrement.map { StringUtils.normalize(it) }
-    val scans = locationProductBarcodeScanner.findForPurchase(scannedBarcodeValues)
-    val productsByBarcodeValue = scans.foundProducts.associateBy { it.barcodeValue }
-    val requestWithoutBarcodes = lineRequestDto.copy(barcodesToAddOrIncrement = emptyList())
+    val scannedBarcodeValues = purchaseSessionLineRequestDto.barcodesToAddOrIncrement
+      .map { barcodeValue -> StringUtils.normalize(barcodeValue) }
+    val productBarcodeScans = locationProductBarcodeScanner.findForPurchase(scannedBarcodeValues)
+    val productsByBarcodeValue = productBarcodeScans.foundProducts
+      .associateBy { product -> product.barcodeValue }
+    val requestWithoutBarcodes = purchaseSessionLineRequestDto.copy(barcodesToAddOrIncrement = emptyList())
     val foldedRequest = scannedBarcodeValues.fold(requestWithoutBarcodes) { requestSoFar, barcodeValue ->
-      productsByBarcodeValue[barcodeValue]
-        ?.let { scannedProduct -> foldScan(session, requestSoFar, scannedProduct.productForPurchase) }
-        ?: requestSoFar
+      val scannedProduct = productsByBarcodeValue[barcodeValue]
+      if (scannedProduct == null) {
+        requestSoFar
+      } else {
+        foldScan(session, requestSoFar, scannedProduct.productForPurchase)
+      }
     }
-    return FoldedPurchaseScans(foldedRequest, scans.refusedBarcodes)
+    return FoldedPurchaseScans(foldedRequest, productBarcodeScans.refusedBarcodes)
   }
 
   private fun foldScan(
     session: PurchaseSession,
-    lineRequestDto: PurchaseSessionLineRequestDto,
-    product: LocationProductForPurchaseDto,
+    purchaseSessionLineRequestDto: PurchaseSessionLineRequestDto,
+    locationProductForPurchase: LocationProductForPurchaseDto,
   ): PurchaseSessionLineRequestDto {
-    val removedLineKeys = lineRequestDto.removals.map { it.key() }.toSet()
+    val removedLineKeys = purchaseSessionLineRequestDto.removals.map { it.key() }.toSet()
     val existingLine = session.lines.firstOrNull { line ->
-      line.locationProductId == product.id && line.identity.key() !in removedLineKeys
+      val isSameProduct = line.locationProductId == locationProductForPurchase.id
+      val remainsInSession = line.identity.key() !in removedLineKeys
+      isSameProduct && remainsInSession
     }
     if (existingLine != null) {
-      val pendingUpdate = lineRequestDto.updates.firstOrNull { update ->
+      val pendingUpdate = purchaseSessionLineRequestDto.updates.firstOrNull { update ->
         update.identity.key() == existingLine.identity.key()
       }
       if (pendingUpdate != null) {
         val incrementedUpdate = pendingUpdate.copy(
           userProvidedQuantityOrdered = plusOne(pendingUpdate.userProvidedQuantityOrdered)
         )
-        return lineRequestDto.copy(
-          updates = lineRequestDto.updates.map { update ->
+        return purchaseSessionLineRequestDto.copy(
+          updates = purchaseSessionLineRequestDto.updates.map { update ->
             if (update === pendingUpdate) incrementedUpdate else update
           }
         )
@@ -72,29 +82,29 @@ class PurchaseSessionBarcodeLineFolder(
         unitId = existingLine.unitId,
         unitCost = Money.of(existingLine.unitCost),
       )
-      return lineRequestDto.copy(updates = lineRequestDto.updates + lineIncrement)
+      return purchaseSessionLineRequestDto.copy(updates = purchaseSessionLineRequestDto.updates + lineIncrement)
     }
 
-    val pendingAddition = lineRequestDto.additions.firstOrNull { addition ->
-      addition.locationProductId == product.id
+    val pendingAddition = purchaseSessionLineRequestDto.additions.firstOrNull { addition ->
+      addition.locationProductId == locationProductForPurchase.id
     }
     if (pendingAddition != null) {
       val incrementedAddition = pendingAddition.copy(
         userProvidedQuantityOrdered = plusOne(pendingAddition.userProvidedQuantityOrdered)
       )
-      return lineRequestDto.copy(
-        additions = lineRequestDto.additions.map { addition ->
+      return purchaseSessionLineRequestDto.copy(
+        additions = purchaseSessionLineRequestDto.additions.map { addition ->
           if (addition === pendingAddition) incrementedAddition else addition
         }
       )
     }
     val newLine = PurchaseSessionLineAddDto(
-      locationProductId = product.id,
+      locationProductId = locationProductForPurchase.id,
       userProvidedQuantityOrdered = PositiveUserProvidedQuantity.of(BigDecimal.ONE),
-      unitId = product.baseUnitId,
-      unitCost = Money.of(product.lastPurchasePrice.toBigDecimal()),
+      unitId = locationProductForPurchase.baseUnitId,
+      unitCost = Money.of(locationProductForPurchase.lastPurchasePrice.toBigDecimal()),
     )
-    return lineRequestDto.copy(additions = lineRequestDto.additions + newLine)
+    return purchaseSessionLineRequestDto.copy(additions = purchaseSessionLineRequestDto.additions + newLine)
   }
 
   private fun plusOne(positiveUserProvidedQuantity: PositiveUserProvidedQuantity): PositiveUserProvidedQuantity =

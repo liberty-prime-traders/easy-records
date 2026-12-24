@@ -3,9 +3,8 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
-import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineAddDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineUpdateDto
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 import app.myliberty.easy_records.support.WithDefaultLocationSession
 import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
@@ -46,7 +45,7 @@ class PurchaseSessionValidatorTest {
     }
 
     assertEquals(
-      "Purchase session ${session.sessionId} belongs to another location",
+      "This unsaved purchase belongs to another location. Open Purchases for that location.",
       refusal.message,
     )
   }
@@ -60,7 +59,7 @@ class PurchaseSessionValidatorTest {
     }
 
     assertEquals(
-      "Purchase session ${orderedSession.sessionId} belongs to a ORDERED purchase and cannot be changed",
+      "This purchase can no longer be changed. Copy it from the Purchases list to start a new one.",
       refusal.message,
     )
   }
@@ -71,61 +70,13 @@ class PurchaseSessionValidatorTest {
   }
 
   @Test
-  fun `adding a product that already has a line is refused`() {
-    val session = purchaseSession(lines = listOf(purchaseSessionLine(locationProductId = milkProductId)))
-
-    val refusal = assertThrows(LibertyGenericException::class.java) {
-      purchaseSessionValidator.guardNoDuplicateProductsAfterAdditions(
-        session = session,
-        additions = listOf(addMilk()),
-        removals = emptyList(),
-      )
-    }
-
-    assertEquals("A purchase cannot have more than one line for the same product.", refusal.message)
-  }
-
-  @Test
-  fun `two additions of the same product are refused`() {
-    val refusal = assertThrows(LibertyGenericException::class.java) {
-      purchaseSessionValidator.guardNoDuplicateProductsAfterAdditions(
-        session = purchaseSession(),
-        additions = listOf(addMilk(), addMilk()),
-        removals = emptyList(),
-      )
-    }
-
-    assertEquals("A purchase cannot have more than one line for the same product.", refusal.message)
-  }
-
-  @Test
-  fun `removing a line allows the same product to be added again in the same request`() {
-    val existingLine = purchaseSessionLine(locationProductId = milkProductId)
-
+  fun `one line per product is allowed`() {
     assertDoesNotThrow {
-      purchaseSessionValidator.guardNoDuplicateProductsAfterAdditions(
-        session = purchaseSession(lines = listOf(existingLine)),
-        additions = listOf(addMilk()),
-        removals = listOf(existingLine.identity),
-      )
-    }
-  }
-
-  @Test
-  fun `adding a different product is allowed`() {
-    val session = purchaseSession(lines = listOf(purchaseSessionLine(locationProductId = milkProductId)))
-
-    assertDoesNotThrow {
-      purchaseSessionValidator.guardNoDuplicateProductsAfterAdditions(
-        session = session,
-        additions = listOf(
-          PurchaseSessionLineAddDto(
-            locationProductId = breadProductId,
-            userProvidedQuantityOrdered = quantityOf("1"),
-            unitCost = Money.of(BigDecimal("2.00")),
-          )
-        ),
-        removals = emptyList(),
+      purchaseSessionValidator.guardNoDuplicateProducts(
+        listOf(
+          purchaseSessionLine(locationProductId = milkProductId),
+          purchaseSessionLine(locationProductId = breadProductId),
+        )
       )
     }
   }
@@ -136,7 +87,7 @@ class PurchaseSessionValidatorTest {
       purchaseSessionValidator.guardUpdatesTargetExistingLines(
         updates = listOf(
           PurchaseSessionLineUpdateDto(
-            identity = SessionIdentity.mintFreshIdentity(),
+            identity = PurchaseSessionLineIdentity.mintFreshIdentity(),
             userProvidedQuantityOrdered = quantityOf("3"),
             unitId = UUID.randomUUID(),
             unitCost = Money.of(BigDecimal("10.00")),
@@ -146,7 +97,10 @@ class PurchaseSessionValidatorTest {
       )
     }
 
-    assertEquals("Attempted to update a line that is not in the purchase session", refusal.message)
+    assertEquals(
+      "A line changed before the purchase was updated. Refresh the page and try again.",
+      refusal.message,
+    )
   }
 
   @Test
@@ -160,7 +114,7 @@ class PurchaseSessionValidatorTest {
       )
     }
 
-    assertEquals("A purchase cannot have more than one line for the same product.", refusal.message)
+    assertEquals("A purchase can have only one line for each product.", refusal.message)
   }
 
   @Test
@@ -169,7 +123,7 @@ class PurchaseSessionValidatorTest {
       purchaseSessionValidator.guardHasLines(emptyList())
     }
 
-    assertEquals("An order must have at least one item.", refusal.message)
+    assertEquals("Add at least one product before placing the order.", refusal.message)
   }
 
   @Test
@@ -180,7 +134,10 @@ class PurchaseSessionValidatorTest {
       )
     }
 
-    assertEquals("Line unit cost must be positive.", refusal.message)
+    assertEquals(
+      "Enter a cost greater than zero for every line before placing the order.",
+      refusal.message,
+    )
   }
 
   @Test
@@ -272,12 +229,6 @@ class PurchaseSessionValidatorTest {
 
     verify(locationProductService).guardAllActive(listOf(milkProductId, breadProductId))
   }
-
-  private fun addMilk() = PurchaseSessionLineAddDto(
-    locationProductId = milkProductId,
-    userProvidedQuantityOrdered = quantityOf("1"),
-    unitCost = Money.of(BigDecimal("10.00")),
-  )
 
   private fun quantityOf(quantity: String) = PositiveUserProvidedQuantity.of(BigDecimal(quantity))
 }

@@ -21,13 +21,12 @@ class PurchaseDraftSnapshotFetcher(
 ) {
 
   fun getDraftSnapshot(purchaseId: UUID): PurchaseDraftSnapshotDto {
-    val purchase = purchaseRepository.findById(purchaseId)
-      .orElseThrow { LibertyGenericException("Purchase $purchaseId not found") }
+    val purchase = findPurchase(purchaseId)
     val lines = purchaseLineRepository.findByPurchaseId(purchaseId)
     val productSummaries = locationProductDataFetcher.findSummaryByIds(lines.map { it.locationProductId })
-    val supplierName = contactService.getContactsById()[purchase.supplierId]?.identity?.displayName
+    val supplierName = contactService.getContactById(purchase.supplierId).identity.displayName
     return PurchaseDraftSnapshotDto(
-      id = purchase.id!!,
+      id = purchase.requiredId(),
       referenceNumber = purchase.requiredReference(),
       supplierId = purchase.supplierId,
       supplierName = supplierName,
@@ -39,7 +38,7 @@ class PurchaseDraftSnapshotFetcher(
       lines = lines.map { line ->
         val productSummary = productSummaries.getValue(line.locationProductId)
         PurchaseDraftLineSnapshotDto(
-          id = line.id!!,
+          id = line.requiredId(),
           referenceNumber = line.requiredReference(),
           locationProductId = line.locationProductId,
           productLabel = productSummary.label,
@@ -54,4 +53,31 @@ class PurchaseDraftSnapshotFetcher(
       },
     )
   }
+
+  fun getDraftState(purchaseId: UUID): PurchaseDraftStateDto {
+    val purchase = findPurchase(purchaseId)
+    val lines = purchaseLineRepository.findByPurchaseId(purchaseId)
+    return PurchaseDraftStateDto(
+      supplierId = purchase.supplierId,
+      purchaseStatus = purchase.purchaseStatus,
+      notes = purchase.notes,
+      dateOrdered = purchase.dateOrdered,
+      orderedById = purchase.orderedById,
+      lines = lines.map { line ->
+        PurchaseDraftLineStateDto(
+          id = line.requiredId(),
+          locationProductId = line.locationProductId,
+          userProvidedQuantityOrdered = line.userProvidedQuantityOrdered,
+          unitId = line.unitId,
+          unitCost = line.unitCost,
+        )
+      },
+    )
+  }
+
+  private fun findPurchase(purchaseId: UUID) =
+    purchaseRepository.findById(purchaseId)
+      .orElseThrow {
+        LibertyGenericException("This purchase could not be found. Refresh the Purchases list and try again.")
+      }
 }

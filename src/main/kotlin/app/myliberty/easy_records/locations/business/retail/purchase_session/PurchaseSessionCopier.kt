@@ -4,37 +4,32 @@ import app.myliberty.easy_records.locations.business.retail.purchase.api.Purchas
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionHeader
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLine
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 import org.springframework.stereotype.Component
 import java.util.UUID
 
-/**
- * Mints a new unsaved session from any existing purchase. The copy keeps the supplier,
- * notes and line costs, but clears the order date, ordered-by user and all persisted
- * identities so saving creates a new purchase rather than updating the source.
- */
 @Component
 class PurchaseSessionCopier(
   private val purchaseDraftSnapshotFetcher: PurchaseDraftSnapshotFetcher,
 ) {
 
   fun copyFromPurchase(sessionId: UUID, sourcePurchaseId: UUID): PurchaseSession {
-    val source = purchaseDraftSnapshotFetcher.getDraftSnapshot(sourcePurchaseId)
+    val sourcePurchase = purchaseDraftSnapshotFetcher.getDraftSnapshot(sourcePurchaseId)
     return PurchaseSessionBuilder(sessionId)
       .withHeader(
         PurchaseSessionHeader(
-          supplierId = source.supplierId,
-          supplierName = source.supplierName,
-          notes = source.notes,
+          supplierId = sourcePurchase.supplierId,
+          supplierName = sourcePurchase.supplierName,
+          notes = sourcePurchase.notes,
           dateOrdered = null,
           orderedById = null,
           orderedByName = null,
         )
       )
       .withLines(
-        source.lines.map { line ->
+        sourcePurchase.lines.map { line ->
           PurchaseSessionLine(
-            identity = SessionIdentity.mintFreshIdentity(),
+            identity = PurchaseSessionLineIdentity.mintFreshIdentity(),
             referenceNumber = null,
             locationProductId = line.locationProductId,
             productLabel = line.productLabel,

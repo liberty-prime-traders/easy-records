@@ -1,7 +1,6 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit
 
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityRecorder
-import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseDraftDriftGuard
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionDraftRecovery
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionLock
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionSaveResultApplier
@@ -19,7 +18,6 @@ class PurchaseSessionDraftSaver(
   private val purchaseSessionValidator: PurchaseSessionValidator,
   private val purchaseSessionUpdateFinalizer: PurchaseSessionUpdateFinalizer,
   private val purchaseSessionLock: PurchaseSessionLock,
-  private val purchaseDraftDriftGuard: PurchaseDraftDriftGuard,
   private val purchaseSessionDraftRecovery: PurchaseSessionDraftRecovery,
   private val purchaseActivityRecorder: PurchaseActivityRecorder,
 ) {
@@ -29,15 +27,10 @@ class PurchaseSessionDraftSaver(
       val storedSession = purchaseSessionStore.load(sessionId)
       purchaseSessionValidator.guardLocation(storedSession)
       val recoveredSession = purchaseSessionDraftRecovery.recoverIfAlreadySaved(storedSession)
-      val sessionWithRef = if (recoveredSession.sessionRef != null) {
-        recoveredSession
-      } else {
-        recoveredSession.copy(sessionRef = purchaseActivityRecorder.allocateSessionRef())
-      }
+      val sessionWithRef = recoveredSession.withSessionRef(purchaseActivityRecorder::allocateSessionRef)
       val validatedSession = purchaseSessionValidator.validatedForSave(sessionWithRef)
-      purchaseDraftDriftGuard.guardUnchanged(validatedSession)
       val savedPurchase = purchaseSessionCommitter.saveDraft(validatedSession)
-      purchaseSessionUpdateFinalizer.finalize(
+      purchaseSessionUpdateFinalizer.finalizeAfterPersist(
         PurchaseSessionSaveResultApplier.apply(validatedSession, savedPurchase)
       )
     }

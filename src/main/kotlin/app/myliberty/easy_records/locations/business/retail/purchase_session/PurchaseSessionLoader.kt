@@ -2,13 +2,14 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session
 
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftSnapshotFetcher
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailure
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailureCode
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseDraftSignature
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionHeader
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLine
-import app.myliberty.easy_records.locations.business.retail.sale_session.api.model.SessionIdentity
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 import app.myliberty.easy_records.organizations.business.core.contact.api.ContactService
-import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.springframework.stereotype.Component
 import java.util.UUID
 
@@ -21,8 +22,9 @@ class PurchaseSessionLoader(
   fun loadFromDraft(sessionId: UUID, purchaseId: UUID): PurchaseSession {
     val snapshot = purchaseDraftSnapshotFetcher.getDraftSnapshot(purchaseId)
     if (snapshot.purchaseStatus != PurchaseStatus.DRAFT) {
-      throw LibertyGenericException(
-        "Purchase ${snapshot.referenceNumber} is ${snapshot.purchaseStatus}; only a draft can be opened in a purchase session"
+      throw PurchaseFailure(
+        PurchaseFailureCode.Purchase.NOT_A_DRAFT,
+        "Purchase ${snapshot.referenceNumber} is no longer a draft. Open it from the Purchases list to view it."
       )
     }
     return PurchaseSessionBuilder(sessionId)
@@ -40,7 +42,7 @@ class PurchaseSessionLoader(
       .withLines(
         snapshot.lines.map { line ->
           PurchaseSessionLine(
-            identity = SessionIdentity.persisted(line.id),
+            identity = PurchaseSessionLineIdentity.persisted(line.id),
             referenceNumber = line.referenceNumber,
             locationProductId = line.locationProductId,
             productLabel = line.productLabel,
