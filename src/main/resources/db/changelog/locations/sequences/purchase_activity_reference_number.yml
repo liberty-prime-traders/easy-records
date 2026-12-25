@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-sequence-purchase-activity-reference-number
+      author: ezra
+      labels: 2.0.0
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - sequenceExists:
+                sequenceName: seq_purchase_activity_reference_number
+      changes:
+        - createSequence:
+            sequenceName: seq_purchase_activity_reference_number
+            startValue: 1
+            incrementBy: 1
+      rollback:
+        - dropSequence:
+            sequenceName: seq_purchase_activity_reference_number

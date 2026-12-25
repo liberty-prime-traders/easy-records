@@ -8,7 +8,7 @@ import java.io.Serializable
 import java.math.BigDecimal
 import java.util.UUID
 
-// quantity* fields are display-only in the ordered unit and can lose digits; storageQuantity* fields and breakdown texts are exact
+// quantity* fields are display-only in the ordered unit; storage* fields and breakdown texts are exact
 data class PurchaseLineResponseDto(
   val id: UUID,
   val referenceNumber: String,
@@ -16,6 +16,7 @@ data class PurchaseLineResponseDto(
   @get:JsonProperty("quantityOrdered")
   val userProvidedQuantityOrdered: BigDecimal,
   val unitId: UUID,
+  val storageUnitsPerUserProvidedUnit: Long,
   val conversionFactor: BigDecimal,
   val unitCost: BigDecimal,
   val lineTotal: BigDecimal,
