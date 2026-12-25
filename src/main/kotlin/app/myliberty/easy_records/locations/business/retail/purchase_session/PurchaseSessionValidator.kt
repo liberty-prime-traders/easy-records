@@ -10,6 +10,7 @@ import app.myliberty.easy_records.locations.business.retail.purchase_session.api
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLine
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
 import app.myliberty.easy_records.util.business.Decimals
+import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.springframework.stereotype.Component
 import java.util.UUID
 
@@ -64,7 +65,11 @@ class PurchaseSessionValidator(
   }
 
   fun guardAllProductsActive(session: PurchaseSession) {
-    locationProductService.guardAllActive(session.lines.map { it.locationProductId })
+    try {
+      locationProductService.guardAllActive(session.lines.map { it.locationProductId })
+    } catch (refusal: LibertyGenericException) {
+      throw PurchaseFailure(PurchaseFailureCode.Line.PRODUCT_UNAVAILABLE, PRODUCT_UNAVAILABLE_MESSAGE)
+    }
   }
 
   fun guardUpdatesTargetExistingLines(
@@ -99,5 +104,7 @@ class PurchaseSessionValidator(
     const val ADD_LINE_MESSAGE = "Add at least one product before placing the order."
     const val POSITIVE_COST_MESSAGE = "Enter a cost greater than zero for every line before placing the order."
     const val DUPLICATE_PRODUCT_MESSAGE = "A purchase can have only one line for each product."
+    const val PRODUCT_UNAVAILABLE_MESSAGE =
+      "A product in this purchase is no longer available. Remove it and choose the product again."
   }
 }

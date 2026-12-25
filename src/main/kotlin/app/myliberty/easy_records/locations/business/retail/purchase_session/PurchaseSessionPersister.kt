@@ -77,7 +77,7 @@ class PurchaseSessionPersister(
     id = line.identity.id
       ?: throw PurchaseFailure(
         PurchaseFailureCode.Line.MISSING_LINE_ID,
-        "A saved line is missing its purchase line reference. Refresh the page and try again."
+        "A product line could not be matched to this purchase. Refresh the page and reopen the draft."
       ),
     userProvidedQuantityOrdered = PositiveUserProvidedQuantity.of(line.userProvidedQuantityOrdered),
     unitId = line.unitId,

@@ -2,6 +2,8 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session.ap
 
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityRecorder
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailure
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailureCode
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionAssembler
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionDraftRecovery
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionLock
@@ -35,7 +37,15 @@ class PurchaseSessionOrderPlacer(
       val orderedSession = PurchaseSessionSaveResultApplier.apply(sessionWithRef, orderedPurchase)
         .markTouched(SessionContextProvider.getUserId())
       val response = purchaseSessionAssembler.buildResponse(orderedSession)
-      purchaseSessionStore.delete(sessionId)
+      try {
+        purchaseSessionStore.delete(sessionId)
+      } catch (exception: Exception) {
+        throw PurchaseFailure(
+          PurchaseFailureCode.Session.STORE_NOT_UPDATED,
+          "The purchase was ordered, but it could not be removed from your unsaved purchases. " +
+            "Refresh the Purchases list.",
+        )
+      }
       response
     }
 }

@@ -117,7 +117,10 @@ class PurchaseAssembler(
         userProvidedQuantityOrdered = line.userProvidedQuantityOrdered,
         unitId = line.unitId,
         storageUnitsPerUserProvidedUnit = line.storageUnitsPerUserProvidedUnit,
-        conversionFactor = BaseUnitDisplay.conversionFactor(line.storageUnitsPerUserProvidedUnit, storageUnitsPerBaseUnit),
+        conversionFactor = BaseUnitDisplay.conversionFactor(
+          line.storageUnitsPerUserProvidedUnit,
+          storageUnitsPerBaseUnit,
+        ),
         unitCost = line.unitCost,
         lineTotal = line.getTotalCost(),
         quantityDelivered = delivered.toDisplayQuantity(line.storageUnitsPerUserProvidedUnit, RoundingMode.HALF_UP),

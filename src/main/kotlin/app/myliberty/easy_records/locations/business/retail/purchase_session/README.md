@@ -63,8 +63,9 @@ Internal collaborators:
   a draft or order and writes its activity row in one transaction
 - `PurchaseSessionDraftRecovery` - rebuilds a session from a committed draft (or
   refuses a duplicate order) when the Redis write failed after the commit
-- `PurchaseSessionActivityAspect` / `PurchaseSessionFailureRecorder` - record
-  failed mutations against the session's activity log
+- `PurchaseSessionActivityAspect` / `api/PurchaseSessionFailureRecorder` -
+  record failed mutations and unreadable request bodies against the session's
+  activity log
 - `PurchaseSessionLineChangeContextBuilder` / `PurchaseSessionLineChangeApplier`
   - resolve product/unit context, then apply additions, updates and removals
 - `PurchaseSessionBarcodeLineFolder` - turns scans into line additions/updates
@@ -78,8 +79,8 @@ Internal collaborators:
   changed outside it since the session loaded or last saved it
 - `PurchaseSessionAssembler` - builds responses and summaries (product active
   flags, batched user names, active-user warning)
-- `PurchaseSessionUpdateFinalizer` - validate -> allocate session ref -> record
-  activity -> save store -> build response
+- `PurchaseSessionUpdateFinalizer` - validate -> allocate session ref -> save
+  store -> record activity -> build response
 
 Architectural boundary:
 
@@ -199,7 +200,9 @@ Activity entries carry `action`, `outcome`, optional
 `failureCode`/`failureMessage`/`details`, `createdOn`, and the user's id and
 name. `GET /{sessionId}/activity` returns rows for the session and its linked
 purchase from one query, newest first, clamped to `1..500` (default `200`);
-creator names are loaded in one batch.
+creator names are loaded in one batch. After a session is ordered, discarded or
+expires, the endpoint still returns rows recorded under that session id; it
+returns the expired-purchase refusal only when no rows exist.
 
 Request shapes:
 
@@ -256,29 +259,35 @@ purchase-session:lock:{sessionId}                          -> lock token
 ```
 
 `PurchaseSessionRedisStore` writes the session, the by-purchase lookup and both
-location/user indexes immediately on every save and removes them on delete. The
-in-memory store is API-equivalent for tests and the `no-redis` profile and
-derives open listings by scanning sessions.
+location/user indexes together in one Lua script on every save and removes them
+together on delete. The in-memory store is API-equivalent for tests and the
+`no-redis` profile and derives open listings by scanning sessions.
 
 The location and per-user index sets are pruned lazily by `listOpenSessions`:
 missing, expired or mismatched ids are removed while listing, so a lost delete
 cannot leak entries forever. `listOpenSessions` is location-indexed and, when
-`mineOnly=true`, user-indexed; it never scans every session in Redis.
+`mineOnly=true`, user-indexed; it loads matching session values in one
+`MGET` rather than one read per session, and the unsaved listing returns at
+most 200 summaries.
 
 Each session also carries a nullable `sessionRef` allocated from
 `seq_purchase_activity_session_ref` and copied into its `purchase_activity` rows
 in the location schema. Sessions stored before `sessionRef` existed allocate one
-on their next mutation; their `sessionRef` stays null until then. The
-`purchase_activity` table is an append-only audit log (`purchase_id`,
+on their next mutation or logged failure; their `sessionRef` stays null until
+then. The `purchase_activity` table is an append-only audit log (`purchase_id`,
 `session_id`, `session_ref`, `action`, `outcome`, `failure_code`,
 `failure_message`, `details`) mirrored from `sale_activity` by code only.
 
-Header and line mutations save the session store before returning the updated
-response. `saveDraft` and `placeOrder` commit the database work first and then
-update the store; if that store write fails the request returns
-`STORE_NOT_UPDATED` and the committed draft is recovered from the
-`purchase_activity` marker instead of creating a duplicate. A failed order
-delete is only logged because the session expires on its own.
+Header and line mutations save the session store, then record their success
+activity before returning the updated response. `saveDraft` and `placeOrder`
+commit the database work first and then update the store; if that store write
+fails the request returns `STORE_NOT_UPDATED` and the committed draft is
+recovered from the `purchase_activity` marker instead of creating a duplicate.
+A failed order delete returns `STORE_NOT_UPDATED` with a message that the order
+was placed and the Purchases list should be refreshed; a retry is refused by the
+ordered-purchase recovery marker. A failed discard delete returns
+`STORE_NOT_UPDATED` and leaves the session open. Unreadable request bodies
+record a failed activity row through the endpoint advice.
 
 Locking: every mutation holds `purchase-session:lock:{sessionId}` (30s expiry,
 renewed every 10s while the request runs, 5s wait, 50ms poll) around the whole
@@ -306,7 +315,7 @@ expose both users' display names.
 | When               | Who                                                                                         | What                                                                                                                      |
 | ------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Every request      | `ModuleGateInterceptor`                                                                     | Location holds `INVENTORY_MANAGEMENT`                                                                                   |
-| Barcode request    | `PurchaseSessionBarcodeLineFolder`                                                          | Location holds `BARCODE_SCANNING` before any barcode is resolved                                                        |
+| Barcode request    | `PurchaseSessionLineHandler`                                                                 | Location holds `BARCODE_SCANNING` before any barcode is resolved, including a replayed scan batch                     |
 | Every load/mutation| `PurchaseSessionValidator.guardLocation`                                                    | The session belongs to the request's location                                                                           |
 | Every mutation     | `PurchaseSessionValidator` in `PurchaseSessionUpdateFinalizer`                              | No duplicate product; every line total and the purchase total within `MAXIMUM_TRANSACTION_AMOUNT`; session stored only after validation |
 | Line additions     | `PurchaseSessionLineChangeContextBuilder`                                                   | Products are active at this location; the chosen unit belongs to the product's unit group                               |
@@ -407,9 +416,10 @@ They continue to use the existing purchase endpoints.
    `refusedBarcodes`, in scan order, for this response only.
 
 `scanBatchId` makes a retried batch idempotent: the session stores the last id it
-processed, and a request repeating it skips the scans but applies the rest of
-the request. The client's line updates carry absolute quantities, so replaying
-them is safe.
+processed, and a request repeating it returns the current session unchanged
+without applying scans, additions, updates or removals again. The barcode module
+gate still runs before the replay check, so a retried scan batch cannot bypass
+the module grant.
 
 A scanned product with no prior purchase price gets `0.00`, which a draft may
 hold but an order may not (the order guard requires a positive unit cost). The
@@ -470,27 +480,32 @@ Unit tests live under
 
 - `PurchaseSessionInMemoryStoreTest` - id/purchase/open lookups, replace, delete
 - `PurchaseSessionValidatorTest` - duplicate products, update targets, order guards, total ceilings, active-product save guard
-- `PurchaseSessionBarcodeLineFolderTest` - module gate, folds, duplicates, refusals
-- `PurchaseSessionLineChangeContextBuilderTest` - active guard, unit conversion lookup
+- `PurchaseSessionBarcodeLineFolderTest` - folds, duplicates, refusals
+- `PurchaseSessionLineChangeContextBuilderTest` - active guard, missing-product and inactive-product refusal, unit conversion lookup
 - `PurchaseSessionLineChangeApplierTest` - additions, updates, removals
 - `PurchaseSessionPersisterTest` - create vs update mapping, order mapping
 - `PurchaseSessionSaveResultApplierTest` - session rebuilt from a purchase response and signature recorded/cleared
-- `PurchaseSessionSaveLifecycleTest` - draft stays open, order closes the session, inactive products and external draft edits are refused
+- `PurchaseSessionSaveLifecycleTest` - draft stays open, order closes the session, inactive products and external draft edits are refused, failed order store delete is refused as store not updated
 - `PurchaseSessionLoaderTest` - draft signature captured on load; non-draft refused
 - `PurchaseDraftDriftGuardTest` - unchanged draft allowed, header/line/status drift refused, normalisation
 - `PurchaseSessionUpdateFinalizerTest` - invalid mutations are not stored
-- `PurchaseSessionHandlerTest` - idempotent abandon, location guard, passive start, active-user warning, passive unsaved summaries, response shape
+- `PurchaseSessionHandlerTest` - idempotent abandon, abandon store failure, location guard, passive start, active-user warning, passive unsaved summaries, response shape
 - `PurchaseSessionRequestDtosTest` - `userProvidedQuantityOrdered` wire field for add/update requests
 - `PurchaseSessionUiOptionsBuilderTest` - capability flags and blockers
 - `PurchaseSessionCopierTest` - copied session clears identities/header fields and keeps costs
 - `PurchaseSessionDraftRecoveryTest` - rebuild from a committed draft, duplicate-order refusal
+- `PurchaseSessionLineHandlerTest` - barcode module gate before the replay check, replayed batch returns the unchanged session
+- `PurchaseSessionActivityReaderTest` - existing session, expired session and unknown session reads
+- `PurchaseSessionFailureRecorderTest` - failure context, missing session-ref allocation, unreadable body codes
 
 `PurchaseActivityRecorderTest` and `PurchaseActivityLogTest` live under
-`purchase_activity/api/` and cover audit writes, recovery markers and bounded
-reads. The Cucumber feature
+`purchase_activity/api/` and cover audit writes, recovery markers, ambiguous
+recovery refusal and bounded reads. `LocationProductServiceGuardAllActiveTest`
+lives under `location_product/api/` and covers missing and inactive product
+refusals. The Cucumber feature
 `purchase_session/purchase_session_order_building.feature` covers the session
-endpoints, draft/order persistence, refusals and audit rows against the real
-schema.
+endpoints, draft/order persistence, refusals, audit rows and activity reads
+after a session is discarded or ordered against the real schema.
 
 `ArchitectureTest` covers the package boundaries and the module-gate rules.
 `TableRegistryCompletenessTest` covers the `purchase_activity` table registry entry.

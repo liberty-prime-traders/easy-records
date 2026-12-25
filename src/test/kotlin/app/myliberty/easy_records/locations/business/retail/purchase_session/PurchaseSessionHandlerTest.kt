@@ -5,6 +5,8 @@ import app.myliberty.easy_records.locations.business.retail.location_product.api
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftSnapshotFetcher
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityRecorder
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailure
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailureCode
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionStartDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.handler.PurchaseSessionHandler
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
@@ -20,8 +22,10 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verifyNoInteractions
+import org.mockito.Mockito.`when`
 import java.util.UUID
 
 @WithDefaultLocationSession
@@ -64,6 +68,24 @@ class PurchaseSessionHandlerTest {
     handler.abandon(session.sessionId)
 
     assertNull(store.loadOrNull(session.sessionId))
+  }
+
+  @Test
+  fun `abandoning when the store cannot delete is refused as store not updated`() {
+    val session = purchaseSession(locationId = SessionContextProvider.getLocationId())
+    val failingStore = mock(PurchaseSessionStore::class.java)
+    `when`(failingStore.loadOrNull(session.sessionId)).thenReturn(session)
+    doThrow(IllegalStateException("redis unavailable")).`when`(failingStore).delete(session.sessionId)
+    val failingHandler =
+      PurchaseSessionHandler(failingStore, loader, copier, assembler, finalizer, validator, lock, activityRecorder)
+
+    val refusal = assertThrows(PurchaseFailure::class.java) {
+      failingHandler.abandon(session.sessionId)
+    }
+
+    assertEquals(PurchaseFailureCode.Session.STORE_NOT_UPDATED, refusal.code)
+    assertEquals("The unsaved purchase could not be discarded. Try again.", refusal.message)
+    verifyNoInteractions(activityRecorder)
   }
 
   @Test

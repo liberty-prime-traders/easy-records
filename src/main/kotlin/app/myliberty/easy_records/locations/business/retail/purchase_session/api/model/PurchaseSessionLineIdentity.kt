@@ -14,7 +14,7 @@ data class PurchaseSessionLineIdentity(
     if (!exactlyOneIdProvided) {
       throw PurchaseFailure(
         PurchaseFailureCode.Request.IDENTITY_INVALID,
-        "Each line needs either a saved line or a new line marker, not both."
+        "A product line could not be understood. Refresh the page and try again."
       )
     }
   }

@@ -19,6 +19,7 @@ sealed interface PurchaseFailureCode : HasCode {
     NOT_A_DRAFT("PUR04"),
     NOT_LINKED("PUR05"),
     NOT_PERSISTED("PUR06"),
+    AMBIGUOUS_RECOVERY("PUR07"),
   }
 
   enum class Line(override val code: String) : PurchaseFailureCode {
@@ -29,12 +30,14 @@ sealed interface PurchaseFailureCode : HasCode {
     REMOVE_NOT_FOUND("LIN05"),
     MISSING_SAVED_LINE("LIN06"),
     MISSING_LINE_ID("LIN07"),
+    PRODUCT_UNAVAILABLE("LIN08"),
   }
 
   enum class Request(override val code: String) : PurchaseFailureCode {
     INVALID_START("REQ01"),
     REFUSED("REQ02"),
     IDENTITY_INVALID("REQ03"),
+    INVALID_BODY("REQ04"),
   }
 
   enum class Unexpected(override val code: String) : PurchaseFailureCode {

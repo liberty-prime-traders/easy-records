@@ -25,7 +25,6 @@ class PurchaseSessionPersisterTest {
   private var capturedCreateDto: PurchaseCreateDto? = null
   private var capturedUpdateDto: PurchaseUpdateDto? = null
 
-  // Matchers such as any() return null, which Kotlin rejects for the non-null purchase DTOs.
   private val purchaseService = mock(PurchaseService::class.java) { invocation ->
     val dto = invocation.arguments.firstOrNull()
     when (invocation.method.name) {

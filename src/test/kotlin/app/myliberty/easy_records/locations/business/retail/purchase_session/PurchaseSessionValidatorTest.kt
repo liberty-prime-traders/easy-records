@@ -213,7 +213,7 @@ class PurchaseSessionValidatorTest {
       purchaseSessionValidator.validatedForSave(session)
     }
 
-    assertEquals("Inactive products are not allowed", refusal.message)
+    assertEquals(PurchaseSessionValidator.PRODUCT_UNAVAILABLE_MESSAGE, refusal.message)
   }
 
   @Test

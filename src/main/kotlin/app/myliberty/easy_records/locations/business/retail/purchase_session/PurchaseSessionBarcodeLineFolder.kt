@@ -1,6 +1,5 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session
 
-import app.myliberty.easy_records.cross_tier.core.module.Module
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductBarcodeScanner
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductForPurchaseDto
 import app.myliberty.easy_records.locations.business.retail.location_product.api.RefusedBarcodeDto
@@ -8,7 +7,6 @@ import app.myliberty.easy_records.locations.business.retail.purchase_session.api
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineRequestDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineUpdateDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSession
-import app.myliberty.easy_records.platform.business.module.api.ModuleGuard
 import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.business.StringUtils
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
@@ -23,7 +21,6 @@ data class FoldedPurchaseScans(
 @Component
 class PurchaseSessionBarcodeLineFolder(
   private val locationProductBarcodeScanner: LocationProductBarcodeScanner,
-  private val moduleGuard: ModuleGuard,
 ) {
 
   fun fold(
@@ -33,7 +30,6 @@ class PurchaseSessionBarcodeLineFolder(
     if (purchaseSessionLineRequestDto.barcodesToAddOrIncrement.isEmpty()) {
       return FoldedPurchaseScans(purchaseSessionLineRequestDto, emptyList())
     }
-    moduleGuard.requireGranted(Module.BARCODE_SCANNING)
     val scannedBarcodeValues = purchaseSessionLineRequestDto.barcodesToAddOrIncrement
       .map { barcodeValue -> StringUtils.normalize(barcodeValue) }
     val productBarcodeScans = locationProductBarcodeScanner.findForPurchase(scannedBarcodeValues)

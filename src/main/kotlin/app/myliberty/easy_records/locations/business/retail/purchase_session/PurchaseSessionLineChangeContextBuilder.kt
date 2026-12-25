@@ -4,9 +4,12 @@ import app.myliberty.easy_records.locations.business.retail.location_product.api
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductSummaryDto
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductUnitRequestDto
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailure
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailureCode
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineAddDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineUpdateDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLine
+import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -28,13 +31,27 @@ class PurchaseSessionLineChangeContextBuilder(
     linesByKey: Map<UUID, PurchaseSessionLine>,
   ): PurchaseSessionLineChangeContext {
     val additionProductIds = additions.map { it.locationProductId }.distinct()
-    if (additionProductIds.isNotEmpty()) {
-      locationProductService.guardAllActive(additionProductIds)
-    }
     val productSummariesById = if (additionProductIds.isEmpty()) {
       emptyMap()
     } else {
       locationProductDataFetcher.findSummaryByIds(additionProductIds)
+    }
+    val hasMissingProduct = additionProductIds.any { productId -> !productSummariesById.containsKey(productId) }
+    if (hasMissingProduct) {
+      throw PurchaseFailure(
+        PurchaseFailureCode.Line.PRODUCT_UNAVAILABLE,
+        PurchaseSessionValidator.PRODUCT_UNAVAILABLE_MESSAGE,
+      )
+    }
+    if (additionProductIds.isNotEmpty()) {
+      try {
+        locationProductService.guardAllActive(additionProductIds)
+      } catch (refusal: LibertyGenericException) {
+        throw PurchaseFailure(
+          PurchaseFailureCode.Line.PRODUCT_UNAVAILABLE,
+          PurchaseSessionValidator.PRODUCT_UNAVAILABLE_MESSAGE,
+        )
+      }
     }
 
     val additionUnitRequests = additions.map { addition ->
@@ -47,8 +64,14 @@ class PurchaseSessionLineChangeContextBuilder(
     val updateUnitRequests = unitChangingUpdates.map { (update, line) ->
       LocationProductUnitRequestDto(line.locationProductId, update.unitId)
     }
-    val storageUnitsPerUserProvidedUnitByLocationProductId =
+    val storageUnitsPerUserProvidedUnitByLocationProductId = try {
       locationProductDataFetcher.getStorageUnitsPerUserProvidedUnit(additionUnitRequests + updateUnitRequests)
+    } catch (missingProduct: NoSuchElementException) {
+      throw PurchaseFailure(
+        PurchaseFailureCode.Line.PRODUCT_UNAVAILABLE,
+        PurchaseSessionValidator.PRODUCT_UNAVAILABLE_MESSAGE,
+      )
+    }
     val newStorageUnitsPerUserProvidedUnitByLineKey = unitChangingUpdates.associate { (update, line) ->
       update.identity.key() to
         storageUnitsPerUserProvidedUnitByLocationProductId.getValue(line.locationProductId)

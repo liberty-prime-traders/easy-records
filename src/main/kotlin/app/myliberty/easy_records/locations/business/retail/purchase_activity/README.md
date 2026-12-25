@@ -111,7 +111,9 @@ store update failed:
   `PURCHASE_ORDERED` row for the session.
 
 Both queries return distinct purchase ids so callers can decide whether to
-rebuild the session from the committed draft or refuse a duplicate order.
+rebuild the session from the committed draft or refuse a duplicate order. If a
+session matches more than one purchase for the same recovery marker, the lookup
+is refused with `AMBIGUOUS_RECOVERY` instead of guessing one.
 
 ---
 

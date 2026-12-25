@@ -1,5 +1,6 @@
 package app.myliberty.easy_records.locations.business.retail.purchase_session.api.handler
 
+import app.myliberty.easy_records.cross_tier.core.module.Module
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityAction
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionActivity
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionBarcodeLineFolder
@@ -10,6 +11,7 @@ import app.myliberty.easy_records.locations.business.retail.purchase_session.Pur
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionValidator
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineRequestDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionResponseDto
+import app.myliberty.easy_records.platform.business.module.api.ModuleGuard
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -21,6 +23,7 @@ class PurchaseSessionLineHandler(
   private val purchaseSessionLineChangeApplier: PurchaseSessionLineChangeApplier,
   private val purchaseSessionBarcodeLineFolder: PurchaseSessionBarcodeLineFolder,
   private val purchaseSessionLock: PurchaseSessionLock,
+  private val moduleGuard: ModuleGuard,
 ) {
 
   fun applyLineChanges(
@@ -31,16 +34,18 @@ class PurchaseSessionLineHandler(
     purchaseSessionValidator.guardLocation(session)
     purchaseSessionValidator.guardMutable(session)
     val lineChanges = withoutUpdatesToRemovedLines(purchaseSessionLineRequestDto)
+    val lineChangesHaveBarcodes = lineChanges.barcodesToAddOrIncrement.isNotEmpty()
+    if (lineChangesHaveBarcodes) {
+      moduleGuard.requireGranted(Module.BARCODE_SCANNING)
+    }
     val scanBatchId = lineChanges.scanBatchId
     val replaysProcessedScanBatch = scanBatchId != null && scanBatchId == session.lastProcessedScanBatchId
-    val foldedScans = if (replaysProcessedScanBatch) {
-      null
-    } else {
-      purchaseSessionBarcodeLineFolder.fold(session, lineChanges)
+    if (replaysProcessedScanBatch) {
+      return@withLock purchaseSessionUpdateFinalizer.finalizeReportingRefusals(session, emptyList())
     }
-    val effectiveLineChanges = foldedScans?.purchaseSessionLineRequestDto
-      ?: lineChanges.copy(barcodesToAddOrIncrement = emptyList())
-    val refusedBarcodes = foldedScans?.refusedBarcodes.orEmpty()
+    val foldedScans = purchaseSessionBarcodeLineFolder.fold(session, lineChanges)
+    val effectiveLineChanges = foldedScans.purchaseSessionLineRequestDto
+    val refusedBarcodes = foldedScans.refusedBarcodes
     val sessionWithScanBatch = session.copy(
       lastProcessedScanBatchId = scanBatchId ?: session.lastProcessedScanBatchId
     )
@@ -48,7 +53,6 @@ class PurchaseSessionLineHandler(
     val hasNoUpdates = effectiveLineChanges.updates.isEmpty()
     val hasNoRemovals = effectiveLineChanges.removals.isEmpty()
     val carriesNoLineChange = hasNoAdditions && hasNoUpdates && hasNoRemovals
-    val lineChangesHaveBarcodes = lineChanges.barcodesToAddOrIncrement.isNotEmpty()
     if (lineChangesHaveBarcodes && carriesNoLineChange) {
       return@withLock purchaseSessionUpdateFinalizer.finalizeReportingRefusals(
         sessionWithScanBatch,

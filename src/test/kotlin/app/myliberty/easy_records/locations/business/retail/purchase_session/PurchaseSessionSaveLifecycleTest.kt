@@ -3,7 +3,6 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductDataFetcher
 import app.myliberty.easy_records.locations.business.retail.location_product.api.LocationProductService
-import app.myliberty.easy_records.locations.business.retail.purchase.PurchaseEntity
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDataFetcher
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftLineStateDto
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseDraftSnapshotFetcher
@@ -11,6 +10,8 @@ import app.myliberty.easy_records.locations.business.retail.purchase.api.Purchas
 import app.myliberty.easy_records.locations.business.retail.purchase.api.PurchaseStatus
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityLog
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityRecorder
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailure
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailureCode
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit.PurchaseSessionCommitter
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit.PurchaseSessionDraftSaver
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.commit.PurchaseSessionOrderPlacer
@@ -25,7 +26,9 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when`
 import java.util.UUID
 
 @WithDefaultLocationSession
@@ -95,12 +98,7 @@ class PurchaseSessionSaveLifecycleTest {
     }
   }
   private val purchaseDraftDriftGuard = PurchaseDraftDriftGuard(purchaseDraftSnapshotFetcher)
-  private val purchaseDataFetcher = mock(PurchaseDataFetcher::class.java) { invocation ->
-    when (invocation.method.name) {
-      "lockAndGetPurchase" -> mock(PurchaseEntity::class.java)
-      else -> null
-    }
-  }
+  private val purchaseDataFetcher = mock(PurchaseDataFetcher::class.java)
   private val purchaseSessionCommitter = PurchaseSessionCommitter(
     purchaseSessionPersister,
     purchaseActivityRecorder,
@@ -185,6 +183,42 @@ class PurchaseSessionSaveLifecycleTest {
   }
 
   @Test
+  fun `an order is still placed when the store delete fails and the refusal tells the user to refresh`() {
+    val purchaseId = UUID.randomUUID()
+    val savedLine = purchaseSessionLine(identity = PurchaseSessionLineIdentity.persisted(UUID.randomUUID()))
+    val session = purchaseSession(
+      locationId = SessionContextProvider.getLocationId(),
+      purchaseId = purchaseId,
+      referenceNumber = "PO-0002",
+      lines = listOf(savedLine),
+    )
+    val failingStore = mock(PurchaseSessionStore::class.java)
+    `when`(failingStore.load(session.sessionId)).thenReturn(session)
+    doThrow(IllegalStateException("redis unavailable")).`when`(failingStore).delete(session.sessionId)
+    val failingOrderPlacer = PurchaseSessionOrderPlacer(
+      failingStore,
+      purchaseSessionCommitter,
+      purchaseSessionValidator,
+      purchaseSessionAssembler,
+      purchaseSessionLock,
+      purchaseSessionDraftRecovery,
+      purchaseActivityRecorder,
+    )
+
+    val refusal = assertThrows(PurchaseFailure::class.java) {
+      failingOrderPlacer.placeOrder(session.sessionId)
+    }
+
+    assertEquals(PurchaseFailureCode.Session.STORE_NOT_UPDATED, refusal.code)
+    assertEquals(
+      "The purchase was ordered, but it could not be removed from your unsaved purchases. " +
+        "Refresh the Purchases list.",
+      refusal.message,
+    )
+    assertEquals(1, persisterCalls)
+  }
+
+  @Test
   fun `an order with no lines is refused before the purchase service is called`() {
     val session = purchaseSession(
       locationId = SessionContextProvider.getLocationId(),
@@ -229,7 +263,7 @@ class PurchaseSessionSaveLifecycleTest {
       draftSaver.saveDraft(session.sessionId)
     }
 
-    assertEquals("Inactive products are not allowed", refusal.message)
+    assertEquals(PurchaseSessionValidator.PRODUCT_UNAVAILABLE_MESSAGE, refusal.message)
     assertEquals(0, persisterCalls)
     assertEquals(original, purchaseSessionStore.load(session.sessionId))
   }
@@ -253,7 +287,7 @@ class PurchaseSessionSaveLifecycleTest {
       orderPlacer.placeOrder(session.sessionId)
     }
 
-    assertEquals("Inactive products are not allowed", refusal.message)
+    assertEquals(PurchaseSessionValidator.PRODUCT_UNAVAILABLE_MESSAGE, refusal.message)
     assertEquals(0, persisterCalls)
     assertNotNull(purchaseSessionStore.loadOrNull(session.sessionId))
   }

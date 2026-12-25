@@ -29,7 +29,11 @@ class PurchaseSessionRedisLock(
       return action()
     } finally {
       renewal.cancel(false)
-      release(lockKey, lockToken)
+      try {
+        release(lockKey, lockToken)
+      } catch (exception: Exception) {
+        log.error("Could not release the purchase session lock", exception)
+      }
     }
   }
 
@@ -64,7 +68,7 @@ class PurchaseSessionRedisLock(
       if (waitedTooLong) {
         throw PurchaseFailure(
           PurchaseFailureCode.Session.BUSY,
-          "This unsaved purchase is busy with another request. Try again in a moment."
+          "This unsaved purchase is being updated in another tab or window. Try again in a moment."
         )
       }
       Thread.sleep(POLL_INTERVAL.toMillis())
@@ -81,7 +85,7 @@ class PurchaseSessionRedisLock(
     private val RENEW_INTERVAL = Duration.ofSeconds(10)
     private val WAIT_LIMIT = Duration.ofSeconds(5)
     private val POLL_INTERVAL = Duration.ofMillis(50)
-    private val LOCK_RENEWAL_SCHEDULER = Executors.newSingleThreadScheduledExecutor { runnable ->
+    private val LOCK_RENEWAL_SCHEDULER = Executors.newScheduledThreadPool(4) { runnable ->
       Thread(runnable, "purchase-session-lock-renewal").apply { isDaemon = true }
     }
     private val RELEASE_SCRIPT = DefaultRedisScript(

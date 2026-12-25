@@ -5,6 +5,7 @@ import app.myliberty.easy_records.locations.business.retail.purchase_activity.Pu
 import app.myliberty.easy_records.util.business.mappers.UserQualifier
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
@@ -133,6 +134,22 @@ class PurchaseActivityLogTest {
     draftPurchaseIds = emptyList()
     orderedPurchaseIds = listOf(orderedPurchaseId)
     assertEquals(orderedPurchaseId, purchaseActivityLog.orderedPurchaseIdOfSession(sessionId))
+  }
+
+  @Test
+  fun `a session matching more than one saved purchase is refused as ambiguous`() {
+    draftPurchaseIds = listOf(UUID.randomUUID(), UUID.randomUUID())
+
+    val refusal = assertThrows(PurchaseFailure::class.java) {
+      purchaseActivityLog.draftPurchaseIdOfSession(UUID.randomUUID())
+    }
+
+    assertEquals(PurchaseFailureCode.Purchase.AMBIGUOUS_RECOVERY, refusal.code)
+    assertEquals(
+      "This unsaved purchase matches more than one saved purchase. " +
+        "Refresh the Purchases list and open it from there.",
+      refusal.message,
+    )
   }
 
   private fun activityRow(creatorId: UUID): PurchaseActivityEntity =

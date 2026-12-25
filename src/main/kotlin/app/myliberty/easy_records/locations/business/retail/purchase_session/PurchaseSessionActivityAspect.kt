@@ -3,6 +3,7 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailure
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailureCode
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.RecordsPurchaseActivity
+import app.myliberty.easy_records.locations.business.retail.purchase_session.api.PurchaseSessionFailureRecorder
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import org.aspectj.lang.ProceedingJoinPoint
 import org.aspectj.lang.annotation.Around

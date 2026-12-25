@@ -29,8 +29,14 @@ class LocationProductService(
 
     @TransactionalOnLocationSchema(readOnly = true)
     fun guardAllActive(ids: Collection<UUID>) {
-        val inactive = locationProductRepository.findAllById(ids)
-            .filter { it.status != ProductStatus.ACTIVE }
+        val requestedIds = ids.toSet()
+        val products = locationProductRepository.findAllById(requestedIds)
+        val foundIds = products.map { it.requiredId() }.toSet()
+        val hasMissingProduct = foundIds.size != requestedIds.size
+        if (hasMissingProduct) throw LibertyGenericException(
+            "Some selected products are no longer available. Refresh the product list and choose again."
+        )
+        val inactive = products.filter { it.status != ProductStatus.ACTIVE }
         if (inactive.isNotEmpty()) throw LibertyGenericException(
             "Inactive products are not allowed: ${inactive.joinToString { "${it.referenceNumber}/${it.productName}" }}"
         )
@@ -72,7 +78,9 @@ class LocationProductService(
         val entity = locationProductRepository.findById(locationProductId).orElseThrow {
             UpdatingNonExistingRecordException()
         }
-        val saved = locationProductCache.save(locationProductMapper.toDomainDto(entity).copy(status = ProductStatus.DISCONTINUED))
+        val saved = locationProductCache.save(
+            locationProductMapper.toDomainDto(entity).copy(status = ProductStatus.DISCONTINUED)
+        )
         return convertToResponseDto(saved)
     }
 
@@ -81,7 +89,9 @@ class LocationProductService(
             UpdatingNonExistingRecordException()
         }
         verifyOrgProductIsActive(entity.orgProductId)
-        val saved = locationProductCache.save(locationProductMapper.toDomainDto(entity).copy(status = ProductStatus.ACTIVE))
+        val saved = locationProductCache.save(
+            locationProductMapper.toDomainDto(entity).copy(status = ProductStatus.ACTIVE)
+        )
         return convertToResponseDto(saved)
     }
 

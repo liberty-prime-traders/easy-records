@@ -3,6 +3,8 @@ package app.myliberty.easy_records.locations.business.retail.purchase_session.ap
 import app.myliberty.easy_records.configuration.session.SessionContextProvider
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityAction
 import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseActivityRecorder
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailure
+import app.myliberty.easy_records.locations.business.retail.purchase_activity.api.PurchaseFailureCode
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionActivity
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionAssembler
 import app.myliberty.easy_records.locations.business.retail.purchase_session.PurchaseSessionCopier
@@ -69,7 +71,7 @@ class PurchaseSessionHandler(
       locationId = locationId,
       createdById = if (mineOnly) userId else null,
     )
-    val unsavedSessions = openSessions.filter { it.purchaseId == null }
+    val unsavedSessions = openSessions.filter { it.purchaseId == null }.take(MAXIMUM_UNSAVED_PURCHASES)
     return purchaseSessionAssembler.buildSummaries(unsavedSessions)
   }
 
@@ -78,11 +80,18 @@ class PurchaseSessionHandler(
       val session = purchaseSessionStore.loadOrNull(sessionId) ?: return@withLock
       purchaseSessionValidator.guardLocation(session)
       val sessionWithRef = session.withSessionRef(purchaseActivityRecorder::allocateSessionRef)
+      try {
+        purchaseSessionStore.delete(sessionId)
+      } catch (exception: Exception) {
+        throw PurchaseFailure(
+          PurchaseFailureCode.Session.STORE_NOT_UPDATED,
+          "The unsaved purchase could not be discarded. Try again.",
+        )
+      }
       purchaseActivityRecorder.recordSucceeded(
         sessionWithRef.activityContext(),
         PurchaseActivityAction.SESSION_ABANDONED,
       )
-      purchaseSessionStore.delete(sessionId)
     }
   }
 
@@ -92,11 +101,15 @@ class PurchaseSessionHandler(
       purchaseSessionValidator.guardLocation(session)
       val sessionWithRef = session.withSessionRef(purchaseActivityRecorder::allocateSessionRef)
       val visitedSession = sessionWithRef.markVisited(SessionContextProvider.getUserId())
+      purchaseSessionStore.save(visitedSession)
       purchaseActivityRecorder.recordSucceeded(
         visitedSession.activityContext(),
         PurchaseActivityAction.PURCHASE_OPENED,
       )
-      purchaseSessionStore.save(visitedSession)
       purchaseSessionAssembler.buildResponse(visitedSession)
     }
+
+  private companion object {
+    const val MAXIMUM_UNSAVED_PURCHASES = 200
+  }
 }

@@ -45,13 +45,13 @@ class PurchaseSessionUpdateFinalizer(
     purchaseSessionValidator.validate(session)
     val sessionWithRef = session.withSessionRef(purchaseActivityRecorder::allocateSessionRef)
     val savedSession = sessionWithRef.markTouched(SessionContextProvider.getUserId())
+    saveSession(savedSession, persistedChanges)
     if (activities.isNotEmpty()) {
       val context = savedSession.activityContext()
       activities.forEach { activity ->
         purchaseActivityRecorder.recordSucceeded(context, activity.action, activity.details)
       }
     }
-    saveSession(savedSession, persistedChanges)
     return purchaseSessionAssembler.buildResponse(savedSession, refusedBarcodes)
   }
 

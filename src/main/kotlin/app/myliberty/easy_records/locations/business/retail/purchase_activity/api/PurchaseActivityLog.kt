@@ -34,15 +34,27 @@ class PurchaseActivityLog(
   // The draft a session's first save created, found even when the session store lost that save.
   @TransactionalOnLocationSchema(readOnly = true)
   fun draftPurchaseIdOfSession(sessionId: UUID): UUID? =
-    purchaseActivityRepository
-      .findSavedPurchaseIds(sessionId, PurchaseActivityAction.DRAFT_SAVED, PurchaseActivityOutcome.SUCCEEDED)
-      .singleOrNull()
+    singlePurchaseIdOrNull(sessionId, PurchaseActivityAction.DRAFT_SAVED)
 
   @TransactionalOnLocationSchema(readOnly = true)
   fun orderedPurchaseIdOfSession(sessionId: UUID): UUID? =
-    purchaseActivityRepository
-      .findSavedPurchaseIds(sessionId, PurchaseActivityAction.PURCHASE_ORDERED, PurchaseActivityOutcome.SUCCEEDED)
-      .singleOrNull()
+    singlePurchaseIdOrNull(sessionId, PurchaseActivityAction.PURCHASE_ORDERED)
+
+  private fun singlePurchaseIdOrNull(sessionId: UUID, action: PurchaseActivityAction): UUID? {
+    val purchaseIds = purchaseActivityRepository.findSavedPurchaseIds(
+      sessionId,
+      action,
+      PurchaseActivityOutcome.SUCCEEDED,
+    )
+    if (purchaseIds.size > 1) {
+      throw PurchaseFailure(
+        PurchaseFailureCode.Purchase.AMBIGUOUS_RECOVERY,
+        "This unsaved purchase matches more than one saved purchase. " +
+          "Refresh the Purchases list and open it from there.",
+      )
+    }
+    return purchaseIds.singleOrNull()
+  }
 
   private fun PurchaseActivityEntity.toEntry(creatorNamesById: Map<UUID, String>): PurchaseActivityEntry {
     val createdById = requiredCreatedById()

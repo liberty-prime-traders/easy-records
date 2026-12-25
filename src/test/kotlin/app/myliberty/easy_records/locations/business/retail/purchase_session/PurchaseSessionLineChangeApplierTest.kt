@@ -5,6 +5,7 @@ import app.myliberty.easy_records.locations.business.retail.purchase_session.api
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineRequestDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.dto.PurchaseSessionLineUpdateDto
 import app.myliberty.easy_records.locations.business.retail.purchase_session.api.model.PurchaseSessionLineIdentity
+import app.myliberty.easy_records.support.anyNonNull
 import app.myliberty.easy_records.util.business.Money
 import app.myliberty.easy_records.util.exceptions.LibertyGenericException
 import app.myliberty.easy_records.util.quantity.PositiveUserProvidedQuantity
@@ -12,8 +13,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.mockito.ArgumentMatchers.anyList
-import org.mockito.ArgumentMatchers.anyMap
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 import java.math.BigDecimal
@@ -51,7 +50,7 @@ class PurchaseSessionLineChangeApplierTest {
 
   @Test
   fun `an addition is appended with the product label, base unit, and defaults`() {
-    `when`(contextBuilder.buildContext(anyList(), anyList(), anyMap())).thenReturn(
+    `when`(contextBuilder.buildContext(anyNonNull(), anyNonNull(), anyNonNull())).thenReturn(
       context(
         productSummaries = mapOf(breadProductId to breadSummary),
         storageUnitsByProduct = mapOf(breadProductId to 6L),
@@ -86,7 +85,7 @@ class PurchaseSessionLineChangeApplierTest {
 
   @Test
   fun `an update changes quantity, unit, conversion, and cost on the existing line`() {
-    `when`(contextBuilder.buildContext(anyList(), anyList(), anyMap())).thenReturn(
+    `when`(contextBuilder.buildContext(anyNonNull(), anyNonNull(), anyNonNull())).thenReturn(
       context(newStorageUnitsByLineKey = mapOf(milkLine.identity.key() to 1L))
     )
 
@@ -116,7 +115,7 @@ class PurchaseSessionLineChangeApplierTest {
 
   @Test
   fun `an update without a unit change keeps the stored conversion factor`() {
-    `when`(contextBuilder.buildContext(anyList(), anyList(), anyMap())).thenReturn(context())
+    `when`(contextBuilder.buildContext(anyNonNull(), anyNonNull(), anyNonNull())).thenReturn(context())
 
     val updated = applier.applyAdditionsAndUpdates(
       session = session,

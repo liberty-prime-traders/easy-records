@@ -39,7 +39,7 @@ class PurchaseSessionCommitter(
 
   private fun guardLinkedDraftUnchanged(session: PurchaseSession) {
     val purchaseId = session.purchaseId ?: return
-    purchaseDataFetcher.lockAndGetPurchase(purchaseId)
+    purchaseDataFetcher.lockPurchase(purchaseId)
     purchaseDraftDriftGuard.guardUnchanged(session)
   }
 

@@ -102,6 +102,16 @@ Feature: Building a purchase in a server session
     When I GET from /secured/purchase-sessions/{{purchaseSessionId}}
     Then the response status should be 400
     And the response error message should be "This unsaved purchase expired or was already completed. Start a new one."
+    When I GET from /secured/purchase-sessions/{{purchaseSessionId}}/activity
+    Then the response status should be 200
+    And response list size is 2
+    And response contains item with details:
+      """json
+      {
+        "action": "SESSION_ABANDONED",
+        "outcome": "SUCCEEDED"
+      }
+      """
     And Purchase table should have no records in database
     And Purchase activity table should contain exactly these records:
       """json
@@ -486,3 +496,13 @@ Feature: Building a purchase in a server session
     When I GET from /secured/purchase-sessions/{{purchaseSessionId}}
     Then the response status should be 400
     And the response error message should be "This unsaved purchase expired or was already completed. Start a new one."
+    When I GET from /secured/purchase-sessions/{{purchaseSessionId}}/activity
+    Then the response status should be 200
+    And response list size is 3
+    And response contains item with details:
+      """json
+      {
+        "action": "PURCHASE_ORDERED",
+        "outcome": "SUCCEEDED"
+      }
+      """
